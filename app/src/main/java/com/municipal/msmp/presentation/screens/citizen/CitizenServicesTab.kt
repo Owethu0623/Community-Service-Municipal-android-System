@@ -1,0 +1,103 @@
+package com.municipal.msmp.presentation.screens.citizen
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Construction
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.municipal.msmp.domain.model.CitizenServiceShortcut
+import com.municipal.msmp.presentation.components.CitizenServiceShortcutCard
+import com.municipal.msmp.presentation.components.MsmpNoticeBanner
+import com.municipal.msmp.presentation.theme.TextSecondary
+import com.municipal.msmp.presentation.theme.WarningAmber
+import com.municipal.msmp.presentation.theme.WarningContainer
+
+@Composable
+fun CitizenServicesTab(
+    shortcuts: List<CitizenServiceShortcut>,
+    onShortcutClick: (CitizenServiceShortcut) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val grouped = shortcuts.groupBy { it.categoryLabel }
+
+    BoxWithConstraints(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        val columns = if (maxWidth >= 600.dp) 3 else 2
+
+        Column(
+            modifier = Modifier
+                .widthIn(max = 840.dp)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Municipal Services Directory",
+                    style = MaterialTheme.typography.headlineSmall
+                )
+                Text(
+                    text = "Select a municipal service below. Services scheduled for upcoming batches open clearly identified module placeholders.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+            }
+
+            MsmpNoticeBanner(
+                icon = Icons.Outlined.Construction,
+                title = "Module Rollout Schedule",
+                message = "Account & Identity (Module 1), Citizen Home (Batch 3), and Local Public Announcements are active. Maintenance (Module 2), Bookings (Module 3), HR (Module 4), Documents (Module 6), Complaints (Module 9), and Projects (Module 12) follow in upcoming batches.",
+                containerColor = WarningContainer,
+                contentColor = WarningAmber
+            )
+
+            grouped.forEach { (category, items) ->
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = category,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+
+                    items.chunked(columns).forEach { rowItems ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            rowItems.forEach { shortcut ->
+                                CitizenServiceShortcutCard(
+                                    shortcut = shortcut,
+                                    onClick = { onShortcutClick(shortcut) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat(columns - rowItems.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+        }
+    }
+}

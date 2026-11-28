@@ -1,0 +1,6 @@
+{
+  "name": "Municipal Service Management Platform (MSMP)",
+  "description": "Native Android application foundation for the Municipal Service Management Platform (MSMP) using Kotlin, Jetpack Compose, Room, and Material 3.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

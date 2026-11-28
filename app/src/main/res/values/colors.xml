@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy_primary">#0F2744</color>
+    <color name="navy_dark">#091A2E</color>
+    <color name="blue_accent">#2B5B84</color>
+    <color name="background_light">#F6F8FB</color>
+</resources>
