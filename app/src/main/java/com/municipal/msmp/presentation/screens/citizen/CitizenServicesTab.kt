@@ -64,7 +64,7 @@ fun CitizenServicesTab(
             MsmpNoticeBanner(
                 icon = Icons.Outlined.Construction,
                 title = "Module Rollout Schedule",
-                message = "Account & Identity (Module 1), Citizen Home (Batch 3), and Local Public Announcements are active. Maintenance (Module 2), Bookings (Module 3), HR (Module 4), Documents (Module 6), Complaints (Module 9), and Projects (Module 12) follow in upcoming batches.",
+                message = "Account & Identity (Module 1), Citizen Home (Batch 3), Public Announcements, Maintenance Requests (Module 2), Facility Bookings (Module 3), and HR & Recruitment (Module 4) are active. Documents (Module 6), Complaints (Module 9), and Projects (Module 12) follow in upcoming batches.",
                 containerColor = WarningContainer,
                 contentColor = WarningAmber
             )

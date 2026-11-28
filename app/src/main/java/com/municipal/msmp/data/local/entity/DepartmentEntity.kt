@@ -12,7 +12,9 @@ import androidx.room.PrimaryKey
 @Entity(
     tableName = "departments",
     indices = [
-        Index(value = ["department_code"], unique = true)
+        Index(value = ["department_code"], unique = true),
+        Index(value = ["parent_department_id"]),
+        Index(value = ["head_employee_profile_id"])
     ]
 )
 data class DepartmentEntity(
@@ -32,6 +34,24 @@ data class DepartmentEntity(
     @ColumnInfo(name = "is_active", defaultValue = "1")
     val isActive: Boolean = true,
 
+    @ColumnInfo(name = "parent_department_id")
+    val parentDepartmentId: Long? = null,
+
+    @ColumnInfo(name = "head_employee_profile_id")
+    val headEmployeeProfileId: Long? = null,
+
+    @ColumnInfo(name = "office_location", defaultValue = "")
+    val officeLocation: String = "",
+
+    @ColumnInfo(name = "contact_email", defaultValue = "")
+    val contactEmail: String = "",
+
+    @ColumnInfo(name = "is_demonstration_data", defaultValue = "0")
+    val isDemonstrationData: Boolean = false,
+
     @ColumnInfo(name = "created_at_epoch_millis")
-    val createdAtEpochMillis: Long
+    val createdAtEpochMillis: Long,
+
+    @ColumnInfo(name = "updated_at_epoch_millis", defaultValue = "0")
+    val updatedAtEpochMillis: Long = 0L
 )

@@ -13,12 +13,50 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.municipal.msmp.di.AppContainer
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementScreen
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementViewModel
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationReviewScreen
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationReviewViewModel
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingHistoryScreen
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingHistoryViewModel
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingOfficerDashboardScreen
+import com.municipal.msmp.presentation.screens.bookingadmin.BookingOfficerDashboardViewModel
+import com.municipal.msmp.presentation.screens.bookingadmin.FacilityClosuresScreen
+import com.municipal.msmp.presentation.screens.bookingadmin.FacilityClosuresViewModel
+import com.municipal.msmp.presentation.screens.bookingadmin.FacilityManagementScreen
+import com.municipal.msmp.presentation.screens.bookingadmin.FacilityManagementViewModel
+import com.municipal.msmp.presentation.screens.bookingadmin.FacilityOperatingHoursScreen
+import com.municipal.msmp.presentation.screens.bookingadmin.FacilityOperatingHoursViewModel
 import com.municipal.msmp.presentation.screens.citizen.CitizenAccountSettingsScreen
 import com.municipal.msmp.presentation.screens.citizen.CitizenDashboardScreen
 import com.municipal.msmp.presentation.screens.citizen.CitizenDashboardViewModel
 import com.municipal.msmp.presentation.screens.citizen.PublicAnnouncementsScreen
+import com.municipal.msmp.presentation.screens.facility.ApplyFacilityBookingScreen
+import com.municipal.msmp.presentation.screens.facility.ApplyFacilityBookingViewModel
+import com.municipal.msmp.presentation.screens.facility.FacilityAvailabilityCalendarScreen
+import com.municipal.msmp.presentation.screens.facility.FacilityAvailabilityCalendarViewModel
+import com.municipal.msmp.presentation.screens.facility.FacilityBookingDetailScreen
+import com.municipal.msmp.presentation.screens.facility.FacilityBookingDetailViewModel
+import com.municipal.msmp.presentation.screens.facility.FacilityDetailScreen
+import com.municipal.msmp.presentation.screens.facility.FacilityDetailViewModel
+import com.municipal.msmp.presentation.screens.facility.FacilityDirectoryScreen
+import com.municipal.msmp.presentation.screens.facility.FacilityDirectoryViewModel
+import com.municipal.msmp.presentation.screens.facility.MyFacilityBookingsScreen
+import com.municipal.msmp.presentation.screens.facility.MyFacilityBookingsViewModel
 import com.municipal.msmp.presentation.screens.forgotpassword.ForgotPasswordScreen
 import com.municipal.msmp.presentation.screens.forgotpassword.ForgotPasswordViewModel
+import com.municipal.msmp.presentation.screens.hr.HrApplicantManagementScreen
+import com.municipal.msmp.presentation.screens.hr.HrApplicantManagementViewModel
+import com.municipal.msmp.presentation.screens.hr.HrApplicationReviewScreen
+import com.municipal.msmp.presentation.screens.hr.HrApplicationReviewViewModel
+import com.municipal.msmp.presentation.screens.hr.HrDashboardScreen
+import com.municipal.msmp.presentation.screens.hr.HrDashboardViewModel
+import com.municipal.msmp.presentation.screens.hr.HrInterviewScheduleScreen
+import com.municipal.msmp.presentation.screens.hr.HrInterviewScheduleViewModel
+import com.municipal.msmp.presentation.screens.hr.HrVacancyEditorScreen
+import com.municipal.msmp.presentation.screens.hr.HrVacancyEditorViewModel
+import com.municipal.msmp.presentation.screens.hr.HrVacancyManagementScreen
+import com.municipal.msmp.presentation.screens.hr.HrVacancyManagementViewModel
 import com.municipal.msmp.presentation.screens.login.LoginScreen
 import com.municipal.msmp.presentation.screens.login.LoginViewModel
 import com.municipal.msmp.presentation.screens.maintenance.MaintenanceCategoriesScreen
@@ -47,9 +85,30 @@ import com.municipal.msmp.presentation.screens.operations.TechnicianJobDetailScr
 import com.municipal.msmp.presentation.screens.operations.TechnicianJobDetailViewModel
 import com.municipal.msmp.presentation.screens.operations.TechnicianManagementScreen
 import com.municipal.msmp.presentation.screens.operations.TechnicianManagementViewModel
+import com.municipal.msmp.presentation.screens.organisation.DepartmentDirectoryScreen
+import com.municipal.msmp.presentation.screens.organisation.DepartmentDirectoryViewModel
+import com.municipal.msmp.presentation.screens.organisation.DepartmentManagerDashboardScreen
+import com.municipal.msmp.presentation.screens.organisation.DepartmentManagerDashboardViewModel
+import com.municipal.msmp.presentation.screens.organisation.EmployeeDetailScreen
+import com.municipal.msmp.presentation.screens.organisation.EmployeeDetailViewModel
+import com.municipal.msmp.presentation.screens.organisation.EmployeeDirectoryScreen
+import com.municipal.msmp.presentation.screens.organisation.EmployeeDirectoryViewModel
+import com.municipal.msmp.presentation.screens.organisation.OrganisationHierarchyScreen
+import com.municipal.msmp.presentation.screens.organisation.OrganisationHierarchyViewModel
 import com.municipal.msmp.presentation.screens.placeholder.PlaceholderScreen
 import com.municipal.msmp.presentation.screens.profile.ProfileScreen
 import com.municipal.msmp.presentation.screens.profile.ProfileViewModel
+import com.municipal.msmp.presentation.screens.recruitment.ApplyForJobScreen
+import com.municipal.msmp.presentation.screens.recruitment.ApplyForJobViewModel
+import com.municipal.msmp.presentation.screens.recruitment.CandidatePortalScreen
+import com.municipal.msmp.presentation.screens.recruitment.JobApplicationDetailScreen
+import com.municipal.msmp.presentation.screens.recruitment.JobApplicationDetailViewModel
+import com.municipal.msmp.presentation.screens.recruitment.MyJobApplicationsScreen
+import com.municipal.msmp.presentation.screens.recruitment.MyJobApplicationsViewModel
+import com.municipal.msmp.presentation.screens.recruitment.VacancyDetailScreen
+import com.municipal.msmp.presentation.screens.recruitment.VacancyDetailViewModel
+import com.municipal.msmp.presentation.screens.recruitment.VacancyDirectoryScreen
+import com.municipal.msmp.presentation.screens.recruitment.VacancyDirectoryViewModel
 import com.municipal.msmp.presentation.screens.registration.RegistrationScreen
 import com.municipal.msmp.presentation.screens.registration.RegistrationViewModel
 import com.municipal.msmp.presentation.screens.splash.SplashScreen
@@ -76,17 +135,6 @@ private data class CitizenModulePlaceholderConfig(
 
 private val CITIZEN_MODULE_PLACEHOLDERS = listOf(
     CitizenModulePlaceholderConfig(
-        destination = MsmpDestination.BookFacilityPlaceholder,
-        title = "Book a Municipal Facility",
-        subtitle = "Module 3 · Municipal Facility Booking & Management",
-        summary = "Public reservation workflow for community halls, sports grounds, civic auditoriums, and municipal venues.",
-        plannedCapabilities = listOf(
-            "Browse venue availability and booking calendars",
-            "Submit reservation applications and capacity details",
-            "Track approval status and booking confirmations"
-        )
-    ),
-    CitizenModulePlaceholderConfig(
         destination = MsmpDestination.SubmitComplaintPlaceholder,
         title = "Submit a Complaint",
         subtitle = "Module 9 · Citizen Engagement, Complaints & Appeals",
@@ -95,17 +143,6 @@ private val CITIZEN_MODULE_PLACEHOLDERS = listOf(
             "Log structured complaints and appeal references",
             "Attach supporting correspondence",
             "Monitor municipal resolution timelines"
-        )
-    ),
-    CitizenModulePlaceholderConfig(
-        destination = MsmpDestination.ApplyMunicipalJobPlaceholder,
-        title = "Apply for a Municipal Job",
-        subtitle = "Module 4 · Human Resources & Recruitment Management",
-        summary = "Public vacancy directory allowing citizens to view municipal openings and transition into candidate applications.",
-        plannedCapabilities = listOf(
-            "Browse open municipal job postings",
-            "Submit applicant qualifications and Candidate registration",
-            "Track recruitment interview and shortlist updates"
         )
     ),
     CitizenModulePlaceholderConfig(
@@ -134,26 +171,6 @@ private val CITIZEN_MODULE_PLACEHOLDERS = listOf(
 
 private val OTHER_ROLE_DASHBOARDS = listOf(
     RoleDashboardConfig(
-        destination = MsmpDestination.CandidateDashboard,
-        title = "Candidate Dashboard",
-        subtitle = "Municipal Recruitment & Applicant Portal",
-        summary = "Dedicated applicant workspace for viewing municipal vacancies, submitting applications, and tracking recruitment milestones.",
-        plannedCapabilities = listOf(
-            "Module 4: Human Resources & Recruitment Management",
-            "Module 6: Notifications, Communication & Document Management"
-        )
-    ),
-    RoleDashboardConfig(
-        destination = MsmpDestination.HrDashboard,
-        title = "HR Dashboard",
-        subtitle = "Human Resources & Recruitment Management",
-        summary = "HR workspace for publishing municipal vacancies, reviewing candidate applications, and managing employee onboarding.",
-        plannedCapabilities = listOf(
-            "Module 4: Human Resources & Recruitment Management",
-            "Module 5: Municipal Administration & Employee Management"
-        )
-    ),
-    RoleDashboardConfig(
         destination = MsmpDestination.FinanceDashboard,
         title = "Finance Dashboard",
         subtitle = "Municipal Financial Management & Revenue",
@@ -161,16 +178,6 @@ private val OTHER_ROLE_DASHBOARDS = listOf(
         plannedCapabilities = listOf(
             "Module 7: Municipal Financial Management & Revenue",
             "Module 13: Financial Verification & Procurement Payables"
-        )
-    ),
-    RoleDashboardConfig(
-        destination = MsmpDestination.FacilityBookingDashboard,
-        title = "Facility Booking Dashboard",
-        subtitle = "Municipal Venues & Public Facility Operations",
-        summary = "Booking officer workspace for approving hall/venue reservations, scheduling municipal facilities, and managing usage calendars.",
-        plannedCapabilities = listOf(
-            "Module 3: Municipal Facility Booking & Management",
-            "Module 6: Booking Confirmations & Document Management"
         )
     ),
     RoleDashboardConfig(
@@ -210,16 +217,6 @@ private val OTHER_ROLE_DASHBOARDS = listOf(
         plannedCapabilities = listOf(
             "Module 8: Audit Log Inspection & Security Verification",
             "Module 14: Assurance & Risk Findings"
-        )
-    ),
-    RoleDashboardConfig(
-        destination = MsmpDestination.DepartmentManagementDashboard,
-        title = "Department Management Dashboard",
-        subtitle = "Departmental Leadership & Service Targets",
-        summary = "Department manager workspace for overseeing service delivery SLAs, staffing capacity, and cross-unit municipal execution.",
-        plannedCapabilities = listOf(
-            "Module 5: Departmental Staffing & Operations",
-            "Module 14: Departmental Performance Scorecards"
         )
     ),
     RoleDashboardConfig(
@@ -426,6 +423,20 @@ fun MsmpNavHost(
                 onOpenMaintenanceRequestDetail = { requestId ->
                     navController.navigate(
                         MsmpDestination.maintenanceRequestDetailRoute(requestId)
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFacilityBookingDetail = { bookingId ->
+                    navController.navigate(
+                        MsmpDestination.bookingDetailsRoute(bookingId)
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenJobApplicationDetail = { applicationId ->
+                    navController.navigate(
+                        MsmpDestination.jobApplicationDetailRoute(applicationId)
                     ) {
                         launchSingleTop = true
                     }
@@ -653,7 +664,27 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSignOut = handleSignOut
+                onSignOut = handleSignOut,
+                onOpenFacilityManagement = {
+                    navController.navigate(MsmpDestination.FacilityManagement.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenDepartmentDirectory = {
+                    navController.navigate(MsmpDestination.DepartmentDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenEmployeeDirectory = {
+                    navController.navigate(MsmpDestination.EmployeeDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenOrganisationHierarchy = {
+                    navController.navigate(MsmpDestination.OrganisationHierarchy.route) {
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 
@@ -828,6 +859,800 @@ fun MsmpNavHost(
                 viewModel = verifyVm,
                 attachmentStorageManager = appContainer.attachmentStorageManager,
                 onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.FacilityDirectory.route) {
+            val directoryVm: FacilityDirectoryViewModel = viewModel(
+                factory = FacilityDirectoryViewModel.provideFactory(
+                    repository = appContainer.facilityBookingRepository
+                )
+            )
+            FacilityDirectoryScreen(
+                viewModel = directoryVm,
+                onNavigateBack = { navController.popBackStack() },
+                onFacilitySelected = { facilityId ->
+                    navController.navigate(MsmpDestination.facilityDetailsRoute(facilityId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMyBookings = {
+                    navController.navigate(MsmpDestination.MyFacilityBookings.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FacilityDetails.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_FACILITY_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val facilityId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_FACILITY_ID) ?: -1L
+            val detailVm: FacilityDetailViewModel = viewModel(
+                factory = FacilityDetailViewModel.provideFactory(
+                    facilityId = facilityId,
+                    repository = appContainer.facilityBookingRepository
+                )
+            )
+            FacilityDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenAvailabilityCalendar = { id ->
+                    navController.navigate(MsmpDestination.facilityAvailabilityCalendarRoute(id)) {
+                        launchSingleTop = true
+                    }
+                },
+                onApplyForBooking = { id ->
+                    navController.navigate(MsmpDestination.applyFacilityBookingRoute(facilityId = id)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FacilityAvailabilityCalendar.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_FACILITY_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val facilityId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_FACILITY_ID) ?: -1L
+            val calendarVm: FacilityAvailabilityCalendarViewModel = viewModel(
+                factory = FacilityAvailabilityCalendarViewModel.provideFactory(
+                    facilityId = facilityId,
+                    repository = appContainer.facilityBookingRepository
+                )
+            )
+            FacilityAvailabilityCalendarScreen(
+                viewModel = calendarVm,
+                onNavigateBack = { navController.popBackStack() },
+                onProceedToBooking = { fId, dateEpochDay, startMins, endMins ->
+                    navController.navigate(
+                        MsmpDestination.applyFacilityBookingRoute(
+                            facilityId = fId,
+                            dateEpochDay = dateEpochDay,
+                            startMinutes = startMins,
+                            endMinutes = endMins
+                        )
+                    ) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ApplyFacilityBooking.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_FACILITY_ID) { type = NavType.LongType },
+                navArgument(MsmpDestination.ARG_DATE_EPOCH_DAY) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                },
+                navArgument(MsmpDestination.ARG_START_MINUTES) {
+                    type = NavType.IntType
+                    defaultValue = -1
+                },
+                navArgument(MsmpDestination.ARG_END_MINUTES) {
+                    type = NavType.IntType
+                    defaultValue = -1
+                },
+                navArgument(MsmpDestination.ARG_DRAFT_BOOKING_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val facilityId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_FACILITY_ID) ?: -1L
+            val rawDate = backStackEntry.arguments?.getLong(MsmpDestination.ARG_DATE_EPOCH_DAY) ?: -1L
+            val rawStart = backStackEntry.arguments?.getInt(MsmpDestination.ARG_START_MINUTES) ?: -1
+            val rawEnd = backStackEntry.arguments?.getInt(MsmpDestination.ARG_END_MINUTES) ?: -1
+            val rawDraftId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_DRAFT_BOOKING_ID) ?: -1L
+
+            val applyVm: ApplyFacilityBookingViewModel = viewModel(
+                factory = ApplyFacilityBookingViewModel.provideFactory(
+                    facilityId = facilityId,
+                    initialDateEpochDay = rawDate.takeIf { it > 0L },
+                    initialStartMinutes = rawStart.takeIf { it >= 0 },
+                    initialEndMinutes = rawEnd.takeIf { it > 0 },
+                    draftBookingId = rawDraftId.takeIf { it > 0L },
+                    repository = appContainer.facilityBookingRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ApplyFacilityBookingScreen(
+                viewModel = applyVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenBookingDetail = { bookingId ->
+                    navController.navigate(MsmpDestination.bookingDetailsRoute(bookingId)) {
+                        popUpTo(MsmpDestination.CitizenDashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMyBookings = {
+                    navController.navigate(MsmpDestination.MyFacilityBookings.route) {
+                        popUpTo(MsmpDestination.CitizenDashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.MyFacilityBookings.route) {
+            val myBookingsVm: MyFacilityBookingsViewModel = viewModel(
+                factory = MyFacilityBookingsViewModel.provideFactory(
+                    repository = appContainer.facilityBookingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            MyFacilityBookingsScreen(
+                viewModel = myBookingsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onBrowseFacilities = {
+                    navController.navigate(MsmpDestination.FacilityDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onBookingSelected = { bookingId ->
+                    navController.navigate(MsmpDestination.bookingDetailsRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.BookingDetails.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_BOOKING_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val bookingId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_BOOKING_ID) ?: -1L
+            val detailVm: FacilityBookingDetailViewModel = viewModel(
+                factory = FacilityBookingDetailViewModel.provideFactory(
+                    bookingId = bookingId,
+                    repository = appContainer.facilityBookingRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FacilityBookingDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onResumeDraft = { facilityId, draftId ->
+                    navController.navigate(
+                        MsmpDestination.applyFacilityBookingRoute(
+                            facilityId = facilityId,
+                            draftBookingId = draftId
+                        )
+                    ) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.FacilityBookingDashboard.route) {
+            val officerDashboardVm: BookingOfficerDashboardViewModel = viewModel(
+                factory = BookingOfficerDashboardViewModel.provideFactory(
+                    repository = appContainer.facilityBookingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            BookingOfficerDashboardScreen(
+                viewModel = officerDashboardVm,
+                onOpenApplicationManagement = {
+                    navController.navigate(MsmpDestination.BookingApplicationManagement.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFacilityManagement = {
+                    navController.navigate(MsmpDestination.FacilityManagement.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenBookingHistory = {
+                    navController.navigate(MsmpDestination.BookingHistory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenReview = { bookingId ->
+                    navController.navigate(MsmpDestination.bookingApplicationReviewRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = handleSignOut
+            )
+        }
+
+        composable(route = MsmpDestination.BookingApplicationManagement.route) {
+            val queueVm: BookingApplicationManagementViewModel = viewModel(
+                factory = BookingApplicationManagementViewModel.provideFactory(
+                    repository = appContainer.facilityBookingRepository
+                )
+            )
+            BookingApplicationManagementScreen(
+                viewModel = queueVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenApplicationReview = { bookingId ->
+                    navController.navigate(MsmpDestination.bookingApplicationReviewRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.BookingApplicationReview.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_BOOKING_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val bookingId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_BOOKING_ID) ?: -1L
+            val reviewVm: BookingApplicationReviewViewModel = viewModel(
+                factory = BookingApplicationReviewViewModel.provideFactory(
+                    bookingId = bookingId,
+                    repository = appContainer.facilityBookingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            BookingApplicationReviewScreen(
+                viewModel = reviewVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.FacilityManagement.route) {
+            val mgmtVm: FacilityManagementViewModel = viewModel(
+                factory = FacilityManagementViewModel.provideFactory(
+                    repository = appContainer.facilityBookingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FacilityManagementScreen(
+                viewModel = mgmtVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenOperatingHours = { facilityId ->
+                    navController.navigate(MsmpDestination.facilityOperatingHoursRoute(facilityId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenClosures = { facilityId ->
+                    navController.navigate(MsmpDestination.facilityClosuresRoute(facilityId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FacilityOperatingHours.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_FACILITY_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val facilityId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_FACILITY_ID) ?: -1L
+            val hoursVm: FacilityOperatingHoursViewModel = viewModel(
+                factory = FacilityOperatingHoursViewModel.provideFactory(
+                    facilityId = facilityId,
+                    repository = appContainer.facilityBookingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FacilityOperatingHoursScreen(
+                viewModel = hoursVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FacilityClosures.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_FACILITY_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val facilityId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_FACILITY_ID) ?: -1L
+            val closuresVm: FacilityClosuresViewModel = viewModel(
+                factory = FacilityClosuresViewModel.provideFactory(
+                    facilityId = facilityId,
+                    repository = appContainer.facilityBookingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FacilityClosuresScreen(
+                viewModel = closuresVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.BookingHistory.route) {
+            val historyVm: BookingHistoryViewModel = viewModel(
+                factory = BookingHistoryViewModel.provideFactory(
+                    repository = appContainer.facilityBookingRepository
+                )
+            )
+            BookingHistoryScreen(
+                viewModel = historyVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenApplicationReview = { bookingId ->
+                    navController.navigate(MsmpDestination.bookingApplicationReviewRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.CandidateDashboard.route) {
+            val myAppsVm: MyJobApplicationsViewModel = viewModel(
+                factory = MyJobApplicationsViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            val vacancyVm: VacancyDirectoryViewModel = viewModel(
+                factory = VacancyDirectoryViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository
+                )
+            )
+            CandidatePortalScreen(
+                applicantName = currentUser?.fullName ?: "Candidate",
+                myApplicationsViewModel = myAppsVm,
+                vacancyDirectoryViewModel = vacancyVm,
+                onBrowseVacancies = {
+                    navController.navigate(MsmpDestination.VacancyDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMyApplications = {
+                    navController.navigate(MsmpDestination.MyJobApplications.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenVacancyDetail = { vacancyId ->
+                    navController.navigate(MsmpDestination.vacancyDetailRoute(vacancyId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenApplicationDetail = { applicationId ->
+                    navController.navigate(MsmpDestination.jobApplicationDetailRoute(applicationId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = handleSignOut
+            )
+        }
+
+        composable(route = MsmpDestination.VacancyDirectory.route) {
+            val vacancyVm: VacancyDirectoryViewModel = viewModel(
+                factory = VacancyDirectoryViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository
+                )
+            )
+            VacancyDirectoryScreen(
+                viewModel = vacancyVm,
+                onNavigateBack = { navController.popBackStack() },
+                onVacancySelected = { vacancyId ->
+                    navController.navigate(MsmpDestination.vacancyDetailRoute(vacancyId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMyApplications = {
+                    navController.navigate(MsmpDestination.MyJobApplications.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.VacancyDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_VACANCY_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val vacancyId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_VACANCY_ID) ?: -1L
+            val detailVm: VacancyDetailViewModel = viewModel(
+                factory = VacancyDetailViewModel.provideFactory(
+                    vacancyId = vacancyId,
+                    repository = appContainer.recruitmentRepository
+                )
+            )
+            VacancyDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onApplyForVacancy = { targetVacancyId ->
+                    navController.navigate(MsmpDestination.applyForJobRoute(vacancyId = targetVacancyId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ApplyForJob.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_VACANCY_ID) { type = NavType.LongType },
+                navArgument(MsmpDestination.ARG_DRAFT_APPLICATION_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val vacancyId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_VACANCY_ID) ?: -1L
+            val rawDraftId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_DRAFT_APPLICATION_ID) ?: -1L
+            val applyVm: ApplyForJobViewModel = viewModel(
+                factory = ApplyForJobViewModel.provideFactory(
+                    vacancyId = vacancyId,
+                    draftApplicationId = rawDraftId.takeIf { it > 0L },
+                    repository = appContainer.recruitmentRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ApplyForJobScreen(
+                viewModel = applyVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenApplicationDetail = { applicationId ->
+                    navController.navigate(MsmpDestination.jobApplicationDetailRoute(applicationId)) {
+                        popUpTo(MsmpDestination.VacancyDirectory.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMyApplications = {
+                    navController.navigate(MsmpDestination.MyJobApplications.route) {
+                        popUpTo(MsmpDestination.VacancyDirectory.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.MyJobApplications.route) {
+            val myAppsVm: MyJobApplicationsViewModel = viewModel(
+                factory = MyJobApplicationsViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            MyJobApplicationsScreen(
+                viewModel = myAppsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onBrowseVacancies = {
+                    navController.navigate(MsmpDestination.VacancyDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onApplicationSelected = { applicationId ->
+                    navController.navigate(MsmpDestination.jobApplicationDetailRoute(applicationId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.JobApplicationDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_APPLICATION_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val applicationId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_APPLICATION_ID) ?: -1L
+            val detailVm: JobApplicationDetailViewModel = viewModel(
+                factory = JobApplicationDetailViewModel.provideFactory(
+                    applicationId = applicationId,
+                    repository = appContainer.recruitmentRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            JobApplicationDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onResumeDraft = { vacancyId, draftId ->
+                    navController.navigate(
+                        MsmpDestination.applyForJobRoute(
+                            vacancyId = vacancyId,
+                            draftApplicationId = draftId
+                        )
+                    ) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.HrDashboard.route) {
+            val hrDashboardVm: HrDashboardViewModel = viewModel(
+                factory = HrDashboardViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            HrDashboardScreen(
+                viewModel = hrDashboardVm,
+                onOpenVacancyManagement = {
+                    navController.navigate(MsmpDestination.HrVacancyManagement.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenApplicantManagement = {
+                    navController.navigate(MsmpDestination.HrApplicantManagement.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenInterviewSchedule = {
+                    navController.navigate(MsmpDestination.HrInterviewSchedule.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenApplicationReview = { applicationId ->
+                    navController.navigate(MsmpDestination.hrApplicationReviewRoute(applicationId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = handleSignOut,
+                onOpenEmployeeDirectory = {
+                    navController.navigate(MsmpDestination.EmployeeDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenDepartmentDirectory = {
+                    navController.navigate(MsmpDestination.DepartmentDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenOrganisationHierarchy = {
+                    navController.navigate(MsmpDestination.OrganisationHierarchy.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.HrVacancyManagement.route) {
+            val vacancyMgmtVm: HrVacancyManagementViewModel = viewModel(
+                factory = HrVacancyManagementViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            HrVacancyManagementScreen(
+                viewModel = vacancyMgmtVm,
+                onNavigateBack = { navController.popBackStack() },
+                onCreateVacancy = {
+                    navController.navigate(MsmpDestination.hrVacancyEditorRoute(null)) {
+                        launchSingleTop = true
+                    }
+                },
+                onEditVacancy = { vacancyId ->
+                    navController.navigate(MsmpDestination.hrVacancyEditorRoute(vacancyId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.HrVacancyEditor.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_VACANCY_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawVacancyId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_VACANCY_ID) ?: -1L
+            val editorVm: HrVacancyEditorViewModel = viewModel(
+                factory = HrVacancyEditorViewModel.provideFactory(
+                    vacancyId = rawVacancyId.takeIf { it > 0L },
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            HrVacancyEditorScreen(
+                viewModel = editorVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.HrApplicantManagement.route) {
+            val applicantMgmtVm: HrApplicantManagementViewModel = viewModel(
+                factory = HrApplicantManagementViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            HrApplicantManagementScreen(
+                viewModel = applicantMgmtVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenApplicationReview = { applicationId ->
+                    navController.navigate(MsmpDestination.hrApplicationReviewRoute(applicationId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.HrApplicationReview.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_APPLICATION_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val applicationId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_APPLICATION_ID) ?: -1L
+            val reviewVm: HrApplicationReviewViewModel = viewModel(
+                factory = HrApplicationReviewViewModel.provideFactory(
+                    applicationId = applicationId,
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            HrApplicationReviewScreen(
+                viewModel = reviewVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.HrInterviewSchedule.route) {
+            val interviewVm: HrInterviewScheduleViewModel = viewModel(
+                factory = HrInterviewScheduleViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            HrInterviewScheduleScreen(
+                viewModel = interviewVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenApplicationReview = { applicationId ->
+                    navController.navigate(MsmpDestination.hrApplicationReviewRoute(applicationId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.DepartmentManagementDashboard.route) {
+            val deptManagerVm: DepartmentManagerDashboardViewModel = viewModel(
+                factory = DepartmentManagerDashboardViewModel.provideFactory(
+                    repository = appContainer.employeeDepartmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            DepartmentManagerDashboardScreen(
+                viewModel = deptManagerVm,
+                onOpenDepartments = {
+                    navController.navigate(MsmpDestination.DepartmentDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenEmployeeDirectory = {
+                    navController.navigate(MsmpDestination.EmployeeDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenOrganisationHierarchy = {
+                    navController.navigate(MsmpDestination.OrganisationHierarchy.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = handleSignOut
+            )
+        }
+
+        composable(route = MsmpDestination.DepartmentDirectory.route) {
+            val deptDirVm: DepartmentDirectoryViewModel = viewModel(
+                factory = DepartmentDirectoryViewModel.provideFactory(
+                    repository = appContainer.employeeDepartmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            DepartmentDirectoryScreen(
+                viewModel = deptDirVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenHierarchy = {
+                    navController.navigate(MsmpDestination.OrganisationHierarchy.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.EmployeeDirectory.route) {
+            val empDirVm: EmployeeDirectoryViewModel = viewModel(
+                factory = EmployeeDirectoryViewModel.provideFactory(
+                    repository = appContainer.employeeDepartmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            EmployeeDirectoryScreen(
+                viewModel = empDirVm,
+                onNavigateBack = { navController.popBackStack() },
+                onEmployeeSelected = { profileId ->
+                    navController.navigate(MsmpDestination.employeeDetailRoute(profileId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenDepartments = {
+                    navController.navigate(MsmpDestination.DepartmentDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenHierarchy = {
+                    navController.navigate(MsmpDestination.OrganisationHierarchy.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.EmployeeDetail.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_EMPLOYEE_PROFILE_ID) {
+                    type = NavType.LongType
+                }
+            )
+        ) { backStackEntry ->
+            val profileId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_EMPLOYEE_PROFILE_ID) ?: -1L
+            val empDetailVm: EmployeeDetailViewModel = viewModel(
+                factory = EmployeeDetailViewModel.provideFactory(
+                    employeeProfileId = profileId,
+                    repository = appContainer.employeeDepartmentRepository,
+                    maintenanceRepository = appContainer.maintenanceRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            EmployeeDetailScreen(
+                viewModel = empDetailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEmployeeDetail = { targetProfileId ->
+                    navController.navigate(MsmpDestination.employeeDetailRoute(targetProfileId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.OrganisationHierarchy.route) {
+            val hierarchyVm: OrganisationHierarchyViewModel = viewModel(
+                factory = OrganisationHierarchyViewModel.provideFactory(
+                    repository = appContainer.employeeDepartmentRepository
+                )
+            )
+            OrganisationHierarchyScreen(
+                viewModel = hierarchyVm,
+                onNavigateBack = { navController.popBackStack() },
+                onEmployeeSelected = { profileId ->
+                    navController.navigate(MsmpDestination.employeeDetailRoute(profileId)) {
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 

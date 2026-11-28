@@ -86,7 +86,7 @@ class CitizenDashboardRepositoryIntegrationTest {
         assertTrue(snapshot.stats.first { it.id == "total_maintenance" }.isModuleAvailable)
         assertTrue(snapshot.stats.first { it.id == "in_progress_requests" }.isModuleAvailable)
         assertTrue(snapshot.stats.first { it.id == "completed_requests" }.isModuleAvailable)
-        assertFalse(snapshot.stats.first { it.id == "pending_bookings" }.isModuleAvailable)
+        assertTrue(snapshot.stats.first { it.id == "pending_bookings" }.isModuleAvailable)
 
         // Verifies Room-backed history records (REGISTERED + SIGNED_IN)
         assertTrue(snapshot.recentActivity.any { it.type == CitizenActivityType.ACCOUNT })

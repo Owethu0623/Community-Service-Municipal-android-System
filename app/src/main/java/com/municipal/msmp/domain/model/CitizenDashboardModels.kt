@@ -47,6 +47,7 @@ enum class CitizenActivityType(val displayName: String) {
     SECURITY("Security Activity"),
     SERVICE_REQUEST("Service Request"),
     FACILITY_BOOKING("Facility Booking"),
+    JOB_APPLICATION("Job Application"),
     COMPLAINT("Complaint & Appeal")
 }
 
@@ -64,7 +65,9 @@ data class CitizenActivityItem(
     val isRealStoredRecord: Boolean,
     val hasDetailAction: Boolean,
     val detailActionLabel: String? = null,
-    val maintenanceRequestId: Long? = null
+    val maintenanceRequestId: Long? = null,
+    val facilityBookingId: Long? = null,
+    val jobApplicationId: Long? = null
 )
 
 /**

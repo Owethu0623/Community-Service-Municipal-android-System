@@ -36,6 +36,12 @@ class AttachmentStorageManager(
     private val baseAttachmentsDir: File = File(appContext.filesDir, BASE_DIRECTORY_NAME).apply {
         mkdirs()
     }
+    private val baseBookingDocsDir: File = File(appContext.filesDir, BOOKING_DOCS_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
+    private val baseRecruitmentDocsDir: File = File(appContext.filesDir, RECRUITMENT_DOCS_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
 
     fun copyPickedImageToManagedStorage(uri: Uri): StoredAttachmentResult {
         val resolver = appContext.contentResolver
@@ -49,6 +55,73 @@ class AttachmentStorageManager(
         val extension = extensionForMime(resolvedMime)
         val generatedName = "img_${UUID.randomUUID()}.$extension"
         val relativePath = "$BASE_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_ATTACHMENT_SIZE_BYTES,
+            limitLabel = "5 MB photograph limit"
+        )
+    }
+
+    fun copyPickedBookingDocumentToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "document_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported document format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "doc_${UUID.randomUUID()}.$extension"
+        val relativePath = "$BOOKING_DOCS_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_BOOKING_DOC_SIZE_BYTES,
+            limitLabel = "10 MB document limit"
+        )
+    }
+
+    fun copyPickedRecruitmentDocumentToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "recruitment_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported document format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "rec_${UUID.randomUUID()}.$extension"
+        val relativePath = "$RECRUITMENT_DOCS_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_RECRUITMENT_DOC_SIZE_BYTES,
+            limitLabel = "10 MB document limit"
+        )
+    }
+
+    private fun copyStreamToRelativePath(
+        uri: Uri,
+        originalName: String,
+        resolvedMime: String,
+        extension: String,
+        relativePath: String,
+        maxBytes: Long,
+        limitLabel: String
+    ): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
         val destinationFile = resolveManagedFile(relativePath)
             ?: return StoredAttachmentResult.ValidationError("Invalid storage destination path.")
 
@@ -61,11 +134,11 @@ class AttachmentStorageManager(
                         val read = input.read(buffer)
                         if (read == -1) break
                         totalBytes += read
-                        if (totalBytes > MAX_ATTACHMENT_SIZE_BYTES) {
+                        if (totalBytes > maxBytes) {
                             output.flush()
                             destinationFile.delete()
                             return StoredAttachmentResult.ValidationError(
-                                "\"$originalName\" exceeds the 5 MB photograph limit."
+                                "\"$originalName\" exceeds the $limitLabel."
                             )
                         }
                         output.write(buffer, 0, read)
@@ -73,12 +146,12 @@ class AttachmentStorageManager(
                     output.flush()
                 }
             } ?: return StoredAttachmentResult.ValidationError(
-                "Unable to read selected image \"$originalName\"."
+                "Unable to read selected file \"$originalName\"."
             )
 
             if (totalBytes <= 0L) {
                 destinationFile.delete()
-                return StoredAttachmentResult.ValidationError("Selected image \"$originalName\" is empty.")
+                return StoredAttachmentResult.ValidationError("Selected file \"$originalName\" is empty.")
             }
 
             StoredAttachmentResult.Success(
@@ -90,16 +163,21 @@ class AttachmentStorageManager(
         } catch (exception: Exception) {
             destinationFile.delete()
             StoredAttachmentResult.ValidationError(
-                exception.message ?: "Unable to copy photograph into local storage."
+                exception.message ?: "Unable to copy file into local storage."
             )
         }
     }
 
     fun resolveManagedFile(relativeStoragePath: String): File? {
         val cleanRelative = relativeStoragePath.trimStart('/')
-        if (!cleanRelative.startsWith("$BASE_DIRECTORY_NAME/")) return null
+        val baseDir = when {
+            cleanRelative.startsWith("$BASE_DIRECTORY_NAME/") -> baseAttachmentsDir
+            cleanRelative.startsWith("$BOOKING_DOCS_DIRECTORY_NAME/") -> baseBookingDocsDir
+            cleanRelative.startsWith("$RECRUITMENT_DOCS_DIRECTORY_NAME/") -> baseRecruitmentDocsDir
+            else -> return null
+        }
         val candidate = File(appContext.filesDir, cleanRelative)
-        val baseCanonical = baseAttachmentsDir.canonicalPath
+        val baseCanonical = baseDir.canonicalPath
         val candidateCanonical = candidate.canonicalPath
         if (!candidateCanonical.startsWith("$baseCanonical${File.separator}")) {
             return null
@@ -125,10 +203,15 @@ class AttachmentStorageManager(
 
     companion object {
         const val BASE_DIRECTORY_NAME = "maintenance_attachments"
+        const val BOOKING_DOCS_DIRECTORY_NAME = "booking_documents"
+        const val RECRUITMENT_DOCS_DIRECTORY_NAME = "recruitment_documents"
         const val MAX_ATTACHMENT_SIZE_BYTES = 5L * 1024L * 1024L
+        const val MAX_BOOKING_DOC_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_RECRUITMENT_DOC_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_ATTACHMENTS_PER_REQUEST = 5
 
         private val SUPPORTED_MIMES = setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
+        private val SUPPORTED_DOC_MIMES = SUPPORTED_MIMES + setOf("application/pdf", "text/plain")
 
         fun resolveSupportedMimeType(mimeType: String?, fileName: String): String? {
             if (mimeType != null && SUPPORTED_MIMES.contains(mimeType.lowercase(Locale.US))) {
@@ -142,9 +225,33 @@ class AttachmentStorageManager(
             }
         }
 
+        fun resolveSupportedDocumentMimeType(mimeType: String?, fileName: String): String? {
+            if (mimeType != null && SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US))) {
+                return if (mimeType.equals("image/jpg", ignoreCase = true)) "image/jpeg" else mimeType.lowercase(Locale.US)
+            }
+            return when (fileName.substringAfterLast('.', "").lowercase(Locale.US)) {
+                "jpg", "jpeg" -> "image/jpeg"
+                "png" -> "image/png"
+                "webp" -> "image/webp"
+                "pdf" -> "application/pdf"
+                "txt" -> "text/plain"
+                else -> null
+            }
+        }
+
         fun isValidAttachmentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
             return SUPPORTED_MIMES.contains(mimeType.lowercase(Locale.US)) &&
                 fileSizeBytes in 1L..MAX_ATTACHMENT_SIZE_BYTES
+        }
+
+        fun isValidBookingDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_BOOKING_DOC_SIZE_BYTES
+        }
+
+        fun isValidRecruitmentDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_RECRUITMENT_DOC_SIZE_BYTES
         }
 
         private fun extensionForMime(mimeType: String): String = when (mimeType) {
@@ -153,9 +260,17 @@ class AttachmentStorageManager(
             else -> "jpg"
         }
 
+        private fun extensionForDocumentMime(mimeType: String): String = when (mimeType) {
+            "application/pdf" -> "pdf"
+            "text/plain" -> "txt"
+            "image/png" -> "png"
+            "image/webp" -> "webp"
+            else -> "jpg"
+        }
+
         private fun sanitizeDisplayFileName(rawName: String, fallbackExt: String): String {
             val base = rawName.substringAfterLast('/').substringAfterLast('\\').trim()
-            return if (base.isBlank()) "photo.$fallbackExt" else base.take(80)
+            return if (base.isBlank()) "document.$fallbackExt" else base.take(80)
         }
     }
 }

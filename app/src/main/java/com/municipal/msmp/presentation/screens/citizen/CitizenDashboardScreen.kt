@@ -63,6 +63,8 @@ fun CitizenDashboardScreen(
     profileViewModel: ProfileViewModel,
     onNavigateToShortcut: (CitizenServiceShortcutId) -> Unit,
     onOpenMaintenanceRequestDetail: (Long) -> Unit,
+    onOpenFacilityBookingDetail: (Long) -> Unit = {},
+    onOpenJobApplicationDetail: (Long) -> Unit = {},
     onOpenAnnouncements: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onSignOut: () -> Unit,
@@ -87,8 +89,22 @@ fun CitizenDashboardScreen(
                             onNavigateToShortcut(CitizenServiceShortcutId.TRACK_SERVICE_REQUEST)
                         }
                     }
-                    CitizenActivityType.FACILITY_BOOKING ->
-                        onNavigateToShortcut(CitizenServiceShortcutId.BOOK_FACILITY)
+                    CitizenActivityType.FACILITY_BOOKING -> {
+                        val bookingId = item.facilityBookingId
+                        if (bookingId != null) {
+                            onOpenFacilityBookingDetail(bookingId)
+                        } else {
+                            onNavigateToShortcut(CitizenServiceShortcutId.BOOK_FACILITY)
+                        }
+                    }
+                    CitizenActivityType.JOB_APPLICATION -> {
+                        val appId = item.jobApplicationId
+                        if (appId != null) {
+                            onOpenJobApplicationDetail(appId)
+                        } else {
+                            onNavigateToShortcut(CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB)
+                        }
+                    }
                     CitizenActivityType.COMPLAINT ->
                         onNavigateToShortcut(CitizenServiceShortcutId.SUBMIT_COMPLAINT)
                 }

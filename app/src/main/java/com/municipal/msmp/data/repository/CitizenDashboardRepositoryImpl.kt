@@ -4,11 +4,14 @@ import com.municipal.msmp.core.preferences.AuthPreferences
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.LoginAttemptEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
+import com.municipal.msmp.data.local.relation.FacilityBookingWithDetails
+import com.municipal.msmp.data.local.relation.JobApplicationWithDetails
 import com.municipal.msmp.data.local.relation.MaintenanceRequestWithDetails
 import com.municipal.msmp.data.local.relation.UserWithRoles
 import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AnnouncementCategory
 import com.municipal.msmp.domain.model.AuthenticatedUser
+import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.CitizenActivityItem
 import com.municipal.msmp.domain.model.CitizenActivityType
 import com.municipal.msmp.domain.model.CitizenDashboardSnapshot
@@ -16,10 +19,13 @@ import com.municipal.msmp.domain.model.CitizenNotificationItem
 import com.municipal.msmp.domain.model.CitizenServiceShortcut
 import com.municipal.msmp.domain.model.CitizenServiceShortcutId
 import com.municipal.msmp.domain.model.CitizenStatMetric
+import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.MaintenanceRequestFilter
 import com.municipal.msmp.domain.model.MaintenanceRequestStatus
 import com.municipal.msmp.domain.model.PublicAnnouncement
 import com.municipal.msmp.domain.model.UserRoleType
+import com.municipal.msmp.domain.model.formatEpochDay
+import com.municipal.msmp.domain.model.formatTimeMinutes
 import com.municipal.msmp.domain.repository.CitizenDashboardRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -55,18 +61,27 @@ class CitizenDashboardRepositoryImpl(
             emit(database.userDao().getUserWithRolesById(userId)?.toAuthenticatedUser())
         }
 
-        val citizenDataFlow = combine(
+        val primaryDataFlow = combine(
             profileFlow,
             database.userAccountHistoryDao().observeHistoryForUser(userId, limit = 15),
             database.loginAttemptDao().observeRecentAttemptsForUser(userId, limit = 8),
-            database.maintenanceRequestDao().observeRequestsForCitizenWithDetails(userId)
-        ) { citizen, historyRows, loginAttempts, maintenanceRequests ->
+            database.maintenanceRequestDao().observeRequestsForCitizenWithDetails(userId),
+            database.facilityBookingDao().observeBookingsForCitizen(userId)
+        ) { citizen, historyRows, loginAttempts, maintenanceRequests, facilityBookings ->
             CitizenRoomBundle(
                 citizen = citizen,
                 historyRows = historyRows,
                 loginAttempts = loginAttempts,
-                maintenanceRequests = maintenanceRequests
+                maintenanceRequests = maintenanceRequests,
+                facilityBookings = facilityBookings
             )
+        }
+
+        val citizenDataFlow = combine(
+            primaryDataFlow,
+            database.jobApplicationDao().observeApplicationsForApplicant(userId)
+        ) { bundle, jobApplications ->
+            bundle.copy(jobApplications = jobApplications)
         }
 
         return combine(
@@ -77,11 +92,16 @@ class CitizenDashboardRepositoryImpl(
             val activity = buildCombinedActivityFeed(
                 historyRows = roomBundle.historyRows,
                 loginAttempts = roomBundle.loginAttempts,
-                maintenanceRequests = roomBundle.maintenanceRequests
+                maintenanceRequests = roomBundle.maintenanceRequests,
+                facilityBookings = roomBundle.facilityBookings,
+                jobApplications = roomBundle.jobApplications
             )
             CitizenDashboardSnapshot(
                 citizen = roomBundle.citizen,
-                stats = buildDashboardStats(roomBundle.maintenanceRequests),
+                stats = buildDashboardStats(
+                    maintenanceRequests = roomBundle.maintenanceRequests,
+                    facilityBookings = roomBundle.facilityBookings
+                ),
                 shortcuts = getServiceShortcuts(),
                 recentActivity = activity,
                 announcements = announcements,
@@ -118,8 +138,8 @@ class CitizenDashboardRepositoryImpl(
             id = CitizenServiceShortcutId.BOOK_FACILITY,
             title = "Book a Municipal Facility",
             shortDescription = "Reserve community halls, sports grounds, and civic venues.",
-            moduleReference = "Module 3 · Upcoming Batch",
-            isModuleImplemented = false,
+            moduleReference = "Module 3 · Active",
+            isModuleImplemented = true,
             categoryLabel = "Core Service"
         ),
         CitizenServiceShortcut(
@@ -134,8 +154,8 @@ class CitizenDashboardRepositoryImpl(
             id = CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB,
             title = "Apply for a Municipal Job",
             shortDescription = "Browse municipal vacancies and submit candidate applications.",
-            moduleReference = "Module 4 · Upcoming Batch",
-            isModuleImplemented = false,
+            moduleReference = "Module 4 · Active",
+            isModuleImplemented = true,
             categoryLabel = "Civic & Careers"
         ),
         CitizenServiceShortcut(
@@ -195,7 +215,8 @@ class CitizenDashboardRepositoryImpl(
     }
 
     private fun buildDashboardStats(
-        maintenanceRequests: List<MaintenanceRequestWithDetails>
+        maintenanceRequests: List<MaintenanceRequestWithDetails>,
+        facilityBookings: List<FacilityBookingWithDetails>
     ): List<CitizenStatMetric> {
         val totalCount = maintenanceRequests.size
         val inProgressCount = maintenanceRequests.count { item ->
@@ -205,6 +226,10 @@ class CitizenDashboardRepositoryImpl(
         val completedCount = maintenanceRequests.count { item ->
             val status = MaintenanceRequestStatus.fromCode(item.request.currentStatus)
             status.filterBucket == MaintenanceRequestFilter.COMPLETED
+        }
+        val pendingBookingsCount = facilityBookings.count { item ->
+            val appStatus = BookingApplicationStatus.fromCode(item.booking.applicationStatus)
+            !appStatus.isTerminal
         }
 
         return listOf(
@@ -234,11 +259,11 @@ class CitizenDashboardRepositoryImpl(
             ),
             CitizenStatMetric(
                 id = "pending_bookings",
-                label = "Pending Facility Bookings",
-                count = 0,
-                moduleReference = "Module 3 Pending",
-                emptyStateHint = "No booking module data yet",
-                isModuleAvailable = false
+                label = "Active Facility Bookings",
+                count = pendingBookingsCount,
+                moduleReference = "Room · Module 3 Live",
+                emptyStateHint = "No facility bookings yet",
+                isModuleAvailable = true
             )
         )
     }
@@ -246,7 +271,9 @@ class CitizenDashboardRepositoryImpl(
     private fun buildCombinedActivityFeed(
         historyRows: List<UserAccountHistoryEntity>,
         loginAttempts: List<LoginAttemptEntity>,
-        maintenanceRequests: List<MaintenanceRequestWithDetails>
+        maintenanceRequests: List<MaintenanceRequestWithDetails>,
+        facilityBookings: List<FacilityBookingWithDetails>,
+        jobApplications: List<JobApplicationWithDetails>
     ): List<CitizenActivityItem> {
         val maintenanceItems = maintenanceRequests.map { item ->
             val status = MaintenanceRequestStatus.fromCode(item.request.currentStatus)
@@ -265,8 +292,47 @@ class CitizenDashboardRepositoryImpl(
             )
         }
 
+        val bookingItems = facilityBookings.map { item ->
+            val status = BookingApplicationStatus.fromCode(item.booking.applicationStatus)
+            val slot = "${formatEpochDay(item.booking.bookingDateEpochDay)} · " +
+                "${formatTimeMinutes(item.booking.startTimeMinutes)}–${formatTimeMinutes(item.booking.endTimeMinutes)}"
+            CitizenActivityItem(
+                id = "booking_${item.booking.bookingId}",
+                title = "${item.booking.bookingReference} · ${item.booking.facilityNameSnapshot}",
+                type = CitizenActivityType.FACILITY_BOOKING,
+                timestampEpochMillis = item.booking.updatedAtEpochMillis,
+                statusLabel = status.displayName,
+                summary = "${item.booking.eventType} on $slot — ${status.description}",
+                isRealStoredRecord = true,
+                hasDetailAction = true,
+                detailActionLabel = "View Booking Details",
+                facilityBookingId = item.booking.bookingId
+            )
+        }
+
+        val jobItems = jobApplications.map { item ->
+            val status = JobApplicationStatus.fromCode(item.application.applicationStatus)
+            CitizenActivityItem(
+                id = "job_app_${item.application.applicationId}",
+                title = "${item.application.applicationReference} · ${item.application.vacancyTitleSnapshot}",
+                type = CitizenActivityType.JOB_APPLICATION,
+                timestampEpochMillis = item.application.updatedAtEpochMillis,
+                statusLabel = status.displayName,
+                summary = "${item.application.departmentNameSnapshot} (${item.application.vacancyReferenceSnapshot}) — ${status.description}",
+                isRealStoredRecord = true,
+                hasDetailAction = true,
+                detailActionLabel = "View Job Application",
+                jobApplicationId = item.application.applicationId
+            )
+        }
+
         val historyItems = historyRows
-            .filterNot { it.eventType == "MAINTENANCE_SUBMITTED" || it.eventType == "MAINTENANCE_CANCELLED" }
+            .filterNot {
+                it.eventType == "MAINTENANCE_SUBMITTED" ||
+                    it.eventType == "MAINTENANCE_CANCELLED" ||
+                    it.eventType == "FACILITY_BOOKING_SUBMITTED" ||
+                    it.eventType == "JOB_APPLICATION_SUBMITTED"
+            }
             .map { entry ->
                 CitizenActivityItem(
                     id = "history_${entry.historyId}",
@@ -297,7 +363,7 @@ class CitizenDashboardRepositoryImpl(
                 )
             }
 
-        return (maintenanceItems + historyItems + failedSecurityItems)
+        return (maintenanceItems + bookingItems + jobItems + historyItems + failedSecurityItems)
             .sortedByDescending { it.timestampEpochMillis }
     }
 
@@ -305,7 +371,9 @@ class CitizenDashboardRepositoryImpl(
         val citizen: AuthenticatedUser?,
         val historyRows: List<UserAccountHistoryEntity>,
         val loginAttempts: List<LoginAttemptEntity>,
-        val maintenanceRequests: List<MaintenanceRequestWithDetails>
+        val maintenanceRequests: List<MaintenanceRequestWithDetails>,
+        val facilityBookings: List<FacilityBookingWithDetails>,
+        val jobApplications: List<JobApplicationWithDetails> = emptyList()
     )
 
     private fun formatHistoryTitle(eventType: String): String = when (eventType) {

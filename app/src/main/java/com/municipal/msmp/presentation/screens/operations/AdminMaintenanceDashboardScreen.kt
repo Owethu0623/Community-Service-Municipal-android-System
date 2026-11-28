@@ -54,6 +54,10 @@ fun AdminMaintenanceDashboardScreen(
     onOpenRequestDetail: (Long) -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenFacilityManagement: () -> Unit = {},
+    onOpenDepartmentDirectory: () -> Unit = {},
+    onOpenEmployeeDirectory: () -> Unit = {},
+    onOpenOrganisationHierarchy: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -178,6 +182,32 @@ fun AdminMaintenanceDashboardScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    MsmpOutlinedButton(
+                        text = "Manage Municipal Facilities (Module 3)",
+                        onClick = onOpenFacilityManagement
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Departments (Mod 5)",
+                            onClick = onOpenDepartmentDirectory,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Employees (Mod 5)",
+                            onClick = onOpenEmployeeDirectory,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    MsmpOutlinedButton(
+                        text = "Organisational Hierarchy & Reporting",
+                        onClick = onOpenOrganisationHierarchy
+                    )
 
                     MsmpCard {
                         Row(

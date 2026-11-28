@@ -167,13 +167,14 @@ class MaintenanceWorkflowRepositoryImpl(
 
                 profiles
                     .filter { profileWithSkills ->
-                        profileWithSkills.roles.any {
-                            UserRoleType.fromCode(it.roleCode) == UserRoleType.TECHNICIAN
-                        }
+                        profileWithSkills.user != null &&
+                            profileWithSkills.roles.any {
+                                UserRoleType.fromCode(it.roleCode) == UserRoleType.TECHNICIAN
+                            }
                     }
-                    .map { item ->
+                    .mapNotNull { item ->
                         item.toTechnicianSummary(
-                            activeWorkload = activeWorkloadByTech[item.user.userId] ?: 0
+                            activeWorkload = item.user?.let { activeWorkloadByTech[it.userId] } ?: 0
                         )
                     }
                     .sortedWith(compareBy({ !it.isEligibleForAssignment }, { it.activeWorkloadCount }, { it.fullName }))
@@ -546,6 +547,10 @@ class MaintenanceWorkflowRepositoryImpl(
             ?: return@withContext WorkflowActionResult.Failure(
                 "Selected employee does not have an active technician profile."
             )
+        val techUser = techProfile.user
+            ?: return@withContext WorkflowActionResult.Failure(
+                "Selected technician employee profile is not linked to an active user account."
+            )
         val hasTechRole = techProfile.roles.any {
             UserRoleType.fromCode(it.roleCode) == UserRoleType.TECHNICIAN
         }
@@ -554,8 +559,8 @@ class MaintenanceWorkflowRepositoryImpl(
                 "Only users with the Technician role can be assigned field maintenance jobs."
             )
         }
-        if (!techProfile.user.isActive ||
-            AccountStatus.fromCode(techProfile.user.accountStatus) != AccountStatus.ACTIVE ||
+        if (!techUser.isActive ||
+            AccountStatus.fromCode(techUser.accountStatus) != AccountStatus.ACTIVE ||
             !techProfile.profile.employmentStatus.equals("ACTIVE", ignoreCase = true)
         ) {
             return@withContext WorkflowActionResult.Failure(
@@ -649,7 +654,7 @@ class MaintenanceWorkflowRepositoryImpl(
         }
 
         WorkflowActionResult.Success(
-            "Assigned ${request.requestReference} to ${techProfile.user.fullName}."
+            "Assigned ${request.requestReference} to ${techUser.fullName}."
         )
     }
 
@@ -670,6 +675,8 @@ class MaintenanceWorkflowRepositoryImpl(
 
         val profileWithSkills = database.employeeProfileDao().getEmployeeProfileWithSkillsByUserId(technicianUserId)
             ?: return@withContext WorkflowActionResult.Failure("Technician profile not found.")
+        val techUserName = profileWithSkills.user?.fullName?.ifBlank { profileWithSkills.profile.fullName }
+            ?: profileWithSkills.profile.fullName
         val categoriesById = database.maintenanceCategoryDao().getActiveCategories().associateBy { it.categoryId }
         val now = System.currentTimeMillis()
 
@@ -682,7 +689,7 @@ class MaintenanceWorkflowRepositoryImpl(
                 updatedAtEpochMillis = now
             )
 
-            database.employeeSkillDao().deleteSkillsForProfile(profileWithSkills.profile.employeeProfileId)
+            database.employeeSkillDao().deleteCategoryMappedSkillsForProfile(profileWithSkills.profile.employeeProfileId)
             val newSkills = skillCategoryIds.distinct().mapNotNull { catId ->
                 val category = categoriesById[catId] ?: return@mapNotNull null
                 EmployeeSkillEntity(
@@ -700,7 +707,7 @@ class MaintenanceWorkflowRepositoryImpl(
         }
 
         WorkflowActionResult.Success(
-            "Updated operational profile for ${profileWithSkills.user.fullName}."
+            "Updated operational profile for $techUserName."
         )
     }
 
@@ -1572,37 +1579,42 @@ class MaintenanceWorkflowRepositoryImpl(
         return LookupContext(
             userNamesById = users.associate { it.user.userId to it.user.fullName },
             departmentsById = departments.associate { it.departmentId to it.name },
-            employeeNumbersByUserId = profiles.associate { it.user.userId to it.profile.employeeNumber },
+            employeeNumbersByUserId = profiles.mapNotNull { relation ->
+                relation.user?.let { it.userId to relation.profile.employeeNumber }
+            }.toMap(),
             checklistTitlesById = checklist.associate { it.checklistItemId to it.title }
         )
     }
 
     private fun EmployeeProfileWithSkills.toTechnicianSummary(
         activeWorkload: Int
-    ): TechnicianProfileSummary = TechnicianProfileSummary(
-        userId = user.userId,
-        employeeProfileId = profile.employeeProfileId,
-        employeeNumber = profile.employeeNumber,
-        fullName = user.fullName,
-        email = user.email,
-        phoneNumber = user.phoneNumber,
-        departmentId = profile.departmentId,
-        departmentName = department?.name,
-        jobTitle = profile.jobTitle,
-        employmentStatus = EmployeeEmploymentStatus.fromCode(profile.employmentStatus),
-        isActiveAccount = user.isActive && AccountStatus.fromCode(user.accountStatus) == AccountStatus.ACTIVE,
-        isFieldAvailable = profile.isFieldAvailable,
-        skills = skills.map {
-            EmployeeSkillSummary(
-                employeeSkillId = it.employeeSkillId,
-                skillCode = it.skillCode,
-                skillName = it.skillName,
-                categoryId = it.categoryId,
-                proficiencyLevel = it.proficiencyLevel
-            )
-        },
-        activeWorkloadCount = activeWorkload
-    )
+    ): TechnicianProfileSummary? {
+        val linkedUser = user ?: return null
+        return TechnicianProfileSummary(
+            userId = linkedUser.userId,
+            employeeProfileId = profile.employeeProfileId,
+            employeeNumber = profile.employeeNumber,
+            fullName = linkedUser.fullName.ifBlank { profile.fullName },
+            email = linkedUser.email.ifBlank { profile.email },
+            phoneNumber = linkedUser.phoneNumber.ifBlank { profile.phoneNumber },
+            departmentId = profile.departmentId,
+            departmentName = department?.name,
+            jobTitle = profile.jobTitle,
+            employmentStatus = EmployeeEmploymentStatus.fromCode(profile.employmentStatus),
+            isActiveAccount = linkedUser.isActive && AccountStatus.fromCode(linkedUser.accountStatus) == AccountStatus.ACTIVE,
+            isFieldAvailable = profile.isFieldAvailable,
+            skills = skills.map {
+                EmployeeSkillSummary(
+                    employeeSkillId = it.employeeSkillId,
+                    skillCode = it.skillCode,
+                    skillName = it.skillName,
+                    categoryId = it.categoryId,
+                    proficiencyLevel = it.proficiencyLevel
+                )
+            },
+            activeWorkloadCount = activeWorkload
+        )
+    }
 
     private fun MaintenanceOperationalRequestWithDetails.toOperationalDomain(
         ctx: LookupContext

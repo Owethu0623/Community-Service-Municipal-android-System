@@ -22,7 +22,7 @@ data class EmployeeProfileWithSkills(
         parentColumn = "userId",
         entityColumn = "userId"
     )
-    val user: UserEntity,
+    val user: UserEntity?,
 
     @Relation(
         parentColumn = "department_id",

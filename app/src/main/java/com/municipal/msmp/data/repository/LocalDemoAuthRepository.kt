@@ -23,6 +23,7 @@ import com.municipal.msmp.domain.model.PasswordResetResult
 import com.municipal.msmp.domain.model.RegistrationResult
 import com.municipal.msmp.domain.model.UserRoleType
 import com.municipal.msmp.domain.repository.AuthRepository
+import java.time.LocalDate
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -536,10 +537,19 @@ class LocalDemoAuthRepository(
                         EmployeeProfileEntity(
                             userId = userId,
                             employeeNumber = String.format(Locale.US, "EMP-%04d", nextEmpSeq),
+                            firstName = trimmedFirst,
+                            lastName = trimmedLast,
+                            fullName = fullName,
+                            email = normalizedEmail,
+                            phoneNumber = trimmedPhone,
                             departmentId = targetDept?.departmentId,
                             jobTitle = roleType.displayName,
+                            employmentType = "FULL_TIME",
+                            startDateEpochDay = LocalDate.now().toEpochDay(),
                             employmentStatus = if (isActive) "ACTIVE" else "INACTIVE",
+                            workLocation = targetDept?.officeLocation?.ifBlank { "Municipal Operations" } ?: "Municipal Operations",
                             isFieldAvailable = isActive,
+                            isDemonstrationData = true,
                             createdAtEpochMillis = now,
                             updatedAtEpochMillis = now
                         )

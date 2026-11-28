@@ -38,6 +38,10 @@ class MsmpDestinationTest {
             MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.TRACK_SERVICE_REQUEST).route
         )
         assertEquals(
+            MsmpDestination.FacilityDirectory.route,
+            MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.BOOK_FACILITY).route
+        )
+        assertEquals(
             MsmpDestination.PublicAnnouncements.route,
             MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.VIEW_PUBLIC_ANNOUNCEMENTS).route
         )
@@ -52,5 +56,63 @@ class MsmpDestinationTest {
         assertEquals(MsmpDestination.TechnicianDashboard, MsmpDestination.dashboardForRole(UserRoleType.TECHNICIAN))
         assertEquals(MsmpDestination.SupervisorDashboard, MsmpDestination.dashboardForRole(UserRoleType.SUPERVISOR))
     }
-}
 
+    @Test
+    fun batch6FacilityBookingRoutes_generateExpectedParameterizedPaths() {
+        assertEquals("citizen_facility_detail/5", MsmpDestination.facilityDetailsRoute(5L))
+        assertEquals("citizen_facility_calendar/5", MsmpDestination.facilityAvailabilityCalendarRoute(5L))
+        assertEquals(
+            "citizen_apply_booking/5?dateEpochDay=20500&startMinutes=540&endMinutes=720&draftBookingId=-1",
+            MsmpDestination.applyFacilityBookingRoute(5L, 20500L, 540, 720)
+        )
+        assertEquals("citizen_booking_detail/12", MsmpDestination.bookingDetailsRoute(12L))
+        assertEquals("booking_application_review/12", MsmpDestination.bookingApplicationReviewRoute(12L))
+        assertEquals("facility_operating_hours/5", MsmpDestination.facilityOperatingHoursRoute(5L))
+        assertEquals("facility_closures/5", MsmpDestination.facilityClosuresRoute(5L))
+        assertEquals(
+            MsmpDestination.FacilityBookingDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.BOOKING_OFFICER)
+        )
+    }
+
+    @Test
+    fun batch7RecruitmentAndHrRoutes_generateExpectedPathsAndShortcuts() {
+        assertEquals(
+            MsmpDestination.VacancyDirectory.route,
+            MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB).route
+        )
+        assertEquals(
+            MsmpDestination.CandidateDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.CANDIDATE)
+        )
+        assertEquals(
+            MsmpDestination.HrDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.HR_OFFICER)
+        )
+        assertEquals("citizen_vacancy_detail/15", MsmpDestination.vacancyDetailRoute(15L))
+        assertEquals(
+            "citizen_apply_job/15?draftApplicationId=-1",
+            MsmpDestination.applyForJobRoute(15L)
+        )
+        assertEquals(
+            "citizen_apply_job/15?draftApplicationId=9",
+            MsmpDestination.applyForJobRoute(15L, 9L)
+        )
+        assertEquals("citizen_job_application_detail/88", MsmpDestination.jobApplicationDetailRoute(88L))
+        assertEquals("hr_vacancy_editor?vacancyId=-1", MsmpDestination.hrVacancyEditorRoute())
+        assertEquals("hr_vacancy_editor?vacancyId=4", MsmpDestination.hrVacancyEditorRoute(4L))
+        assertEquals("hr_application_review/88", MsmpDestination.hrApplicationReviewRoute(88L))
+    }
+
+    @Test
+    fun batch8OrganisationRoutes_generateExpectedPathsAndDashboard() {
+        assertEquals(
+            MsmpDestination.DepartmentManagementDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.DEPARTMENT_MANAGER)
+        )
+        assertEquals("org_department_directory", MsmpDestination.DepartmentDirectory.route)
+        assertEquals("org_employee_directory", MsmpDestination.EmployeeDirectory.route)
+        assertEquals("org_hierarchy", MsmpDestination.OrganisationHierarchy.route)
+        assertEquals("org_employee_detail/17", MsmpDestination.employeeDetailRoute(17L))
+    }
+}

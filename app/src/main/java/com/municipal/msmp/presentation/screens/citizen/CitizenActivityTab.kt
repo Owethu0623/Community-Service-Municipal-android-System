@@ -105,7 +105,9 @@ fun CitizenActivityTab(
                     CitizenActivityType.SERVICE_REQUEST ->
                         "No maintenance requests recorded yet. Submit a municipal maintenance problem to track its progress here."
                     CitizenActivityType.FACILITY_BOOKING ->
-                        "No facility bookings recorded yet. Public hall and sports venue reservations will arrive in Module 3."
+                        "No facility bookings recorded yet. Reserve a community hall or sports ground from the Facility Directory."
+                    CitizenActivityType.JOB_APPLICATION ->
+                        "No municipal job applications submitted yet. Browse open vacancies to apply."
                     CitizenActivityType.COMPLAINT ->
                         "No complaints or appeals filed yet. Citizen complaints and appeals will arrive in Module 9."
                     else ->
@@ -125,8 +127,12 @@ fun CitizenActivityTab(
                             onClick = { onNavigateToShortcut(CitizenServiceShortcutId.REPORT_MAINTENANCE) }
                         )
                         CitizenActivityType.FACILITY_BOOKING -> MsmpOutlinedButton(
-                            text = "Open Facility Booking Placeholder",
+                            text = "Browse Municipal Facilities",
                             onClick = { onNavigateToShortcut(CitizenServiceShortcutId.BOOK_FACILITY) }
+                        )
+                        CitizenActivityType.JOB_APPLICATION -> MsmpOutlinedButton(
+                            text = "Browse Municipal Vacancies",
+                            onClick = { onNavigateToShortcut(CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB) }
                         )
                         CitizenActivityType.COMPLAINT -> MsmpOutlinedButton(
                             text = "Open Complaints Placeholder",
@@ -149,7 +155,7 @@ fun CitizenActivityTab(
             MsmpNoticeBanner(
                 icon = Icons.Outlined.Info,
                 title = "Module Integration Note",
-                message = "Account registrations, profile updates, sign-ins, and security events shown above are live records from Room tables. Maintenance, facility booking, and complaint timelines will merge automatically once those modules are implemented.",
+                message = "Account registrations, profile updates, sign-ins, security events, maintenance requests, facility bookings, and job applications shown above are live records from Room tables. Additional modules will merge automatically as implemented.",
                 containerColor = AccentBlueSurface,
                 contentColor = NavyPrimary
             )

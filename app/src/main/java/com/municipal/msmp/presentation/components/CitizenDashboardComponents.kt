@@ -246,6 +246,7 @@ fun CitizenActivityRowCard(
                         CitizenActivityType.ACCOUNT -> Icons.Outlined.CheckCircle
                         CitizenActivityType.SERVICE_REQUEST -> Icons.Outlined.Build
                         CitizenActivityType.FACILITY_BOOKING -> Icons.Outlined.EventAvailable
+                        CitizenActivityType.JOB_APPLICATION -> Icons.Outlined.WorkOutline
                         CitizenActivityType.COMPLAINT -> Icons.Outlined.Feedback
                     },
                     contentDescription = null,

@@ -102,7 +102,10 @@ enum class TechnicianJobFilter(val label: String) {
 enum class EmployeeEmploymentStatus(val code: String, val displayName: String) {
     ACTIVE("ACTIVE", "Active"),
     ON_LEAVE("ON_LEAVE", "On Leave"),
-    INACTIVE("INACTIVE", "Inactive");
+    SUSPENDED("SUSPENDED", "Suspended"),
+    SECONDED("SECONDED", "Seconded"),
+    INACTIVE("INACTIVE", "Inactive"),
+    TERMINATED("TERMINATED", "Terminated");
 
     companion object {
         fun fromCode(code: String): EmployeeEmploymentStatus =
