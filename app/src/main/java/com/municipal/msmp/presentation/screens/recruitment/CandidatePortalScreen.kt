@@ -13,8 +13,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,6 +56,8 @@ fun CandidatePortalScreen(
     onOpenApplicationDetail: (Long) -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val appState by myApplicationsViewModel.uiState.collectAsStateWithLifecycle()
@@ -72,6 +76,12 @@ fun CandidatePortalScreen(
             MsmpTopBar(
                 title = "Candidate Portal",
                 actions = {
+                    IconButton(onClick = onOpenNotifications) {
+                        Icon(Icons.Outlined.Notifications, contentDescription = "Notification Centre")
+                    }
+                    IconButton(onClick = onOpenDocuments) {
+                        Icon(Icons.Outlined.FolderOpen, contentDescription = "Document Centre")
+                    }
                     IconButton(onClick = onOpenProfile) {
                         Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile")
                     }

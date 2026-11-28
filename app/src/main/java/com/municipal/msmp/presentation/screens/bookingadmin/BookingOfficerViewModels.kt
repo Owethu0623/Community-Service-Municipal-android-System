@@ -19,9 +19,11 @@ import com.municipal.msmp.domain.model.FacilityCategory
 import com.municipal.msmp.domain.model.FacilityDayAvailability
 import com.municipal.msmp.domain.model.FacilityDetail
 import com.municipal.msmp.domain.model.FacilityOperatingHours
+import com.municipal.msmp.domain.model.InvoiceDetail
 import com.municipal.msmp.domain.model.RateType
 import com.municipal.msmp.domain.model.UpsertFacilityInput
 import com.municipal.msmp.domain.repository.FacilityBookingRepository
+import com.municipal.msmp.domain.repository.FinanceRepository
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -220,6 +222,7 @@ class BookingApplicationManagementViewModel(
 data class BookingApplicationReviewUiState(
     val isLoading: Boolean = true,
     val booking: FacilityBookingDetail? = null,
+    val linkedInvoice: InvoiceDetail? = null,
     val facilityDayAvailability: FacilityDayAvailability? = null,
     val citizenFeedbackInput: String = "",
     val internalCommentInput: String = "",
@@ -233,7 +236,8 @@ data class BookingApplicationReviewUiState(
 class BookingApplicationReviewViewModel(
     private val bookingId: Long,
     private val repository: FacilityBookingRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val financeRepository: FinanceRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BookingApplicationReviewUiState())
@@ -242,19 +246,26 @@ class BookingApplicationReviewViewModel(
     init {
         viewModelScope.launch {
             try {
-                repository.observeOperationalBookingDetail(bookingId).collect { booking ->
-                    val availability = booking?.let {
-                        repository.getFacilityDayAvailability(it.facilityId, it.bookingDateEpochDay)
+                val invoiceFlow = financeRepository?.observeLatestInvoiceForBooking(bookingId)
+                    ?: kotlinx.coroutines.flow.flowOf(null)
+                combine(
+                    repository.observeOperationalBookingDetail(bookingId),
+                    invoiceFlow
+                ) { booking, linkedInvoice -> booking to linkedInvoice }
+                    .collect { (booking, linkedInvoice) ->
+                        val availability = booking?.let {
+                            repository.getFacilityDayAvailability(it.facilityId, it.bookingDateEpochDay)
+                        }
+                        _uiState.update { current ->
+                            current.copy(
+                                isLoading = false,
+                                booking = booking,
+                                linkedInvoice = linkedInvoice,
+                                facilityDayAvailability = availability,
+                                loadErrorMessage = if (booking == null) "Booking application not found." else null
+                            )
+                        }
                     }
-                    _uiState.update { current ->
-                        current.copy(
-                            isLoading = false,
-                            booking = booking,
-                            facilityDayAvailability = availability,
-                            loadErrorMessage = if (booking == null) "Booking application not found." else null
-                        )
-                    }
-                }
             } catch (exception: Exception) {
                 _uiState.update {
                     it.copy(
@@ -357,11 +368,17 @@ class BookingApplicationReviewViewModel(
         fun provideFactory(
             bookingId: Long,
             repository: FacilityBookingRepository,
-            sessionManager: SessionManager
+            sessionManager: SessionManager,
+            financeRepository: FinanceRepository? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return BookingApplicationReviewViewModel(bookingId, repository, sessionManager) as T
+                return BookingApplicationReviewViewModel(
+                    bookingId,
+                    repository,
+                    sessionManager,
+                    financeRepository
+                ) as T
             }
         }
     }

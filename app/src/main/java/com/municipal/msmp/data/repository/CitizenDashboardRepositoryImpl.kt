@@ -3,10 +3,14 @@ package com.municipal.msmp.data.repository
 import com.municipal.msmp.core.preferences.AuthPreferences
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.LoginAttemptEntity
+import com.municipal.msmp.data.local.entity.NotificationEntity
+import com.municipal.msmp.data.local.entity.NotificationPreferenceEntity
+import com.municipal.msmp.data.local.entity.NotificationReadStateEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
 import com.municipal.msmp.data.local.relation.FacilityBookingWithDetails
 import com.municipal.msmp.data.local.relation.JobApplicationWithDetails
 import com.municipal.msmp.data.local.relation.MaintenanceRequestWithDetails
+import com.municipal.msmp.data.local.relation.NotificationWithReadState
 import com.municipal.msmp.data.local.relation.UserWithRoles
 import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AnnouncementCategory
@@ -22,19 +26,25 @@ import com.municipal.msmp.domain.model.CitizenStatMetric
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.MaintenanceRequestFilter
 import com.municipal.msmp.domain.model.MaintenanceRequestStatus
+import com.municipal.msmp.domain.model.NotificationCategory
+import com.municipal.msmp.domain.model.NotificationPriority
 import com.municipal.msmp.domain.model.PublicAnnouncement
 import com.municipal.msmp.domain.model.UserRoleType
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.domain.model.formatTimeMinutes
 import com.municipal.msmp.domain.repository.CitizenDashboardRepository
+import java.text.DateFormat
+import java.util.Date
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 /**
@@ -54,9 +64,12 @@ class CitizenDashboardRepositoryImpl(
 ) : CitizenDashboardRepository {
 
     private val demoAnnouncementsState = MutableStateFlow(buildDemonstrationAnnouncements())
-    private val demoNotificationsState = MutableStateFlow(buildDemonstrationNotifications())
+    private val lastObservedUserId = AtomicLong(0L)
 
-    override fun observeDashboardSnapshot(userId: Long): Flow<CitizenDashboardSnapshot> {
+    override fun observeDashboardSnapshot(userId: Long): Flow<CitizenDashboardSnapshot> = flow {
+        lastObservedUserId.set(userId)
+        ensureBaselineCitizenNotifications(userId)
+
         val profileFlow = flow {
             emit(database.userDao().getUserWithRolesById(userId)?.toAuthenticatedUser())
         }
@@ -84,38 +97,59 @@ class CitizenDashboardRepositoryImpl(
             bundle.copy(jobApplications = jobApplications)
         }
 
-        return combine(
-            citizenDataFlow,
-            demoAnnouncementsState,
-            demoNotificationsState
-        ) { roomBundle, announcements, notifications ->
-            val activity = buildCombinedActivityFeed(
-                historyRows = roomBundle.historyRows,
-                loginAttempts = roomBundle.loginAttempts,
-                maintenanceRequests = roomBundle.maintenanceRequests,
-                facilityBookings = roomBundle.facilityBookings,
-                jobApplications = roomBundle.jobApplications
-            )
-            CitizenDashboardSnapshot(
-                citizen = roomBundle.citizen,
-                stats = buildDashboardStats(
+        val notificationsFlow = database.notificationCentreDao()
+            .observeNotificationsForUser(userId)
+            .map { rows ->
+                rows.filter { it.readState?.isArchived != true }
+                    .map { it.toCitizenNotificationItem() }
+            }
+
+        emitAll(
+            combine(
+                citizenDataFlow,
+                demoAnnouncementsState,
+                notificationsFlow
+            ) { roomBundle, announcements, notifications ->
+                val activity = buildCombinedActivityFeed(
+                    historyRows = roomBundle.historyRows,
+                    loginAttempts = roomBundle.loginAttempts,
                     maintenanceRequests = roomBundle.maintenanceRequests,
-                    facilityBookings = roomBundle.facilityBookings
-                ),
-                shortcuts = getServiceShortcuts(),
-                recentActivity = activity,
-                announcements = announcements,
-                notifications = notifications,
-                unreadNotificationCount = notifications.count { !it.isRead }
-            )
-        }.flowOn(Dispatchers.IO)
-    }
+                    facilityBookings = roomBundle.facilityBookings,
+                    jobApplications = roomBundle.jobApplications
+                )
+                CitizenDashboardSnapshot(
+                    citizen = roomBundle.citizen,
+                    stats = buildDashboardStats(
+                        maintenanceRequests = roomBundle.maintenanceRequests,
+                        facilityBookings = roomBundle.facilityBookings
+                    ),
+                    shortcuts = getServiceShortcuts(),
+                    recentActivity = activity,
+                    announcements = announcements,
+                    notifications = notifications,
+                    unreadNotificationCount = notifications.count { !it.isRead }
+                )
+            }
+        )
+    }.flowOn(Dispatchers.IO)
 
     override fun observeAnnouncements(): Flow<List<PublicAnnouncement>> =
         demoAnnouncementsState.asStateFlow()
 
-    override fun observeNotifications(): Flow<List<CitizenNotificationItem>> =
-        demoNotificationsState.asStateFlow()
+    override fun observeNotifications(): Flow<List<CitizenNotificationItem>> = flow {
+        val targetUserId = resolveTargetUserId()
+        if (targetUserId <= 0L) {
+            emit(emptyList())
+        } else {
+            ensureBaselineCitizenNotifications(targetUserId)
+            emitAll(
+                database.notificationCentreDao().observeNotificationsForUser(targetUserId).map { rows ->
+                    rows.filter { it.readState?.isArchived != true }
+                        .map { it.toCitizenNotificationItem() }
+                }
+            )
+        }
+    }.flowOn(Dispatchers.IO)
 
     override fun getServiceShortcuts(): List<CitizenServiceShortcut> = listOf(
         CitizenServiceShortcut(
@@ -177,25 +211,151 @@ class CitizenDashboardRepositoryImpl(
         CitizenServiceShortcut(
             id = CitizenServiceShortcutId.VIEW_MY_DOCUMENTS,
             title = "View My Documents",
-            shortDescription = "Access municipal receipts, permits, and verified notices.",
-            moduleReference = "Module 6 · Upcoming Batch",
-            isModuleImplemented = false,
+            shortDescription = "Access municipal receipts, permits, uploads, and verified notices.",
+            moduleReference = "Module 6 · Active",
+            isModuleImplemented = true,
             categoryLabel = "Information"
         )
     )
 
     override suspend fun markNotificationAsRead(notificationId: String) {
-        demoNotificationsState.update { currentList ->
-            currentList.map { item ->
-                if (item.id == notificationId) item.copy(isRead = true) else item
+        withContext(Dispatchers.IO) {
+            val numericId = notificationId.toLongOrNull() ?: return@withContext
+            val targetUserId = resolveTargetUserId()
+            if (targetUserId <= 0L) return@withContext
+            val notificationDao = database.notificationCentreDao()
+            val target = notificationDao.getNotificationById(numericId) ?: return@withContext
+            if (target.recipientUserId != targetUserId) return@withContext
+
+            val now = System.currentTimeMillis()
+            val existing = notificationDao.getReadState(numericId, targetUserId)
+            if (existing == null) {
+                notificationDao.upsertReadState(
+                    NotificationReadStateEntity(
+                        notificationId = numericId,
+                        userId = targetUserId,
+                        isRead = true,
+                        readAtEpochMillis = now,
+                        isArchived = false,
+                        updatedAtEpochMillis = now
+                    )
+                )
+            } else if (!existing.isRead) {
+                notificationDao.markReadStateAsRead(numericId, targetUserId, now)
             }
         }
     }
 
     override suspend fun markAllNotificationsAsRead() {
-        demoNotificationsState.update { currentList ->
-            currentList.map { it.copy(isRead = true) }
+        withContext(Dispatchers.IO) {
+            val targetUserId = resolveTargetUserId()
+            if (targetUserId <= 0L) return@withContext
+            val now = System.currentTimeMillis()
+            val notificationDao = database.notificationCentreDao()
+            notificationDao.getNotificationIdsForUser(targetUserId).forEach { notifId ->
+                if (notificationDao.getReadState(notifId, targetUserId) == null) {
+                    notificationDao.upsertReadState(
+                        NotificationReadStateEntity(
+                            notificationId = notifId,
+                            userId = targetUserId,
+                            isRead = true,
+                            readAtEpochMillis = now,
+                            isArchived = false,
+                            updatedAtEpochMillis = now
+                        )
+                    )
+                }
+            }
+            notificationDao.markAllReadStatesAsRead(targetUserId, now)
         }
+    }
+
+    private suspend fun resolveTargetUserId(): Long {
+        val observed = lastObservedUserId.get()
+        if (observed > 0L) return observed
+        val token = authPreferences.getActiveSessionToken() ?: return 0L
+        return database.userSessionDao().getByToken(token)?.userId ?: 0L
+    }
+
+    private suspend fun ensureBaselineCitizenNotifications(userId: Long) {
+        if (userId <= 0L) return
+        val user = database.userDao().getUserById(userId) ?: return
+        val notificationDao = database.notificationCentreDao()
+        val now = System.currentTimeMillis()
+
+        val defaultPrefs = NotificationCategory.entries.map { category ->
+            NotificationPreferenceEntity(
+                userId = user.userId,
+                categoryCode = category.code,
+                inAppEnabled = true,
+                digestSummaryEnabled = false,
+                urgentOnly = false,
+                updatedAtEpochMillis = now
+            )
+        }
+        notificationDao.insertPreferencesIgnore(defaultPrefs)
+
+        if (notificationDao.countNotificationsForUser(user.userId) == 0) {
+            val seeds = listOf(
+                Triple(
+                    NotificationCategory.MAINTENANCE,
+                    "Ward 4 Water Maintenance Advisory",
+                    "Scheduled water pressure reduction starts at 08:00. Emergency tankers stationed at Civic Square (Local Demonstration Notice)."
+                ) to false,
+                Triple(
+                    NotificationCategory.COMPLIANCE,
+                    "Notification Centre & Document Vault Ready",
+                    "Your local MSMP notifications and private Document Centre are active on this device."
+                ) to false,
+                Triple(
+                    NotificationCategory.PROJECTS,
+                    "Municipal Service Rollout Update",
+                    "Maintenance, Facility Bookings, Careers, Finance, and Document Management are active locally."
+                ) to true
+            )
+            seeds.forEachIndexed { idx, (triple, isRead) ->
+                val createdAt = now - (idx + 1) * 60_000L
+                val id = notificationDao.insertNotification(
+                    NotificationEntity(
+                        recipientUserId = user.userId,
+                        categoryCode = triple.first.code,
+                        title = triple.second,
+                        message = triple.third,
+                        priority = if (idx == 0) NotificationPriority.URGENT.code else NotificationPriority.NORMAL.code,
+                        relatedEntityType = "DEMO_NOTICE",
+                        relatedEntityId = null,
+                        actionLabel = null,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = createdAt
+                    )
+                )
+                notificationDao.upsertReadState(
+                    NotificationReadStateEntity(
+                        notificationId = id,
+                        userId = user.userId,
+                        isRead = isRead,
+                        readAtEpochMillis = if (isRead) createdAt else null,
+                        isArchived = false,
+                        updatedAtEpochMillis = createdAt
+                    )
+                )
+            }
+        }
+    }
+
+    private fun NotificationWithReadState.toCitizenNotificationItem(): CitizenNotificationItem {
+        val category = NotificationCategory.fromCode(notification.categoryCode)
+        val formattedTime = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+            .format(Date(notification.createdAtEpochMillis))
+        return CitizenNotificationItem(
+            id = notification.notificationId.toString(),
+            title = notification.title,
+            shortMessage = notification.message,
+            dateTimeLabel = formattedTime,
+            isRead = readState?.isRead ?: false,
+            categoryLabel = category.displayName,
+            isDemonstrationData = notification.isDemonstrationData
+        )
     }
 
     override fun isRememberSignInEnabled(): Boolean = authPreferences.isRememberMeEnabled()
@@ -463,33 +623,6 @@ class CitizenDashboardRepositoryImpl(
                 category = AnnouncementCategory.GOVERNANCE,
                 isUrgent = false,
                 departmentSource = "Office of the Municipal Manager"
-            )
-        )
-
-        fun buildDemonstrationNotifications(): List<CitizenNotificationItem> = listOf(
-            CitizenNotificationItem(
-                id = "demo_notif_1",
-                title = "Ward 4 Water Maintenance Advisory",
-                shortMessage = "Scheduled water pressure reduction starts at 08:00. Tap Public Announcements for tanker locations.",
-                dateTimeLabel = "Today, 07:30",
-                isRead = false,
-                categoryLabel = "Urgent Advisory"
-            ),
-            CitizenNotificationItem(
-                id = "demo_notif_2",
-                title = "Citizen Portal Account Active",
-                shortMessage = "Your local MSMP Citizen identity is active. Review your contact details anytime under Profile.",
-                dateTimeLabel = "Today, 07:05",
-                isRead = false,
-                categoryLabel = "Account Notice"
-            ),
-            CitizenNotificationItem(
-                id = "demo_notif_3",
-                title = "Upcoming Service Modules Notice",
-                shortMessage = "Maintenance Requests (Module 2) and Facility Booking (Module 3) placeholders are ready for upcoming batches.",
-                dateTimeLabel = "Yesterday, 16:40",
-                isRead = true,
-                categoryLabel = "Platform Update"
             )
         )
     }

@@ -15,7 +15,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.FactCheck
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PauseCircleOutline
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -48,6 +50,8 @@ fun SupervisorDashboardScreen(
     onOpenTechnicianManagement: () -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenNotifications: () -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -58,6 +62,18 @@ fun SupervisorDashboardScreen(
             MsmpTopBar(
                 title = "Supervisor Operations",
                 actions = {
+                    IconButton(onClick = onOpenNotifications) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = "Notification Centre"
+                        )
+                    }
+                    IconButton(onClick = onOpenDocuments) {
+                        Icon(
+                            imageVector = Icons.Outlined.FolderOpen,
+                            contentDescription = "Document Centre"
+                        )
+                    }
                     IconButton(onClick = onOpenProfile) {
                         Icon(
                             imageVector = Icons.Outlined.AccountCircle,

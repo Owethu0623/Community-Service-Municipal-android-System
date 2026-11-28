@@ -15,6 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Construction
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,6 +54,8 @@ fun PlaceholderScreen(
     plannedItems: List<String>,
     onNavigateBack: (() -> Unit)? = null,
     onOpenProfile: (() -> Unit)? = null,
+    onOpenNotifications: (() -> Unit)? = null,
+    onOpenDocuments: (() -> Unit)? = null,
     primaryActionLabel: String? = null,
     onPrimaryAction: (() -> Unit)? = null,
     secondaryActionLabel: String? = null,
@@ -64,6 +68,22 @@ fun PlaceholderScreen(
                 title = title,
                 onNavigateBack = onNavigateBack,
                 actions = {
+                    if (authenticatedUser != null && onOpenNotifications != null) {
+                        IconButton(onClick = onOpenNotifications) {
+                            Icon(
+                                imageVector = Icons.Outlined.Notifications,
+                                contentDescription = "Notification Centre"
+                            )
+                        }
+                    }
+                    if (authenticatedUser != null && onOpenDocuments != null) {
+                        IconButton(onClick = onOpenDocuments) {
+                            Icon(
+                                imageVector = Icons.Outlined.FolderOpen,
+                                contentDescription = "Document Centre"
+                            )
+                        }
+                    }
                     if (authenticatedUser != null && onOpenProfile != null) {
                         IconButton(onClick = onOpenProfile) {
                             Icon(

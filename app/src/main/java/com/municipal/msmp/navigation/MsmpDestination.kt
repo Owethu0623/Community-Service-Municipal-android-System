@@ -41,7 +41,12 @@ sealed class MsmpDestination(val route: String) {
     data object MyJobApplications : MsmpDestination("citizen_my_job_applications")
     data object JobApplicationDetail : MsmpDestination("citizen_job_application_detail/{applicationId}")
     data object MunicipalProjectsPlaceholder : MsmpDestination("citizen_municipal_projects")
-    data object CitizenDocumentsPlaceholder : MsmpDestination("citizen_documents")
+    data object NotificationCentre : MsmpDestination("notification_centre")
+    data object NotificationDetail : MsmpDestination("notification_detail/{notificationId}")
+    data object NotificationPreferences : MsmpDestination("notification_preferences")
+    data object DocumentCentre : MsmpDestination("document_centre")
+    data object UploadDocument : MsmpDestination("upload_document?categoryCode={categoryCode}")
+    data object DocumentDetail : MsmpDestination("document_detail/{documentId}")
 
     data object CandidateDashboard : MsmpDestination("candidate_dashboard")
     data object TechnicianDashboard : MsmpDestination("technician_dashboard")
@@ -64,6 +69,15 @@ sealed class MsmpDestination(val route: String) {
     data object EmployeeDetail : MsmpDestination("org_employee_detail/{employeeProfileId}")
     data object OrganisationHierarchy : MsmpDestination("org_hierarchy")
     data object FinanceDashboard : MsmpDestination("finance_dashboard")
+    data object FinanceInvoices : MsmpDestination("finance_invoices")
+    data object FinanceCreateInvoice : MsmpDestination("finance_create_invoice?bookingId={bookingId}")
+    data object FinanceInvoiceDetail : MsmpDestination("finance_invoice_detail/{invoiceId}")
+    data object FinancePayments : MsmpDestination("finance_payments")
+    data object FinancePaymentDetail : MsmpDestination("finance_payment_detail/{paymentId}")
+    data object FinanceRefunds : MsmpDestination("finance_refunds")
+    data object FinanceReports : MsmpDestination("finance_reports")
+    data object CitizenInvoices : MsmpDestination("citizen_invoices")
+    data object CitizenInvoiceDetail : MsmpDestination("citizen_invoice_detail/{invoiceId}")
     data object FacilityBookingDashboard : MsmpDestination("facility_booking_dashboard")
     data object BookingApplicationManagement : MsmpDestination("booking_application_management")
     data object BookingApplicationReview : MsmpDestination("booking_application_review/{bookingId}")
@@ -94,6 +108,11 @@ sealed class MsmpDestination(val route: String) {
         const val ARG_APPLICATION_ID = "applicationId"
         const val ARG_DRAFT_APPLICATION_ID = "draftApplicationId"
         const val ARG_EMPLOYEE_PROFILE_ID = "employeeProfileId"
+        const val ARG_INVOICE_ID = "invoiceId"
+        const val ARG_PAYMENT_ID = "paymentId"
+        const val ARG_NOTIFICATION_ID = "notificationId"
+        const val ARG_DOCUMENT_ID = "documentId"
+        const val ARG_CATEGORY_CODE = "categoryCode"
 
         fun submitMaintenanceRequestRoute(
             categoryId: Long? = null,
@@ -173,6 +192,31 @@ sealed class MsmpDestination(val route: String) {
         fun employeeDetailRoute(employeeProfileId: Long): String =
             "org_employee_detail/$employeeProfileId"
 
+        fun financeCreateInvoiceRoute(bookingId: Long? = null): String {
+            val bArg = bookingId ?: -1L
+            return "finance_create_invoice?bookingId=$bArg"
+        }
+
+        fun financeInvoiceDetailRoute(invoiceId: Long): String =
+            "finance_invoice_detail/$invoiceId"
+
+        fun financePaymentDetailRoute(paymentId: Long): String =
+            "finance_payment_detail/$paymentId"
+
+        fun citizenInvoiceDetailRoute(invoiceId: Long): String =
+            "citizen_invoice_detail/$invoiceId"
+
+        fun notificationDetailRoute(notificationId: Long): String =
+            "notification_detail/$notificationId"
+
+        fun uploadDocumentRoute(categoryCode: String? = null): String {
+            val codeArg = categoryCode.orEmpty()
+            return "upload_document?categoryCode=$codeArg"
+        }
+
+        fun documentDetailRoute(documentId: Long): String =
+            "document_detail/$documentId"
+
         fun dashboardForRole(role: UserRoleType): MsmpDestination = when (role) {
             UserRoleType.CITIZEN -> CitizenDashboard
             UserRoleType.CANDIDATE -> CandidateDashboard
@@ -200,7 +244,7 @@ sealed class MsmpDestination(val route: String) {
             CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB -> VacancyDirectory
             CitizenServiceShortcutId.VIEW_MUNICIPAL_PROJECTS -> MunicipalProjectsPlaceholder
             CitizenServiceShortcutId.VIEW_PUBLIC_ANNOUNCEMENTS -> PublicAnnouncements
-            CitizenServiceShortcutId.VIEW_MY_DOCUMENTS -> CitizenDocumentsPlaceholder
+            CitizenServiceShortcutId.VIEW_MY_DOCUMENTS -> DocumentCentre
         }
     }
 }

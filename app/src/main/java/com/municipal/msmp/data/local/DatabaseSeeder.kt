@@ -3,6 +3,7 @@ package com.municipal.msmp.data.local
 import androidx.room.withTransaction
 import com.municipal.msmp.data.local.entity.BookingRequirementEntity
 import com.municipal.msmp.data.local.entity.DepartmentEntity
+import com.municipal.msmp.data.local.entity.DocumentCategoryEntity
 import com.municipal.msmp.data.local.entity.EmployeeCertificationEntity
 import com.municipal.msmp.data.local.entity.EmployeeEmploymentHistoryEntity
 import com.municipal.msmp.data.local.entity.EmployeeProfileEntity
@@ -22,6 +23,7 @@ import com.municipal.msmp.data.local.entity.PermissionEntity
 import com.municipal.msmp.data.local.entity.ReportingRelationshipEntity
 import com.municipal.msmp.data.local.entity.RoleEntity
 import com.municipal.msmp.domain.model.AccountStatus
+import com.municipal.msmp.domain.model.DocumentCategoryCode
 import com.municipal.msmp.domain.model.UserRoleType
 import java.time.LocalDate
 import java.util.Locale
@@ -50,6 +52,7 @@ class DatabaseSeeder(
             seedFacilityBookingFoundationIfNeeded(now)
             seedHrRecruitmentFoundationIfNeeded(now)
             seedEmployeeAndDepartmentFoundationIfNeeded(now)
+            seedDocumentCategoriesIfNeeded(now)
         }
     }
 
@@ -301,6 +304,36 @@ class DatabaseSeeder(
             description = "Reserved for Finance Officers to verify received payments before bookings become confirmed."
         ),
         PermissionEntity(
+            permissionCode = "FINANCE_INVOICE_MANAGE",
+            permissionName = "Create, Issue & Cancel Municipal Invoices",
+            moduleCode = MODULE_FINANCE,
+            description = "Authorizes Finance Officers to create draft invoices, issue invoices, and perform authorized cancellations with reasons."
+        ),
+        PermissionEntity(
+            permissionCode = "FINANCE_PAYMENT_RECORD",
+            permissionName = "Record Municipal Payments",
+            moduleCode = MODULE_FINANCE,
+            description = "Authorizes Finance Officers to record EFT, card, and cash counter payments against invoices."
+        ),
+        PermissionEntity(
+            permissionCode = "FINANCE_PAYMENT_VERIFY",
+            permissionName = "Verify or Reject Payment Proofs",
+            moduleCode = MODULE_FINANCE,
+            description = "Restricts payment proof inspection and payment verification or rejection strictly to Finance Officers."
+        ),
+        PermissionEntity(
+            permissionCode = "FINANCE_REFUND_MANAGE",
+            permissionName = "Approve & Process Refund Requests",
+            moduleCode = MODULE_FINANCE,
+            description = "Authorizes Finance Officers to review refund requests linked to verified payments and record simulated processing references."
+        ),
+        PermissionEntity(
+            permissionCode = "FINANCE_REPORTS_VIEW",
+            permissionName = "View Municipal Finance Reports",
+            moduleCode = MODULE_FINANCE,
+            description = "Authorizes Finance Officers to run date-filtered revenue, outstanding invoice, payment, and refund reports."
+        ),
+        PermissionEntity(
             permissionCode = "HR_VACANCY_MANAGE",
             permissionName = "Manage Municipal Job Vacancies",
             moduleCode = MODULE_HR_RECRUITMENT,
@@ -335,6 +368,30 @@ class DatabaseSeeder(
             permissionName = "View Organisational Structure & Reporting Lines",
             moduleCode = MODULE_EMPLOYEE_ORG,
             description = "Allows authorised staff to inspect municipal departments, managers, supervisors, and reporting relationships."
+        ),
+        PermissionEntity(
+            permissionCode = "NOTIFICATIONS_INBOX_VIEW",
+            permissionName = "Access Personal Notification Centre",
+            moduleCode = MODULE_NOTIFICATIONS_DOCUMENTS,
+            description = "Allows authenticated users to view their own local notifications, mark items read, and manage category preferences."
+        ),
+        PermissionEntity(
+            permissionCode = "DOCUMENT_CENTRE_VIEW",
+            permissionName = "Access Role-Scoped Document Centre",
+            moduleCode = MODULE_NOTIFICATIONS_DOCUMENTS,
+            description = "Allows users to view documents owned by them or permitted via category confidentiality and explicit access grants."
+        ),
+        PermissionEntity(
+            permissionCode = "DOCUMENT_CENTRE_UPLOAD",
+            permissionName = "Upload & Version Managed Documents",
+            moduleCode = MODULE_NOTIFICATIONS_DOCUMENTS,
+            description = "Allows authorized users to copy validated documents into app-managed internal storage and publish new versions."
+        ),
+        PermissionEntity(
+            permissionCode = "DOCUMENT_ACCESS_MANAGE",
+            permissionName = "Manage Document Access Grants",
+            moduleCode = MODULE_NOTIFICATIONS_DOCUMENTS,
+            description = "Allows document owners and delegated managers to grant or revoke per-user and per-role access."
         )
     )
 
@@ -1655,12 +1712,30 @@ class DatabaseSeeder(
         }
     }
 
+    private suspend fun seedDocumentCategoriesIfNeeded(now: Long) {
+        val categories = DocumentCategoryCode.entries.map { cat ->
+            DocumentCategoryEntity(
+                categoryCode = cat.code,
+                displayName = cat.displayName,
+                description = cat.description,
+                defaultConfidentiality = cat.defaultConfidentiality.code,
+                allowedRolesCsv = cat.allowedStaffRoles.joinToString(",") { it.roleCode },
+                citizenUploadAllowed = cat.citizenUploadAllowed,
+                displayOrder = cat.displayOrder,
+                isActive = true,
+                createdAtEpochMillis = now
+            )
+        }
+        database.documentManagementDao().insertCategories(categories)
+    }
+
     private companion object {
         const val MODULE_IDENTITY = "MOD_01_IDENTITY"
         const val MODULE_MAINTENANCE = "MOD_02_MAINTENANCE"
         const val MODULE_FACILITY_BOOKING = "MOD_03_FACILITY_BOOKING"
         const val MODULE_HR_RECRUITMENT = "MOD_04_HR_RECRUITMENT"
         const val MODULE_EMPLOYEE_ORG = "MOD_05_EMPLOYEE_DEPT"
+        const val MODULE_NOTIFICATIONS_DOCUMENTS = "MOD_06_NOTIFICATIONS_DOCS"
         const val MODULE_FINANCE = "MOD_07_FINANCE"
         const val MODULE_SYSTEM_ADMIN = "MOD_08_SYSTEM_ADMIN"
     }

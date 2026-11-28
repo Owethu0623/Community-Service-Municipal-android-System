@@ -115,4 +115,37 @@ class MsmpDestinationTest {
         assertEquals("org_hierarchy", MsmpDestination.OrganisationHierarchy.route)
         assertEquals("org_employee_detail/17", MsmpDestination.employeeDetailRoute(17L))
     }
+
+    @Test
+    fun batch9FinanceRoutes_generateExpectedPathsAndDashboard() {
+        assertEquals(
+            MsmpDestination.FinanceDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.FINANCE_OFFICER)
+        )
+        assertEquals("finance_invoices", MsmpDestination.FinanceInvoices.route)
+        assertEquals("finance_create_invoice?bookingId=-1", MsmpDestination.financeCreateInvoiceRoute())
+        assertEquals("finance_create_invoice?bookingId=21", MsmpDestination.financeCreateInvoiceRoute(21L))
+        assertEquals("finance_invoice_detail/33", MsmpDestination.financeInvoiceDetailRoute(33L))
+        assertEquals("finance_payments", MsmpDestination.FinancePayments.route)
+        assertEquals("finance_payment_detail/44", MsmpDestination.financePaymentDetailRoute(44L))
+        assertEquals("finance_refunds", MsmpDestination.FinanceRefunds.route)
+        assertEquals("finance_reports", MsmpDestination.FinanceReports.route)
+        assertEquals("citizen_invoices", MsmpDestination.CitizenInvoices.route)
+        assertEquals("citizen_invoice_detail/33", MsmpDestination.citizenInvoiceDetailRoute(33L))
+    }
+
+    @Test
+    fun batch10NotificationsAndDocumentsRoutes_generateExpectedPathsAndShortcuts() {
+        assertEquals("notification_centre", MsmpDestination.NotificationCentre.route)
+        assertEquals("notification_detail/19", MsmpDestination.notificationDetailRoute(19L))
+        assertEquals("notification_preferences", MsmpDestination.NotificationPreferences.route)
+        assertEquals("document_centre", MsmpDestination.DocumentCentre.route)
+        assertEquals("upload_document?categoryCode=", MsmpDestination.uploadDocumentRoute())
+        assertEquals("upload_document?categoryCode=IDENTITY", MsmpDestination.uploadDocumentRoute("IDENTITY"))
+        assertEquals("document_detail/77", MsmpDestination.documentDetailRoute(77L))
+        assertEquals(
+            MsmpDestination.DocumentCentre.route,
+            MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.VIEW_MY_DOCUMENTS).route
+        )
+    }
 }

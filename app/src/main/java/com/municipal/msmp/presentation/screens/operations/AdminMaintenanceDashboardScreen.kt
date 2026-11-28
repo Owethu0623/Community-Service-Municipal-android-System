@@ -15,8 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AssignmentInd
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.ListAlt
 import androidx.compose.material.icons.outlined.Logout
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -58,6 +60,8 @@ fun AdminMaintenanceDashboardScreen(
     onOpenDepartmentDirectory: () -> Unit = {},
     onOpenEmployeeDirectory: () -> Unit = {},
     onOpenOrganisationHierarchy: () -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
+    onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -68,6 +72,18 @@ fun AdminMaintenanceDashboardScreen(
             MsmpTopBar(
                 title = "Maintenance Administration",
                 actions = {
+                    IconButton(onClick = onOpenNotifications) {
+                        Icon(
+                            imageVector = Icons.Outlined.Notifications,
+                            contentDescription = "Notification Centre"
+                        )
+                    }
+                    IconButton(onClick = onOpenDocuments) {
+                        Icon(
+                            imageVector = Icons.Outlined.FolderOpen,
+                            contentDescription = "Document Centre"
+                        )
+                    }
                     IconButton(onClick = onOpenProfile) {
                         Icon(
                             imageVector = Icons.Outlined.AccountCircle,

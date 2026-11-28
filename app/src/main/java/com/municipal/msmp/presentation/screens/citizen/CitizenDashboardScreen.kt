@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
@@ -67,6 +68,10 @@ fun CitizenDashboardScreen(
     onOpenJobApplicationDetail: (Long) -> Unit = {},
     onOpenAnnouncements: () -> Unit,
     onOpenAccountSettings: () -> Unit,
+    onOpenInvoices: () -> Unit = {},
+    onOpenNotificationCentre: () -> Unit = {},
+    onOpenNotificationPreferences: () -> Unit = {},
+    onOpenDocumentCentre: () -> Unit = {},
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -158,6 +163,12 @@ fun CitizenDashboardScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onOpenDocumentCentre) {
+                        Icon(
+                            imageVector = Icons.Outlined.FolderOpen,
+                            contentDescription = "Open Document Centre"
+                        )
+                    }
                     IconButton(onClick = { viewModel.selectTab(CitizenPortalTab.NOTIFICATIONS) }) {
                         if (uiState.unreadNotificationCount > 0) {
                             BadgedBox(
@@ -266,7 +277,8 @@ fun CitizenDashboardScreen(
 
                 CitizenPortalTab.SERVICES -> CitizenServicesTab(
                     shortcuts = uiState.shortcuts,
-                    onShortcutClick = { shortcut -> handleShortcutSelection(shortcut, onNavigateToShortcut, onOpenAnnouncements) }
+                    onShortcutClick = { shortcut -> handleShortcutSelection(shortcut, onNavigateToShortcut, onOpenAnnouncements) },
+                    onOpenInvoices = onOpenInvoices
                 )
 
                 CitizenPortalTab.ACTIVITY -> CitizenActivityTab(
@@ -281,7 +293,9 @@ fun CitizenDashboardScreen(
                     onToggleUnreadFilter = viewModel::toggleUnreadNotificationsFilter,
                     onNotificationClick = viewModel::onNotificationClicked,
                     onMarkAllRead = viewModel::markAllNotificationsRead,
-                    onOpenAnnouncements = onOpenAnnouncements
+                    onOpenAnnouncements = onOpenAnnouncements,
+                    onOpenFullNotificationCentre = onOpenNotificationCentre,
+                    onOpenNotificationPreferences = onOpenNotificationPreferences
                 )
 
                 CitizenPortalTab.PROFILE -> ProfileScreen(

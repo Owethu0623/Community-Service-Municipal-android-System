@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.BookingDocumentType
+import com.municipal.msmp.domain.model.formatCurrencyCents
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.domain.model.formatTimeMinutes
 import com.municipal.msmp.presentation.components.MsmpCard
@@ -76,6 +77,7 @@ fun FacilityBookingDetailScreen(
     viewModel: FacilityBookingDetailViewModel,
     onNavigateBack: () -> Unit,
     onResumeDraft: (facilityId: Long, bookingId: Long) -> Unit,
+    onOpenInvoiceDetail: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -376,7 +378,7 @@ fun FacilityBookingDetailScreen(
                             )
                         }
 
-                        // Finance Integration Hook (Batch 9 preparation)
+                        // Municipal Finance & Payment Status
                         MsmpCard {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -384,7 +386,7 @@ fun FacilityBookingDetailScreen(
                             ) {
                                 Icon(Icons.Outlined.Payments, contentDescription = null, tint = NavyPrimary)
                                 Text(
-                                    text = "Payment & Confirmation Status (Batch 9 Hook)",
+                                    text = "Municipal Invoice & Payment Status",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = NavyPrimary
@@ -396,17 +398,30 @@ fun FacilityBookingDetailScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = NavyPrimary
                             )
-                            booking.invoiceReferenceDemo?.let { ref ->
+                            val linkedInv = uiState.linkedInvoice
+                            if (linkedInv != null) {
                                 Text(
-                                    text = "Demo Invoice Reference: $ref",
+                                    text = "Invoice ${linkedInv.invoiceNumber} · ${linkedInv.effectiveStatus().displayName} · Outstanding ${formatCurrencyCents(linkedInv.outstandingBalanceCents)}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
+                                MsmpPrimaryButton(
+                                    text = "Open Invoice & Submit Payment Proof",
+                                    onClick = { onOpenInvoiceDetail(linkedInv.invoiceId) }
+                                )
+                            } else {
+                                booking.invoiceReferenceDemo?.let { ref ->
+                                    Text(
+                                        text = "Invoice Reference: $ref",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
                             }
                             MsmpNoticeBanner(
                                 icon = Icons.Outlined.ReceiptLong,
-                                title = "Verification Rule (Local Prototype)",
-                                message = "Uploading a proof of payment does NOT verify payment or confirm your booking. Finance Officer verification (Batch 9) is required before booking confirmation changes to Confirmed.",
+                                title = "Verification Rule (Simulated Local Prototype)",
+                                message = "Uploading a proof of payment or issuing an invoice does NOT verify payment or confirm your booking. Finance Officer verification is required before booking confirmation changes to Confirmed.",
                                 containerColor = WarningContainer,
                                 contentColor = WarningAmber
                             )

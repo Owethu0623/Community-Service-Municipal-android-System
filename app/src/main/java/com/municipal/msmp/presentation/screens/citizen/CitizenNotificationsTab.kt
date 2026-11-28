@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.municipal.msmp.domain.model.CitizenNotificationItem
 import com.municipal.msmp.presentation.components.MsmpCard
 import com.municipal.msmp.presentation.components.MsmpNoticeBanner
+import com.municipal.msmp.presentation.components.MsmpOutlinedButton
 import com.municipal.msmp.presentation.components.MsmpTextButton
 import com.municipal.msmp.presentation.components.NotificationPreviewCard
 import com.municipal.msmp.presentation.theme.AccentBlueSurface
@@ -39,6 +40,8 @@ fun CitizenNotificationsTab(
     onNotificationClick: (CitizenNotificationItem) -> Unit,
     onMarkAllRead: () -> Unit,
     onOpenAnnouncements: () -> Unit,
+    onOpenFullNotificationCentre: () -> Unit = {},
+    onOpenNotificationPreferences: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val visibleNotifications = if (uiState.showUnreadNotificationsOnly) {
@@ -73,11 +76,27 @@ fun CitizenNotificationsTab(
 
             MsmpNoticeBanner(
                 icon = Icons.Outlined.Info,
-                title = "Local Demonstration Inbox — Module 6 Ready",
-                message = "These sample notifications use local demonstration state until Module 6 (Notifications, Communication & Document Management) is implemented. Tap any item to mark it read.",
+                title = "Local Room Notification Inbox (Single-Device)",
+                message = "Notifications are persisted per user in local Room storage on this device (no cross-device push synchronisation). Open the Full Notification Centre for category filtering, detail view, and preference controls.",
                 containerColor = AccentBlueSurface,
                 contentColor = NavyPrimary
             )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                MsmpOutlinedButton(
+                    text = "Open Notification Centre",
+                    onClick = onOpenFullNotificationCentre,
+                    modifier = Modifier.weight(1f)
+                )
+                MsmpOutlinedButton(
+                    text = "Preferences",
+                    onClick = onOpenNotificationPreferences,
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),

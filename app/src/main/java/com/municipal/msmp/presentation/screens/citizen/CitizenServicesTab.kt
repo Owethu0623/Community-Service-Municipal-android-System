@@ -14,15 +14,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Construction
+import androidx.compose.material.icons.outlined.ReceiptLong
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.municipal.msmp.domain.model.CitizenServiceShortcut
 import com.municipal.msmp.presentation.components.CitizenServiceShortcutCard
+import com.municipal.msmp.presentation.components.MsmpCard
 import com.municipal.msmp.presentation.components.MsmpNoticeBanner
+import com.municipal.msmp.presentation.components.MsmpOutlinedButton
+import com.municipal.msmp.presentation.theme.NavyPrimary
 import com.municipal.msmp.presentation.theme.TextSecondary
 import com.municipal.msmp.presentation.theme.WarningAmber
 import com.municipal.msmp.presentation.theme.WarningContainer
@@ -31,6 +37,7 @@ import com.municipal.msmp.presentation.theme.WarningContainer
 fun CitizenServicesTab(
     shortcuts: List<CitizenServiceShortcut>,
     onShortcutClick: (CitizenServiceShortcut) -> Unit,
+    onOpenInvoices: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val grouped = shortcuts.groupBy { it.categoryLabel }
@@ -64,10 +71,36 @@ fun CitizenServicesTab(
             MsmpNoticeBanner(
                 icon = Icons.Outlined.Construction,
                 title = "Module Rollout Schedule",
-                message = "Account & Identity (Module 1), Citizen Home (Batch 3), Public Announcements, Maintenance Requests (Module 2), Facility Bookings (Module 3), and HR & Recruitment (Module 4) are active. Documents (Module 6), Complaints (Module 9), and Projects (Module 12) follow in upcoming batches.",
+                message = "Account & Identity (Module 1), Citizen Home (Batch 3), Public Announcements, Maintenance Requests (Module 2), Facility Bookings (Module 3), HR & Recruitment (Module 4), Organisation & Departments, Notifications & Document Management (Module 6), and Municipal Invoices & Payments (Module 7 · Local Prototype) are active.",
                 containerColor = WarningContainer,
                 contentColor = WarningAmber
             )
+
+            MsmpCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.ReceiptLong, contentDescription = null, tint = NavyPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "My Municipal Invoices & Payments",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavyPrimary
+                        )
+                        Text(
+                            text = "View issued municipal invoices, upload simulated payment proofs (awaiting Finance verification), and track refund requests.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                MsmpOutlinedButton(
+                    text = "Open My Invoices & Payments",
+                    onClick = onOpenInvoices
+                )
+            }
 
             grouped.forEach { (category, items) ->
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.BookingChangeDecision
 import com.municipal.msmp.domain.model.BookingReviewDecision
+import com.municipal.msmp.domain.model.formatCurrencyCents
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.domain.model.formatTimeMinutes
 import com.municipal.msmp.presentation.components.MsmpCard
@@ -48,6 +49,7 @@ import com.municipal.msmp.presentation.components.MsmpTextField
 import com.municipal.msmp.presentation.components.MsmpTopBar
 import com.municipal.msmp.presentation.screens.facility.BookingApplicationStatusBadge
 import com.municipal.msmp.presentation.screens.facility.BookingThreeStatusRow
+import com.municipal.msmp.presentation.screens.finance.FinanceMultilineField
 import com.municipal.msmp.presentation.screens.maintenance.formatFileSizeReadable
 import com.municipal.msmp.presentation.theme.AccentBlueSurface
 import com.municipal.msmp.presentation.theme.ErrorContainer
@@ -66,6 +68,7 @@ import java.util.Date
 fun BookingApplicationReviewScreen(
     viewModel: BookingApplicationReviewViewModel,
     onNavigateBack: () -> Unit,
+    onOpenInvoiceDetail: (Long) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -253,7 +256,7 @@ fun BookingApplicationReviewScreen(
                             }
                         }
 
-                        // Finance Hook Separation Guard
+                        // Finance Integration Separation Guard
                         MsmpCard {
                             Row(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -261,32 +264,43 @@ fun BookingApplicationReviewScreen(
                             ) {
                                 Icon(Icons.Outlined.Lock, contentDescription = null, tint = WarningAmber)
                                 Text(
-                                    text = "Finance Payment Control (Batch 9 Hook)",
+                                    text = "Municipal Finance & Invoicing",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = NavyPrimary
                                 )
                             }
                             Text(
-                                text = "Payment status: ${booking.paymentStatus.displayName}. Booking Officers cannot mark payments as verified or manually confirm payment.",
+                                text = "Payment status: ${booking.paymentStatus.displayName}. Booking Officers cannot mark payments as verified or manually confirm bookings—Finance Officers verify payments.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
-                            booking.invoiceReferenceDemo?.let {
+                            val linkedInv = uiState.linkedInvoice
+                            if (linkedInv != null) {
                                 Text(
-                                    text = "Demo Invoice Issued: $it",
+                                    text = "Finance Invoice: ${linkedInv.invoiceNumber} · ${linkedInv.effectiveStatus().displayName} · Balance ${formatCurrencyCents(linkedInv.outstandingBalanceCents)}",
                                     style = MaterialTheme.typography.labelLarge,
                                     color = NavyPrimary
                                 )
-                            }
-                            if (booking.applicationStatus == BookingApplicationStatus.APPROVED &&
-                                booking.invoiceReferenceDemo == null
-                            ) {
                                 MsmpOutlinedButton(
-                                    text = "Request Finance Demo Invoice",
-                                    enabled = !uiState.isSubmittingAction,
-                                    onClick = viewModel::requestDemoInvoice
+                                    text = "View Finance Invoice (${linkedInv.invoiceNumber})",
+                                    onClick = { onOpenInvoiceDetail(linkedInv.invoiceId) }
                                 )
+                            } else {
+                                booking.invoiceReferenceDemo?.let {
+                                    Text(
+                                        text = "Invoice Reference: $it",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = NavyPrimary
+                                    )
+                                }
+                                if (booking.applicationStatus == BookingApplicationStatus.APPROVED) {
+                                    MsmpOutlinedButton(
+                                        text = "Generate / Request Finance Invoice",
+                                        enabled = !uiState.isSubmittingAction,
+                                        onClick = viewModel::requestDemoInvoice
+                                    )
+                                }
                             }
                         }
 
@@ -299,20 +313,18 @@ fun BookingApplicationReviewScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = NavyPrimary
                                 )
-                                MsmpTextField(
+                                FinanceMultilineField(
                                     value = uiState.citizenFeedbackInput,
                                     onValueChange = viewModel::onCitizenFeedbackChanged,
                                     label = "Feedback Visible to Citizen (Required for Reject / Info Request)",
                                     placeholder = "Provide approval notes, document request, or rejection reason...",
-                                    singleLine = false,
                                     maxLines = 4
                                 )
-                                MsmpTextField(
+                                FinanceMultilineField(
                                     value = uiState.internalCommentInput,
                                     onValueChange = viewModel::onInternalCommentChanged,
                                     label = "Internal Officer Comments (Hidden from Citizens)",
                                     placeholder = "Internal assessment notes for operational records...",
-                                    singleLine = false,
                                     maxLines = 3
                                 )
 

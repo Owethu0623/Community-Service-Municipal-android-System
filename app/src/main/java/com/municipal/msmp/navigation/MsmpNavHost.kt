@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.municipal.msmp.di.AppContainer
+import com.municipal.msmp.domain.model.DocumentCategoryCode
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementScreen
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementViewModel
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationReviewScreen
@@ -31,6 +32,12 @@ import com.municipal.msmp.presentation.screens.citizen.CitizenAccountSettingsScr
 import com.municipal.msmp.presentation.screens.citizen.CitizenDashboardScreen
 import com.municipal.msmp.presentation.screens.citizen.CitizenDashboardViewModel
 import com.municipal.msmp.presentation.screens.citizen.PublicAnnouncementsScreen
+import com.municipal.msmp.presentation.screens.documents.DocumentCentreScreen
+import com.municipal.msmp.presentation.screens.documents.DocumentCentreViewModel
+import com.municipal.msmp.presentation.screens.documents.DocumentDetailScreen
+import com.municipal.msmp.presentation.screens.documents.DocumentDetailViewModel
+import com.municipal.msmp.presentation.screens.documents.UploadDocumentScreen
+import com.municipal.msmp.presentation.screens.documents.UploadDocumentViewModel
 import com.municipal.msmp.presentation.screens.facility.ApplyFacilityBookingScreen
 import com.municipal.msmp.presentation.screens.facility.ApplyFacilityBookingViewModel
 import com.municipal.msmp.presentation.screens.facility.FacilityAvailabilityCalendarScreen
@@ -43,6 +50,26 @@ import com.municipal.msmp.presentation.screens.facility.FacilityDirectoryScreen
 import com.municipal.msmp.presentation.screens.facility.FacilityDirectoryViewModel
 import com.municipal.msmp.presentation.screens.facility.MyFacilityBookingsScreen
 import com.municipal.msmp.presentation.screens.facility.MyFacilityBookingsViewModel
+import com.municipal.msmp.presentation.screens.finance.CitizenInvoiceDetailScreen
+import com.municipal.msmp.presentation.screens.finance.CitizenInvoiceDetailViewModel
+import com.municipal.msmp.presentation.screens.finance.CitizenInvoicesScreen
+import com.municipal.msmp.presentation.screens.finance.CitizenInvoicesViewModel
+import com.municipal.msmp.presentation.screens.finance.FinanceCreateInvoiceScreen
+import com.municipal.msmp.presentation.screens.finance.FinanceCreateInvoiceViewModel
+import com.municipal.msmp.presentation.screens.finance.FinanceDashboardScreen
+import com.municipal.msmp.presentation.screens.finance.FinanceDashboardViewModel
+import com.municipal.msmp.presentation.screens.finance.FinanceInvoiceDetailScreen
+import com.municipal.msmp.presentation.screens.finance.FinanceInvoiceDetailViewModel
+import com.municipal.msmp.presentation.screens.finance.FinanceInvoicesScreen
+import com.municipal.msmp.presentation.screens.finance.FinanceInvoicesViewModel
+import com.municipal.msmp.presentation.screens.finance.FinancePaymentDetailScreen
+import com.municipal.msmp.presentation.screens.finance.FinancePaymentDetailViewModel
+import com.municipal.msmp.presentation.screens.finance.FinancePaymentsScreen
+import com.municipal.msmp.presentation.screens.finance.FinancePaymentsViewModel
+import com.municipal.msmp.presentation.screens.finance.FinanceRefundsScreen
+import com.municipal.msmp.presentation.screens.finance.FinanceRefundsViewModel
+import com.municipal.msmp.presentation.screens.finance.FinanceReportsScreen
+import com.municipal.msmp.presentation.screens.finance.FinanceReportsViewModel
 import com.municipal.msmp.presentation.screens.forgotpassword.ForgotPasswordScreen
 import com.municipal.msmp.presentation.screens.forgotpassword.ForgotPasswordViewModel
 import com.municipal.msmp.presentation.screens.hr.HrApplicantManagementScreen
@@ -67,6 +94,12 @@ import com.municipal.msmp.presentation.screens.maintenance.MyMaintenanceRequests
 import com.municipal.msmp.presentation.screens.maintenance.MyMaintenanceRequestsViewModel
 import com.municipal.msmp.presentation.screens.maintenance.SubmitMaintenanceRequestScreen
 import com.municipal.msmp.presentation.screens.maintenance.SubmitMaintenanceRequestViewModel
+import com.municipal.msmp.presentation.screens.notifications.NotificationCentreScreen
+import com.municipal.msmp.presentation.screens.notifications.NotificationCentreViewModel
+import com.municipal.msmp.presentation.screens.notifications.NotificationDetailScreen
+import com.municipal.msmp.presentation.screens.notifications.NotificationDetailViewModel
+import com.municipal.msmp.presentation.screens.notifications.NotificationPreferencesScreen
+import com.municipal.msmp.presentation.screens.notifications.NotificationPreferencesViewModel
 import com.municipal.msmp.presentation.screens.operations.AdminMaintenanceDashboardScreen
 import com.municipal.msmp.presentation.screens.operations.AdminMaintenanceDashboardViewModel
 import com.municipal.msmp.presentation.screens.operations.AdminRequestDetailScreen
@@ -155,31 +188,10 @@ private val CITIZEN_MODULE_PLACEHOLDERS = listOf(
             "View project timelines and delivery phases",
             "Connect to Module 10 GIS infrastructure maps"
         )
-    ),
-    CitizenModulePlaceholderConfig(
-        destination = MsmpDestination.CitizenDocumentsPlaceholder,
-        title = "My Documents",
-        subtitle = "Module 6 · Notifications, Communication & Document Management",
-        summary = "Citizen document repository for municipal receipts, facility permits, service confirmations, and verified notices.",
-        plannedCapabilities = listOf(
-            "Download receipts and municipal permits",
-            "Access official PDF confirmations",
-            "Archive verified service correspondence"
-        )
     )
 )
 
 private val OTHER_ROLE_DASHBOARDS = listOf(
-    RoleDashboardConfig(
-        destination = MsmpDestination.FinanceDashboard,
-        title = "Finance Dashboard",
-        subtitle = "Municipal Financial Management & Revenue",
-        summary = "Finance workspace for municipal billing cycles, revenue collections, budget tracking, and payment reconciliation.",
-        plannedCapabilities = listOf(
-            "Module 7: Municipal Financial Management & Revenue",
-            "Module 13: Financial Verification & Procurement Payables"
-        )
-    ),
     RoleDashboardConfig(
         destination = MsmpDestination.ProcurementDashboard,
         title = "Procurement Dashboard",
@@ -259,6 +271,16 @@ fun MsmpNavHost(
     val currentUser by appContainer.sessionManager.currentUser.collectAsStateWithLifecycle()
     val coroutineScope = rememberCoroutineScope()
 
+    val handleOpenNotifications: () -> Unit = {
+        navController.navigate(MsmpDestination.NotificationCentre.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenDocuments: () -> Unit = {
+        navController.navigate(MsmpDestination.DocumentCentre.route) {
+            launchSingleTop = true
+        }
+    }
     val handleSignOut: () -> Unit = {
         val activeToken = currentUser?.sessionToken
         coroutineScope.launch {
@@ -451,6 +473,18 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenInvoices = {
+                    navController.navigate(MsmpDestination.CitizenInvoices.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenNotificationCentre = handleOpenNotifications,
+                onOpenNotificationPreferences = {
+                    navController.navigate(MsmpDestination.NotificationPreferences.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenDocumentCentre = handleOpenDocuments,
                 onSignOut = handleSignOut
             )
         }
@@ -684,7 +718,9 @@ fun MsmpNavHost(
                     navController.navigate(MsmpDestination.OrganisationHierarchy.route) {
                         launchSingleTop = true
                     }
-                }
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
             )
         }
 
@@ -773,7 +809,9 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSignOut = handleSignOut
+                onSignOut = handleSignOut,
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
             )
         }
 
@@ -839,7 +877,9 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSignOut = handleSignOut
+                onSignOut = handleSignOut,
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
             )
         }
 
@@ -1031,7 +1071,8 @@ fun MsmpNavHost(
                     bookingId = bookingId,
                     repository = appContainer.facilityBookingRepository,
                     attachmentStorageManager = appContainer.attachmentStorageManager,
-                    sessionManager = appContainer.sessionManager
+                    sessionManager = appContainer.sessionManager,
+                    financeRepository = appContainer.financeRepository
                 )
             )
             FacilityBookingDetailScreen(
@@ -1044,6 +1085,11 @@ fun MsmpNavHost(
                             draftBookingId = draftId
                         )
                     ) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenInvoiceDetail = { invoiceId ->
+                    navController.navigate(MsmpDestination.citizenInvoiceDetailRoute(invoiceId)) {
                         launchSingleTop = true
                     }
                 }
@@ -1084,7 +1130,9 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSignOut = handleSignOut
+                onSignOut = handleSignOut,
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
             )
         }
 
@@ -1114,12 +1162,18 @@ fun MsmpNavHost(
                 factory = BookingApplicationReviewViewModel.provideFactory(
                     bookingId = bookingId,
                     repository = appContainer.facilityBookingRepository,
-                    sessionManager = appContainer.sessionManager
+                    sessionManager = appContainer.sessionManager,
+                    financeRepository = appContainer.financeRepository
                 )
             )
             BookingApplicationReviewScreen(
                 viewModel = reviewVm,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onOpenInvoiceDetail = { invoiceId ->
+                    navController.navigate(MsmpDestination.financeInvoiceDetailRoute(invoiceId)) {
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 
@@ -1240,7 +1294,9 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSignOut = handleSignOut
+                onSignOut = handleSignOut,
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
             )
         }
 
@@ -1428,7 +1484,9 @@ fun MsmpNavHost(
                     navController.navigate(MsmpDestination.OrganisationHierarchy.route) {
                         launchSingleTop = true
                     }
-                }
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
             )
         }
 
@@ -1561,7 +1619,9 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
-                onSignOut = handleSignOut
+                onSignOut = handleSignOut,
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
             )
         }
 
@@ -1656,6 +1716,400 @@ fun MsmpNavHost(
             )
         }
 
+        // Batch 9: Municipal Finance & Citizen Invoices
+        composable(route = MsmpDestination.FinanceDashboard.route) {
+            val financeDashVm: FinanceDashboardViewModel = viewModel(
+                factory = FinanceDashboardViewModel.provideFactory(
+                    financeRepository = appContainer.financeRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FinanceDashboardScreen(
+                viewModel = financeDashVm,
+                onOpenInvoices = {
+                    navController.navigate(MsmpDestination.FinanceInvoices.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenCreateInvoice = { bookingId ->
+                    navController.navigate(MsmpDestination.financeCreateInvoiceRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenInvoiceDetail = { invoiceId ->
+                    navController.navigate(MsmpDestination.financeInvoiceDetailRoute(invoiceId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPaymentsQueue = {
+                    navController.navigate(MsmpDestination.FinancePayments.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPaymentDetail = { paymentId ->
+                    navController.navigate(MsmpDestination.financePaymentDetailRoute(paymentId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRefunds = {
+                    navController.navigate(MsmpDestination.FinanceRefunds.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenReports = {
+                    navController.navigate(MsmpDestination.FinanceReports.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = handleSignOut,
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.FinanceInvoices.route) {
+            val invoicesVm: FinanceInvoicesViewModel = viewModel(
+                factory = FinanceInvoicesViewModel.provideFactory(
+                    financeRepository = appContainer.financeRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FinanceInvoicesScreen(
+                viewModel = invoicesVm,
+                onNavigateBack = { navController.popBackStack() },
+                onCreateInvoice = { bookingId ->
+                    navController.navigate(MsmpDestination.financeCreateInvoiceRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onInvoiceSelected = { invoiceId ->
+                    navController.navigate(MsmpDestination.financeInvoiceDetailRoute(invoiceId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FinanceCreateInvoice.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_BOOKING_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawBookingId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_BOOKING_ID) ?: -1L
+            val createVm: FinanceCreateInvoiceViewModel = viewModel(
+                factory = FinanceCreateInvoiceViewModel.provideFactory(
+                    bookingId = rawBookingId.takeIf { it > 0L },
+                    financeRepository = appContainer.financeRepository,
+                    bookingRepository = appContainer.facilityBookingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FinanceCreateInvoiceScreen(
+                viewModel = createVm,
+                onNavigateBack = { navController.popBackStack() },
+                onInvoiceCreated = { invoiceId ->
+                    navController.navigate(MsmpDestination.financeInvoiceDetailRoute(invoiceId)) {
+                        popUpTo(MsmpDestination.FinanceDashboard.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FinanceInvoiceDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_INVOICE_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val invoiceId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_INVOICE_ID) ?: -1L
+            val detailVm: FinanceInvoiceDetailViewModel = viewModel(
+                factory = FinanceInvoiceDetailViewModel.provideFactory(
+                    invoiceId = invoiceId,
+                    financeRepository = appContainer.financeRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FinanceInvoiceDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPaymentDetail = { paymentId ->
+                    navController.navigate(MsmpDestination.financePaymentDetailRoute(paymentId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenLinkedBooking = { bookingId ->
+                    navController.navigate(MsmpDestination.bookingApplicationReviewRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.FinancePayments.route) {
+            val paymentsVm: FinancePaymentsViewModel = viewModel(
+                factory = FinancePaymentsViewModel.provideFactory(
+                    financeRepository = appContainer.financeRepository
+                )
+            )
+            FinancePaymentsScreen(
+                viewModel = paymentsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onPaymentSelected = { paymentId ->
+                    navController.navigate(MsmpDestination.financePaymentDetailRoute(paymentId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FinancePaymentDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_PAYMENT_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val paymentId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_PAYMENT_ID) ?: -1L
+            val payDetailVm: FinancePaymentDetailViewModel = viewModel(
+                factory = FinancePaymentDetailViewModel.provideFactory(
+                    paymentId = paymentId,
+                    financeRepository = appContainer.financeRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FinancePaymentDetailScreen(
+                viewModel = payDetailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenInvoiceDetail = { invoiceId ->
+                    navController.navigate(MsmpDestination.financeInvoiceDetailRoute(invoiceId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.FinanceRefunds.route) {
+            val refundsVm: FinanceRefundsViewModel = viewModel(
+                factory = FinanceRefundsViewModel.provideFactory(
+                    financeRepository = appContainer.financeRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FinanceRefundsScreen(
+                viewModel = refundsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenInvoiceDetail = { invoiceId ->
+                    navController.navigate(MsmpDestination.financeInvoiceDetailRoute(invoiceId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.FinanceReports.route) {
+            val reportsVm: FinanceReportsViewModel = viewModel(
+                factory = FinanceReportsViewModel.provideFactory(
+                    financeRepository = appContainer.financeRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FinanceReportsScreen(
+                viewModel = reportsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenInvoiceDetail = { invoiceId ->
+                    navController.navigate(MsmpDestination.financeInvoiceDetailRoute(invoiceId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPaymentDetail = { paymentId ->
+                    navController.navigate(MsmpDestination.financePaymentDetailRoute(paymentId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.CitizenInvoices.route) {
+            val citizenInvoicesVm: CitizenInvoicesViewModel = viewModel(
+                factory = CitizenInvoicesViewModel.provideFactory(
+                    financeRepository = appContainer.financeRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            CitizenInvoicesScreen(
+                viewModel = citizenInvoicesVm,
+                onNavigateBack = { navController.popBackStack() },
+                onInvoiceSelected = { invoiceId ->
+                    navController.navigate(MsmpDestination.citizenInvoiceDetailRoute(invoiceId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.CitizenInvoiceDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_INVOICE_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val invoiceId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_INVOICE_ID) ?: -1L
+            val citizenDetailVm: CitizenInvoiceDetailViewModel = viewModel(
+                factory = CitizenInvoiceDetailViewModel.provideFactory(
+                    invoiceId = invoiceId,
+                    financeRepository = appContainer.financeRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            CitizenInvoiceDetailScreen(
+                viewModel = citizenDetailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenLinkedBooking = { bookingId ->
+                    navController.navigate(MsmpDestination.bookingDetailsRoute(bookingId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // Batch 10: Notifications & Document Management
+        composable(route = MsmpDestination.NotificationCentre.route) {
+            val notifCentreVm: NotificationCentreViewModel = viewModel(
+                factory = NotificationCentreViewModel.provideFactory(
+                    notificationRepository = appContainer.notificationRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            NotificationCentreScreen(
+                viewModel = notifCentreVm,
+                onNavigateBack = { navController.popBackStack() },
+                onNotificationSelected = { notificationId ->
+                    navController.navigate(MsmpDestination.notificationDetailRoute(notificationId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPreferences = {
+                    navController.navigate(MsmpDestination.NotificationPreferences.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.NotificationDetail.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_NOTIFICATION_ID) { type = NavType.LongType }
+            )
+        ) { backStackEntry ->
+            val notificationId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_NOTIFICATION_ID) ?: -1L
+            val notifDetailVm: NotificationDetailViewModel = viewModel(
+                factory = NotificationDetailViewModel.provideFactory(
+                    notificationId = notificationId,
+                    notificationRepository = appContainer.notificationRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            NotificationDetailScreen(
+                viewModel = notifDetailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.NotificationPreferences.route) {
+            val prefsVm: NotificationPreferencesViewModel = viewModel(
+                factory = NotificationPreferencesViewModel.provideFactory(
+                    notificationRepository = appContainer.notificationRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            NotificationPreferencesScreen(
+                viewModel = prefsVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.DocumentCentre.route) {
+            val docCentreVm: DocumentCentreViewModel = viewModel(
+                factory = DocumentCentreViewModel.provideFactory(
+                    documentRepository = appContainer.documentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            DocumentCentreScreen(
+                viewModel = docCentreVm,
+                onNavigateBack = { navController.popBackStack() },
+                onUploadDocument = { categoryCode ->
+                    navController.navigate(MsmpDestination.uploadDocumentRoute(categoryCode?.name)) {
+                        launchSingleTop = true
+                    }
+                },
+                onDocumentSelected = { documentId ->
+                    navController.navigate(MsmpDestination.documentDetailRoute(documentId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.UploadDocument.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_CATEGORY_CODE) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val rawCat = backStackEntry.arguments?.getString(MsmpDestination.ARG_CATEGORY_CODE)
+            val initialCategory = rawCat?.takeIf { it.isNotBlank() }?.let { DocumentCategoryCode.fromCode(it) }
+            val uploadVm: UploadDocumentViewModel = viewModel(
+                factory = UploadDocumentViewModel.provideFactory(
+                    initialCategoryCode = initialCategory,
+                    documentRepository = appContainer.documentRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            UploadDocumentScreen(
+                viewModel = uploadVm,
+                onNavigateBack = { navController.popBackStack() },
+                onDocumentUploaded = { documentId ->
+                    navController.navigate(MsmpDestination.documentDetailRoute(documentId)) {
+                        popUpTo(MsmpDestination.DocumentCentre.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.DocumentDetail.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_DOCUMENT_ID) { type = NavType.LongType }
+            )
+        ) { backStackEntry ->
+            val documentId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_DOCUMENT_ID) ?: -1L
+            val docDetailVm: DocumentDetailViewModel = viewModel(
+                factory = DocumentDetailViewModel.provideFactory(
+                    documentId = documentId,
+                    documentRepository = appContainer.documentRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            DocumentDetailScreen(
+                viewModel = docDetailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
         OTHER_ROLE_DASHBOARDS.forEach { config ->
             composable(route = config.destination.route) {
                 PlaceholderScreen(
@@ -1669,6 +2123,8 @@ fun MsmpNavHost(
                             launchSingleTop = true
                         }
                     },
+                    onOpenNotifications = handleOpenNotifications,
+                    onOpenDocuments = handleOpenDocuments,
                     primaryActionLabel = "Sign Out",
                     onPrimaryAction = handleSignOut
                 )

@@ -19,6 +19,13 @@ import com.municipal.msmp.data.local.entity.FacilityEntity
 import com.municipal.msmp.data.local.entity.FacilityImageEntity
 import com.municipal.msmp.data.local.entity.FacilityOperatingHoursEntity
 import com.municipal.msmp.data.local.entity.FacilityRateEntity
+import com.municipal.msmp.data.local.entity.FinanceAuditEntity
+import com.municipal.msmp.data.local.entity.FinancialTransactionEntity
+import com.municipal.msmp.data.local.entity.InvoiceEntity
+import com.municipal.msmp.data.local.entity.InvoiceLineItemEntity
+import com.municipal.msmp.data.local.entity.PaymentEntity
+import com.municipal.msmp.data.local.entity.PaymentProofEntity
+import com.municipal.msmp.data.local.entity.PaymentVerificationEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
 import com.municipal.msmp.data.local.relation.FacilityBookingWithDetails
 import com.municipal.msmp.data.local.relation.FacilityWithDetails
@@ -49,6 +56,11 @@ import com.municipal.msmp.domain.model.FacilityDetail
 import com.municipal.msmp.domain.model.FacilityImage
 import com.municipal.msmp.domain.model.FacilityOperatingHours
 import com.municipal.msmp.domain.model.FacilityRate
+import com.municipal.msmp.domain.model.InvoiceLineItemType
+import com.municipal.msmp.domain.model.InvoiceServiceType
+import com.municipal.msmp.domain.model.InvoiceStatus
+import com.municipal.msmp.domain.model.PaymentMethod
+import com.municipal.msmp.domain.model.PaymentVerificationStatus
 import com.municipal.msmp.domain.model.RateType
 import com.municipal.msmp.domain.model.StagedBookingDocumentDraft
 import com.municipal.msmp.domain.model.SubmitFacilityBookingInput
@@ -483,6 +495,57 @@ class FacilityBookingRepositoryImpl(
 
             // CRITICAL RULE: Uploading proof of payment NEVER marks payment as verified or confirms booking!
             if (draft.documentType == BookingDocumentType.PROOF_OF_PAYMENT_UNVERIFIED) {
+                val financeDao = database.financeDao()
+                val activeInvoice = financeDao.getActiveInvoiceForBooking(bookingId)
+                if (activeInvoice != null && activeInvoice.status != InvoiceStatus.PAID.code) {
+                    val paySeq = (financeDao.getMaxPaymentId() ?: 0L) + 1L
+                    val payRef = String.format(Locale.US, "PAY-PROOF-%05d", paySeq)
+                    val todayEpochDay = LocalDate.now().toEpochDay()
+                    val paymentId = financeDao.insertPayment(
+                        PaymentEntity(
+                            paymentReference = payRef,
+                            invoiceId = activeInvoice.invoiceId,
+                            bookingId = bookingId,
+                            payerUserId = citizenUserId,
+                            recordedByUserId = citizenUserId,
+                            amountCents = activeInvoice.outstandingBalanceCents.coerceAtLeast(100L),
+                            paymentDateEpochDay = todayEpochDay,
+                            paymentMethod = PaymentMethod.EFT_BANK_TRANSFER.code,
+                            verificationStatus = PaymentVerificationStatus.PENDING_VERIFICATION.code,
+                            isUnderpayment = false,
+                            isOverpayment = false,
+                            overpaymentCents = 0L,
+                            notes = "Proof uploaded from Facility Booking detail (${draft.fileName}).",
+                            isDemonstrationData = false,
+                            recordedAtEpochMillis = now,
+                            updatedAtEpochMillis = now
+                        )
+                    )
+                    financeDao.insertPaymentProof(
+                        PaymentProofEntity(
+                            paymentId = paymentId,
+                            uploadedByUserId = citizenUserId,
+                            fileName = draft.fileName,
+                            relativeStoragePath = draft.relativeStoragePath,
+                            mimeType = draft.mimeType,
+                            fileSizeBytes = draft.fileSizeBytes,
+                            notes = draft.notes,
+                            uploadedAtEpochMillis = now
+                        )
+                    )
+                    financeDao.insertAuditLog(
+                        FinanceAuditEntity(
+                            entityType = "PAYMENT",
+                            entityId = paymentId,
+                            action = "BOOKING_PROOF_UPLOADED_UNVERIFIED",
+                            actorUserId = citizenUserId,
+                            actorRoleCode = UserRoleType.CITIZEN.roleCode,
+                            summary = "Unverified proof $payRef uploaded for ${activeInvoice.invoiceNumber}",
+                            details = "File: ${draft.fileName}. Awaiting Finance Officer verification.",
+                            createdAtEpochMillis = now
+                        )
+                    )
+                }
                 database.facilityBookingDao().updateBooking(
                     booking.copy(
                         paymentStatus = BookingPaymentStatus.PROOF_UPLOADED_UNVERIFIED.code,
@@ -496,7 +559,7 @@ class FacilityBookingRepositoryImpl(
                         previousStatus = booking.applicationStatus,
                         newStatus = booking.applicationStatus,
                         changedByUserId = citizenUserId,
-                        changeReason = "Proof of payment uploaded (${draft.fileName}). Payment remains UNVERIFIED pending Finance Officer verification (Batch 9).",
+                        changeReason = "Proof of payment uploaded (${draft.fileName}). Payment remains UNVERIFIED pending Finance Officer verification.",
                         isCitizenVisible = true,
                         changedAtEpochMillis = now
                     )
@@ -1066,9 +1129,9 @@ class FacilityBookingRepositoryImpl(
         bookingId: Long,
         officerUserId: Long
     ): FacilityBookingActionResult = withContext(Dispatchers.IO) {
-        if (!hasBookingOfficerOrAdminRole(officerUserId)) {
+        if (!hasBookingOfficerOrAdminRole(officerUserId) && !hasFinanceOfficerRole(officerUserId)) {
             return@withContext FacilityBookingActionResult.Failure(
-                "Only authorized Booking Officers or Administrators may request a Finance invoice."
+                "Only authorized Booking Officers, Administrators, or Finance Officers may request a Finance invoice."
             )
         }
         val booking = database.facilityBookingDao().getBookingById(bookingId)
@@ -1080,14 +1143,94 @@ class FacilityBookingRepositoryImpl(
         }
 
         val now = System.currentTimeMillis()
-        val invoiceRef = booking.invoiceReferenceDemo ?: "INV-DEMO-${booking.bookingReference}"
+        val today = LocalDate.now()
+        val financeDao = database.financeDao()
+        val existingInvoice = financeDao.getActiveInvoiceForBooking(bookingId)
+        var resolvedInvoiceNumber = existingInvoice?.invoiceNumber ?: booking.invoiceReferenceDemo
+
         database.withTransaction {
+            if (existingInvoice == null) {
+                val invSeq = (financeDao.getMaxInvoiceId() ?: 0L) + 1L
+                val invoiceNumber = String.format(Locale.US, "INV-%04d-%05d", today.year, invSeq)
+                val baseFeeCents = booking.estimatedFeeCents.coerceAtLeast(10_000L)
+                val invoiceId = financeDao.insertInvoice(
+                    InvoiceEntity(
+                        invoiceNumber = invoiceNumber,
+                        citizenUserId = booking.citizenUserId,
+                        customerNameSnapshot = booking.applicantName,
+                        customerEmailSnapshot = booking.emailAddress,
+                        customerPhoneSnapshot = booking.contactNumber,
+                        bookingId = booking.bookingId,
+                        serviceType = InvoiceServiceType.FACILITY_BOOKING.code,
+                        serviceReference = booking.bookingReference,
+                        title = "Facility Hire Invoice · ${booking.facilityNameSnapshot}",
+                        notes = "Issued via Batch 6/9 integration for approved booking ${booking.bookingReference}.",
+                        issueDateEpochDay = today.toEpochDay(),
+                        dueDateEpochDay = today.plusDays(14L).toEpochDay(),
+                        subtotalCents = baseFeeCents,
+                        chargesCents = 0L,
+                        totalCents = baseFeeCents,
+                        paidVerifiedCents = 0L,
+                        overpaymentCents = 0L,
+                        outstandingBalanceCents = baseFeeCents,
+                        currencyCode = "ZAR",
+                        status = InvoiceStatus.ISSUED.code,
+                        issuedByUserId = officerUserId,
+                        issuedAtEpochMillis = now,
+                        createdByUserId = officerUserId,
+                        isDemonstrationData = false,
+                        createdAtEpochMillis = now,
+                        updatedAtEpochMillis = now
+                    )
+                )
+                financeDao.insertLineItems(
+                    listOf(
+                        InvoiceLineItemEntity(
+                            invoiceId = invoiceId,
+                            description = "${booking.facilityNameSnapshot} · ${booking.eventType} (${booking.bookingReference})",
+                            itemType = InvoiceLineItemType.BASE_FEE.code,
+                            quantity = 1,
+                            unitPriceCents = baseFeeCents,
+                            lineTotalCents = baseFeeCents,
+                            displayOrder = 1
+                        )
+                    )
+                )
+                val txnSeq = (financeDao.getMaxTransactionId() ?: 0L) + 1L
+                financeDao.insertFinancialTransaction(
+                    FinancialTransactionEntity(
+                        transactionReference = String.format(Locale.US, "TXN-%04d-%05d", today.year, txnSeq),
+                        invoiceId = invoiceId,
+                        entryType = "INVOICE_ISSUED",
+                        debitCredit = "DEBIT",
+                        amountCents = baseFeeCents,
+                        description = "Issued booking invoice $invoiceNumber for ${booking.bookingReference}",
+                        recordedByUserId = officerUserId,
+                        occurredAtEpochDay = today.toEpochDay(),
+                        occurredAtEpochMillis = now
+                    )
+                )
+                financeDao.insertAuditLog(
+                    FinanceAuditEntity(
+                        entityType = "BOOKING_INTEGRATION",
+                        entityId = invoiceId,
+                        action = "BOOKING_INVOICE_REQUESTED",
+                        actorUserId = officerUserId,
+                        actorRoleCode = null,
+                        summary = "Created & issued Finance invoice $invoiceNumber for booking ${booking.bookingReference}",
+                        createdAtEpochMillis = now
+                    )
+                )
+                resolvedInvoiceNumber = invoiceNumber
+            }
+
+            val finalRef = resolvedInvoiceNumber ?: "INV-${booking.bookingReference}"
             database.facilityBookingDao().updateBooking(
                 booking.copy(
                     paymentStatus = BookingPaymentStatus.INVOICE_ISSUED_DEMO.code,
                     confirmationStatus = BookingConfirmationStatus.AWAITING_PAYMENT_VERIFICATION.code,
-                    invoiceReferenceDemo = invoiceRef,
-                    invoiceIssuedAtEpochMillis = now,
+                    invoiceReferenceDemo = finalRef,
+                    invoiceIssuedAtEpochMillis = existingInvoice?.issuedAtEpochMillis ?: now,
                     updatedAtEpochMillis = now
                 )
             )
@@ -1097,7 +1240,7 @@ class FacilityBookingRepositoryImpl(
                     previousStatus = booking.applicationStatus,
                     newStatus = booking.applicationStatus,
                     changedByUserId = officerUserId,
-                    changeReason = "Demonstration invoice issued ($invoiceRef) via Finance integration hook. Awaiting citizen payment & Finance Officer verification.",
+                    changeReason = "Invoice $finalRef issued via Finance module. Awaiting payment & Finance Officer verification.",
                     isCitizenVisible = true,
                     changedAtEpochMillis = now
                 )
@@ -1105,7 +1248,7 @@ class FacilityBookingRepositoryImpl(
         }
 
         FacilityBookingActionResult.Success(
-            "Demo invoice $invoiceRef issued. Payment verification remains restricted to Finance."
+            "Finance invoice $resolvedInvoiceNumber issued. Payment verification remains restricted to Finance."
         )
     }
 
@@ -1126,7 +1269,117 @@ class FacilityBookingRepositoryImpl(
             )
         }
         val now = System.currentTimeMillis()
+        val today = LocalDate.now()
+        val financeDao = database.financeDao()
+
         database.withTransaction {
+            val activeInvoice = financeDao.getActiveInvoiceForBooking(bookingId)
+            if (activeInvoice != null) {
+                val pendingPayments = financeDao.getPaymentsForInvoice(activeInvoice.invoiceId)
+                    .filter { it.verificationStatus == PaymentVerificationStatus.PENDING_VERIFICATION.code }
+
+                if (pendingPayments.isNotEmpty()) {
+                    pendingPayments.forEach { p ->
+                        financeDao.updatePayment(
+                            p.copy(
+                                verificationStatus = PaymentVerificationStatus.VERIFIED.code,
+                                updatedAtEpochMillis = now
+                            )
+                        )
+                        financeDao.insertPaymentVerification(
+                            PaymentVerificationEntity(
+                                paymentId = p.paymentId,
+                                invoiceId = activeInvoice.invoiceId,
+                                verifiedByUserId = actingUserId,
+                                decision = PaymentVerificationStatus.VERIFIED.code,
+                                reason = "Verified by Finance Officer for booking ${booking.bookingReference}.",
+                                verifiedAtEpochMillis = now
+                            )
+                        )
+                        val txnSeq = (financeDao.getMaxTransactionId() ?: 0L) + 1L
+                        financeDao.insertFinancialTransaction(
+                            FinancialTransactionEntity(
+                                transactionReference = String.format(Locale.US, "TXN-%04d-%05d", today.year, txnSeq),
+                                invoiceId = activeInvoice.invoiceId,
+                                paymentId = p.paymentId,
+                                entryType = "PAYMENT_VERIFIED",
+                                debitCredit = "CREDIT",
+                                amountCents = p.amountCents,
+                                description = "Verified payment ${p.paymentReference} for ${activeInvoice.invoiceNumber}",
+                                recordedByUserId = actingUserId,
+                                occurredAtEpochDay = today.toEpochDay(),
+                                occurredAtEpochMillis = now
+                            )
+                        )
+                    }
+                } else if (activeInvoice.outstandingBalanceCents > 0L) {
+                    val paySeq = (financeDao.getMaxPaymentId() ?: 0L) + 1L
+                    val payRef = String.format(Locale.US, "PAY-FIN-%05d", paySeq)
+                    val paymentId = financeDao.insertPayment(
+                        PaymentEntity(
+                            paymentReference = payRef,
+                            invoiceId = activeInvoice.invoiceId,
+                            bookingId = bookingId,
+                            payerUserId = booking.citizenUserId,
+                            recordedByUserId = actingUserId,
+                            amountCents = activeInvoice.outstandingBalanceCents,
+                            paymentDateEpochDay = today.toEpochDay(),
+                            paymentMethod = PaymentMethod.EFT_BANK_TRANSFER.code,
+                            verificationStatus = PaymentVerificationStatus.VERIFIED.code,
+                            isUnderpayment = false,
+                            isOverpayment = false,
+                            overpaymentCents = 0L,
+                            notes = "Recorded and verified by Finance Officer (simulated local booking settlement).",
+                            isDemonstrationData = false,
+                            recordedAtEpochMillis = now,
+                            updatedAtEpochMillis = now
+                        )
+                    )
+                    financeDao.insertPaymentVerification(
+                        PaymentVerificationEntity(
+                            paymentId = paymentId,
+                            invoiceId = activeInvoice.invoiceId,
+                            verifiedByUserId = actingUserId,
+                            decision = PaymentVerificationStatus.VERIFIED.code,
+                            reason = "Direct Finance verification for ${booking.bookingReference}.",
+                            verifiedAtEpochMillis = now
+                        )
+                    )
+                    val txnSeq = (financeDao.getMaxTransactionId() ?: 0L) + 1L
+                    financeDao.insertFinancialTransaction(
+                        FinancialTransactionEntity(
+                            transactionReference = String.format(Locale.US, "TXN-%04d-%05d", today.year, txnSeq),
+                            invoiceId = activeInvoice.invoiceId,
+                            paymentId = paymentId,
+                            entryType = "PAYMENT_VERIFIED",
+                            debitCredit = "CREDIT",
+                            amountCents = activeInvoice.outstandingBalanceCents,
+                            description = "Verified payment $payRef for ${activeInvoice.invoiceNumber}",
+                            recordedByUserId = actingUserId,
+                            occurredAtEpochDay = today.toEpochDay(),
+                            occurredAtEpochMillis = now
+                        )
+                    )
+                }
+
+                val allPayments = financeDao.getPaymentsForInvoice(activeInvoice.invoiceId)
+                val paidVerified = allPayments
+                    .filter { it.verificationStatus == PaymentVerificationStatus.VERIFIED.code }
+                    .sumOf { it.amountCents }
+                val remaining = (activeInvoice.totalCents - paidVerified).coerceAtLeast(0L)
+                val overpayment = (paidVerified - activeInvoice.totalCents).coerceAtLeast(0L)
+                val newStatus = if (remaining == 0L) InvoiceStatus.PAID else InvoiceStatus.PARTIALLY_PAID
+                financeDao.updateInvoice(
+                    activeInvoice.copy(
+                        paidVerifiedCents = paidVerified,
+                        outstandingBalanceCents = remaining,
+                        overpaymentCents = overpayment,
+                        status = newStatus.code,
+                        updatedAtEpochMillis = now
+                    )
+                )
+            }
+
             database.facilityBookingDao().updateBooking(
                 booking.copy(
                     paymentStatus = BookingPaymentStatus.PAYMENT_VERIFIED_DEMO.code,
@@ -1142,14 +1395,14 @@ class FacilityBookingRepositoryImpl(
                     previousStatus = booking.applicationStatus,
                     newStatus = booking.applicationStatus,
                     changedByUserId = actingUserId,
-                    changeReason = "Payment verified (demo only) by Finance Officer. Facility booking is now CONFIRMED.",
+                    changeReason = "Payment verified (simulated local prototype) by Finance Officer. Facility booking is now CONFIRMED.",
                     isCitizenVisible = true,
                     changedAtEpochMillis = now
                 )
             )
         }
 
-        FacilityBookingActionResult.Success("Payment verified (demo only) and booking confirmed.")
+        FacilityBookingActionResult.Success("Payment verified (simulated local record) and booking confirmed.")
     }
 
     override suspend fun upsertFacility(

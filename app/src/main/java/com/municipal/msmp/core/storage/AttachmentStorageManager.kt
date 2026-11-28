@@ -42,6 +42,12 @@ class AttachmentStorageManager(
     private val baseRecruitmentDocsDir: File = File(appContext.filesDir, RECRUITMENT_DOCS_DIRECTORY_NAME).apply {
         mkdirs()
     }
+    private val baseFinanceProofsDir: File = File(appContext.filesDir, FINANCE_PROOFS_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
+    private val baseDocumentCentreDir: File = File(appContext.filesDir, DOCUMENT_CENTRE_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
 
     fun copyPickedImageToManagedStorage(uri: Uri): StoredAttachmentResult {
         val resolver = appContext.contentResolver
@@ -112,6 +118,52 @@ class AttachmentStorageManager(
         )
     }
 
+    fun copyPickedFinanceProofToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "payment_proof_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported proof format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "pay_${UUID.randomUUID()}.$extension"
+        val relativePath = "$FINANCE_PROOFS_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_FINANCE_PROOF_SIZE_BYTES,
+            limitLabel = "10 MB proof document limit"
+        )
+    }
+
+    fun copyPickedDocumentToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "managed_doc_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported document format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "msmp_${UUID.randomUUID()}.$extension"
+        val relativePath = "$DOCUMENT_CENTRE_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_DOCUMENT_CENTRE_SIZE_BYTES,
+            limitLabel = "10 MB Document Centre limit"
+        )
+    }
+
     private fun copyStreamToRelativePath(
         uri: Uri,
         originalName: String,
@@ -174,6 +226,8 @@ class AttachmentStorageManager(
             cleanRelative.startsWith("$BASE_DIRECTORY_NAME/") -> baseAttachmentsDir
             cleanRelative.startsWith("$BOOKING_DOCS_DIRECTORY_NAME/") -> baseBookingDocsDir
             cleanRelative.startsWith("$RECRUITMENT_DOCS_DIRECTORY_NAME/") -> baseRecruitmentDocsDir
+            cleanRelative.startsWith("$FINANCE_PROOFS_DIRECTORY_NAME/") -> baseFinanceProofsDir
+            cleanRelative.startsWith("$DOCUMENT_CENTRE_DIRECTORY_NAME/") -> baseDocumentCentreDir
             else -> return null
         }
         val candidate = File(appContext.filesDir, cleanRelative)
@@ -205,9 +259,13 @@ class AttachmentStorageManager(
         const val BASE_DIRECTORY_NAME = "maintenance_attachments"
         const val BOOKING_DOCS_DIRECTORY_NAME = "booking_documents"
         const val RECRUITMENT_DOCS_DIRECTORY_NAME = "recruitment_documents"
+        const val FINANCE_PROOFS_DIRECTORY_NAME = "finance_proofs"
+        const val DOCUMENT_CENTRE_DIRECTORY_NAME = "managed_documents"
         const val MAX_ATTACHMENT_SIZE_BYTES = 5L * 1024L * 1024L
         const val MAX_BOOKING_DOC_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_RECRUITMENT_DOC_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_FINANCE_PROOF_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_DOCUMENT_CENTRE_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_ATTACHMENTS_PER_REQUEST = 5
 
         private val SUPPORTED_MIMES = setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
@@ -252,6 +310,16 @@ class AttachmentStorageManager(
         fun isValidRecruitmentDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
             return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
                 fileSizeBytes in 1L..MAX_RECRUITMENT_DOC_SIZE_BYTES
+        }
+
+        fun isValidFinanceProofMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_FINANCE_PROOF_SIZE_BYTES
+        }
+
+        fun isValidManagedDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_DOCUMENT_CENTRE_SIZE_BYTES
         }
 
         private fun extensionForMime(mimeType: String): String = when (mimeType) {

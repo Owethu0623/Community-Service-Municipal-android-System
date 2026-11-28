@@ -10,13 +10,16 @@ import com.municipal.msmp.core.storage.StoredAttachmentResult
 import com.municipal.msmp.domain.model.BookingDocumentType
 import com.municipal.msmp.domain.model.FacilityBookingActionResult
 import com.municipal.msmp.domain.model.FacilityBookingDetail
+import com.municipal.msmp.domain.model.InvoiceDetail
 import com.municipal.msmp.domain.model.StagedBookingDocumentDraft
 import com.municipal.msmp.domain.repository.FacilityBookingRepository
+import com.municipal.msmp.domain.repository.FinanceRepository
 import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -25,6 +28,7 @@ import kotlinx.coroutines.launch
 data class FacilityBookingDetailUiState(
     val isLoading: Boolean = true,
     val booking: FacilityBookingDetail? = null,
+    val linkedInvoice: InvoiceDetail? = null,
     val isSubmittingAction: Boolean = false,
     val actionSuccessMessage: String? = null,
     val actionErrorMessage: String? = null,
@@ -36,7 +40,8 @@ class FacilityBookingDetailViewModel(
     private val bookingId: Long,
     private val repository: FacilityBookingRepository,
     private val attachmentStorageManager: AttachmentStorageManager,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val financeRepository: FinanceRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FacilityBookingDetailUiState())
@@ -45,16 +50,20 @@ class FacilityBookingDetailViewModel(
     init {
         viewModelScope.launch {
             try {
-                sessionManager.currentUser
-                    .flatMapLatest { user ->
+                val invoiceFlow = financeRepository?.observeLatestInvoiceForBooking(bookingId) ?: flowOf(null)
+                combine(
+                    sessionManager.currentUser.flatMapLatest { user ->
                         if (user == null) flowOf(null)
                         else repository.observeCitizenBookingDetail(bookingId, user.userId)
-                    }
-                    .collect { booking ->
+                    },
+                    invoiceFlow
+                ) { booking, linkedInvoice -> booking to linkedInvoice }
+                    .collect { (booking, linkedInvoice) ->
                         _uiState.update {
                             it.copy(
                                 isLoading = false,
                                 booking = booking,
+                                linkedInvoice = linkedInvoice,
                                 loadErrorMessage = if (booking == null) {
                                     "Booking record not found for the signed-in citizen."
                                 } else {
@@ -158,7 +167,8 @@ class FacilityBookingDetailViewModel(
             bookingId: Long,
             repository: FacilityBookingRepository,
             attachmentStorageManager: AttachmentStorageManager,
-            sessionManager: SessionManager
+            sessionManager: SessionManager,
+            financeRepository: FinanceRepository? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -166,7 +176,8 @@ class FacilityBookingDetailViewModel(
                     bookingId = bookingId,
                     repository = repository,
                     attachmentStorageManager = attachmentStorageManager,
-                    sessionManager = sessionManager
+                    sessionManager = sessionManager,
+                    financeRepository = financeRepository
                 ) as T
             }
         }

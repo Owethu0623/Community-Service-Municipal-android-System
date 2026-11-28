@@ -247,5 +247,38 @@ object ValidationUtils {
             else -> null
         }
     }
+
+    fun validateInvoiceTitle(title: String): String? {
+        val trimmed = title.trim()
+        return when {
+            trimmed.isEmpty() -> "Invoice title is required."
+            trimmed.length < 4 -> "Invoice title must be at least 4 characters."
+            trimmed.length > 140 -> "Invoice title cannot exceed 140 characters."
+            else -> null
+        }
+    }
+
+    fun validatePaymentReference(reference: String): String? {
+        val trimmed = reference.trim()
+        return when {
+            trimmed.isEmpty() -> "Payment reference is required."
+            trimmed.length < 4 -> "Payment reference must be at least 4 characters."
+            trimmed.length > 64 -> "Payment reference cannot exceed 64 characters."
+            !Regex("^[A-Za-z0-9._/-]{4,64}$").matches(trimmed) ->
+                "Payment reference may only contain letters, digits, hyphens, slashes, dots, or underscores."
+            else -> null
+        }
+    }
+
+    fun validateFinanceReason(reason: String, label: String = "Reason"): String? {
+        val trimmed = reason.trim()
+        return when {
+            trimmed.isEmpty() -> "$label is required."
+            trimmed.length < 5 -> "$label must be at least 5 characters."
+            trimmed.length > 500 -> "$label cannot exceed 500 characters."
+            else -> null
+        }
+    }
 }
+
 
