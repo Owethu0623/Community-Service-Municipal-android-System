@@ -1572,7 +1572,10 @@ class ProcurementRepositoryImpl(
                 )
             }
             val acceptedValueCents = poRel.items.sumOf {
-                (it.receivedAcceptedQuantity * it.unitPriceCents.toDouble()).roundToLong()
+                java.math.BigDecimal.valueOf(it.receivedAcceptedQuantity)
+                    .multiply(java.math.BigDecimal.valueOf(it.unitPriceCents))
+                    .setScale(0, java.math.RoundingMode.HALF_UP)
+                    .longValueExact()
             }
             if (acceptedValueCents <= 0L) {
                 return@withTransaction ProcurementMutationResult.Failure(
@@ -1607,13 +1610,13 @@ class ProcurementRepositoryImpl(
                     financeAuditId = auditId,
                     financePreparedByUserId = actor.userId,
                     financePreparedAtEpochMillis = now,
-                    financeNotes = cleanNotes.ifBlank { "Prepared for Batch 9 Finance payable settlement." },
+                    financeNotes = cleanNotes.ifBlank { "Prepared for Finance payable settlement." },
                     updatedAtEpochMillis = now
                 )
             )
             ProcurementMutationResult.Success(
                 auditId,
-                "${po.poNumber} ($cleanInvoiceNo) handed off to Batch 9 Finance Audit (#FIN-AUD-$auditId)."
+                "${po.poNumber} ($cleanInvoiceNo) handed off to Finance Audit (#FIN-AUD-$auditId)."
             )
         }
     }

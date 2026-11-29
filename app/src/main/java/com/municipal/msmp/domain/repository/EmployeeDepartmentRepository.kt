@@ -4,6 +4,7 @@ import com.municipal.msmp.domain.model.AddEmployeeCertificationInput
 import com.municipal.msmp.domain.model.AddEmployeeQualificationInput
 import com.municipal.msmp.domain.model.AddEmployeeSkillInput
 import com.municipal.msmp.domain.model.AssignReportingRelationshipInput
+import com.municipal.msmp.domain.model.AuthenticatedUser
 import com.municipal.msmp.domain.model.DepartmentDirectoryItem
 import com.municipal.msmp.domain.model.EmployeeDetailRecord
 import com.municipal.msmp.domain.model.EmployeeEmploymentStatus
@@ -42,6 +43,25 @@ interface EmployeeDepartmentRepository {
     fun observeOverviewSummary(): Flow<OrganisationOverviewSummary>
 
     fun observeLinkableUserAccounts(): Flow<List<LinkableUserAccountSummary>>
+
+    fun observeDepartmentsForActor(actor: AuthenticatedUser?): Flow<List<DepartmentDirectoryItem>>
+
+    fun observeEmployeesForActor(actor: AuthenticatedUser?): Flow<List<EmployeeSummaryRecord>>
+
+    fun observeEmployeeDetailForActor(
+        actor: AuthenticatedUser?,
+        employeeProfileId: Long
+    ): Flow<EmployeeDetailRecord?>
+
+    fun observeJobTitlesForActor(actor: AuthenticatedUser?): Flow<List<JobTitleRecord>>
+
+    fun observeTransfersForActor(actor: AuthenticatedUser?): Flow<List<EmployeeTransferRecord>>
+
+    fun observeOrganisationHierarchyForActor(actor: AuthenticatedUser?): Flow<List<OrganisationHierarchyNode>>
+
+    fun observeOverviewSummaryForActor(actor: AuthenticatedUser?): Flow<OrganisationOverviewSummary>
+
+    fun observeLinkableUserAccountsForActor(actor: AuthenticatedUser?): Flow<List<LinkableUserAccountSummary>>
 
     suspend fun createOrUpdateDepartment(
         actorUserId: Long,

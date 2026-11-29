@@ -311,7 +311,7 @@ private fun LocalDemonstrationSection(
         MsmpNoticeBanner(
             icon = Icons.Outlined.Info,
             title = "Local Demonstration Authentication",
-            message = "Batch 2 verifies credentials locally against Room SQLite using salted PBKDF2-SHA256 hashes. Local password storage is for demonstration only and does not represent shared municipal production authentication.",
+            message = "This local prototype verifies credentials against Room SQLite using salted PBKDF2-SHA256 hashes. Local password storage is for demonstration only and does not represent shared municipal production authentication.",
             containerColor = WarningContainer,
             contentColor = WarningAmber
         )

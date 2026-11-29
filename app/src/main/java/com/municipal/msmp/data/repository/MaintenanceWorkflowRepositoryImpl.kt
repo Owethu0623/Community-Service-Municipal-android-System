@@ -2,6 +2,7 @@ package com.municipal.msmp.data.repository
 
 import androidx.room.withTransaction
 import com.municipal.msmp.core.storage.AttachmentStorageManager
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.AssignmentReassignmentRequestEntity
@@ -23,6 +24,7 @@ import com.municipal.msmp.data.local.entity.StockMovementEntity
 import com.municipal.msmp.data.local.relation.EmployeeProfileWithSkills
 import com.municipal.msmp.data.local.relation.MaintenanceOperationalRequestWithDetails
 import com.municipal.msmp.domain.model.AccountStatus
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.ChecklistResponseRecord
 import com.municipal.msmp.domain.model.CompletionChecklistItem
 import com.municipal.msmp.domain.model.CompletionSubmissionInput
@@ -399,6 +401,22 @@ class MaintenanceWorkflowRepositoryImpl(
                     )
                 )
             }
+
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = adminUserId,
+                actionType = when (decision) {
+                    ReviewDecision.APPROVE -> AuditActionType.APPROVAL_DECISION
+                    ReviewDecision.REJECT -> AuditActionType.REJECTION_DECISION
+                    else -> AuditActionType.RECORD_UPDATED
+                },
+                moduleCode = "MOD_02_MAINTENANCE",
+                recordReference = request.requestReference,
+                summary = "Maintenance request ${request.requestReference} intake decision: ${decision.code}.",
+                details = historyReason,
+                targetUserId = request.citizenUserId,
+                timestampEpochMillis = now
+            )
         }
 
         WorkflowActionResult.Success(

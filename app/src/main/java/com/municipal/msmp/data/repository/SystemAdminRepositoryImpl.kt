@@ -200,7 +200,7 @@ class SystemAdminRepositoryImpl(
                 .ifEmpty { listOf(UserRoleType.CITIZEN) }
             val empProfile = database.employeeProfileDao().getByUserId(targetUserId)
             val deptName = empProfile?.departmentId?.let { database.departmentDao().getDepartmentById(it)?.name }
-            val activeSessions = dao.countActiveSessions()
+            val activeSessions = dao.countActiveSessionsForUser(targetUserId)
 
             ManagedUserDetail(
                 summary = ManagedUserSummary(
@@ -856,6 +856,32 @@ class SystemAdminRepositoryImpl(
                 "Security boundary: Citizens and Candidates cannot be granted municipal staff or privileged permissions."
             )
         }
+        if (isGranted && roleType == UserRoleType.AUDITOR &&
+            !MsmpAccessControl.defaultPermissionCodesForRole(UserRoleType.AUDITOR).contains(permissionCode)
+        ) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.PRIVILEGE_ESCALATION_BLOCKED,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = actor.userId,
+                actorIdentifier = actor.email,
+                actorRoleCode = actor.primaryRoleCode,
+                moduleCode = MODULE_SYSTEM_ADMIN,
+                recordReference = "PERM-$permissionCode",
+                description = "Blocked granting operational mutation permission $permissionCode to read-only Auditor role.",
+                timestampEpochMillis = now
+            )
+            return@withContext SystemAdminActionResult.AccessDenied(
+                "Separation of duties: Auditors remain read-only and cannot be granted operational mutation permissions."
+            )
+        }
+        if (isGranted && roleType == UserRoleType.SYSTEM_ADMINISTRATOR &&
+            permissionCode in setOf("FINANCE_PAYMENT_VERIFY", "PROCUREMENT_APPROVE_AND_AWARD", "COMPLIANCE_REGISTER_MANAGE")
+        ) {
+            return@withContext SystemAdminActionResult.AccessDenied(
+                "Separation of duties: System Administrators cannot be granted financial, procurement, or compliance approval permissions."
+            )
+        }
         if (!isGranted && roleType == UserRoleType.SYSTEM_ADMINISTRATOR &&
             permissionCode.startsWith("SYS_ADMIN_")
         ) {
@@ -1126,10 +1152,14 @@ class SystemAdminRepositoryImpl(
             status == SecurityResolutionStatus.OPEN &&
                 (sev == SecuritySeverity.HIGH || sev == SecuritySeverity.CRITICAL)
         }
-        val deactivatedWithSessions = 0 // Enforced by deactivateAllSessionsForUser on status change
+        val deactivatedWithSessions = dao.countInactiveUsersWithActiveSessions()
         val allUsersHaveSaltedPbkdf2 = users.all { rel ->
-            val parts = rel.user.passwordHash.split(':')
-            parts.size == 3 && parts[0].toIntOrNull()?.let { it >= 65_536 } == true
+            val parts = rel.user.passwordHash.split('$')
+            parts.size == 4 &&
+                parts[0] == "pbkdf2_sha256" &&
+                parts[1].toIntOrNull()?.let { it >= 65_536 } == true &&
+                parts[2].isNotBlank() &&
+                parts[3].isNotBlank()
         }
         val citizenEscalatedCount = users.count { rel ->
             val roleCodes = rel.roles.mapNotNull { UserRoleType.fromCode(it.roleCode) }
@@ -1188,7 +1218,11 @@ class SystemAdminRepositoryImpl(
                 id = "SEC-SESSIONS",
                 category = "Account Lifecycle & Session Revocation",
                 title = "Deactivated/Suspended Session Invalidation",
-                status = SecurityControlStatus.VERIFIED,
+                status = if (deactivatedWithSessions == 0) {
+                    SecurityControlStatus.VERIFIED
+                } else {
+                    SecurityControlStatus.ATTENTION_REQUIRED
+                },
                 details = "Status transitions to SUSPENDED/LOCKED/DEACTIVATED and admin-initiated password resets invalidate all active user_sessions rows atomically (anomalies: $deactivatedWithSessions)."
             ),
             SecurityControlCheck(

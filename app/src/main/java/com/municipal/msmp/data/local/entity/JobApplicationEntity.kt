@@ -27,7 +27,8 @@ import androidx.room.PrimaryKey
         Index(value = ["vacancy_id"]),
         Index(value = ["applicant_user_id"]),
         Index(value = ["application_status"]),
-        Index(value = ["vacancy_id", "applicant_user_id"])
+        Index(value = ["vacancy_id", "applicant_user_id"]),
+        Index(value = ["converted_employee_profile_id"])
     ]
 )
 data class JobApplicationEntity(
@@ -82,6 +83,33 @@ data class JobApplicationEntity(
 
     @ColumnInfo(name = "applicant_feedback")
     val applicantFeedback: String? = null,
+
+    @ColumnInfo(name = "correction_requested", defaultValue = "0")
+    val correctionRequested: Boolean = false,
+
+    @ColumnInfo(name = "correction_request_reason")
+    val correctionRequestReason: String? = null,
+
+    @ColumnInfo(name = "offer_status", defaultValue = "NONE")
+    val offerStatus: String = "NONE",
+
+    @ColumnInfo(name = "offer_salary_cents")
+    val offerSalaryCents: Long? = null,
+
+    @ColumnInfo(name = "offer_start_date_epoch_day")
+    val offerStartDateEpochDay: Long? = null,
+
+    @ColumnInfo(name = "offer_notes")
+    val offerNotes: String? = null,
+
+    @ColumnInfo(name = "offer_issued_at_epoch_millis")
+    val offerIssuedAtEpochMillis: Long? = null,
+
+    @ColumnInfo(name = "offer_responded_at_epoch_millis")
+    val offerRespondedAtEpochMillis: Long? = null,
+
+    @ColumnInfo(name = "converted_employee_profile_id")
+    val convertedEmployeeProfileId: Long? = null,
 
     @ColumnInfo(name = "submitted_at_epoch_millis")
     val submittedAtEpochMillis: Long? = null,

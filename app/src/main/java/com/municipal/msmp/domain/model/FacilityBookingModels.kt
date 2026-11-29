@@ -576,9 +576,11 @@ fun formatEpochDay(epochDay: Long): String {
 
 fun formatCurrencyCents(cents: Long, currencyCode: String = "ZAR"): String {
     val symbol = if (currencyCode.equals("ZAR", ignoreCase = true)) "R" else currencyCode
-    val whole = cents / 100
-    val rem = kotlin.math.abs(cents % 100)
-    return String.format(Locale.US, "%s %,d.%02d", symbol, whole, rem)
+    val sign = if (cents < 0L) "-" else ""
+    val absCents = kotlin.math.abs(cents)
+    val whole = absCents / 100L
+    val rem = absCents % 100L
+    return String.format(Locale.US, "%s%s %,d.%02d", sign, symbol, whole, rem)
 }
 
 fun slotsOverlap(startA: Int, endA: Int, startB: Int, endB: Int): Boolean {

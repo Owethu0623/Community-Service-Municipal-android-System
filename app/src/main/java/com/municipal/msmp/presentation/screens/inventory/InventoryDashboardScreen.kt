@@ -119,7 +119,7 @@ fun InventoryDashboardScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
-                        text = "Module 12 Municipal Stores & Resource Management · Track store stock balances, transactional movements, departmental requisitions, field maintenance issues, and Batch 16 reorder readiness.",
+                        text = "Municipal Stores & Resource Management · Track store stock balances, transactional movements, departmental requisitions, field maintenance issues, and procurement reorder readiness.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
                     )
@@ -193,7 +193,7 @@ fun InventoryDashboardScreen(
                         MsmpNoticeBanner(
                             icon = Icons.Outlined.WarningAmber,
                             title = "Low Stock & Out-of-Stock Alerts",
-                            message = "${s.reorderAlertsCount} inventory item(s) are at or below reorder threshold (${s.outOfStockItems} out of stock, ${s.lowStockItems} low stock). Review Procurement Preparation for Batch 16 handoff.",
+                            message = "${s.reorderAlertsCount} inventory item(s) are at or below reorder threshold (${s.outOfStockItems} out of stock, ${s.lowStockItems} low stock). Review Procurement Preparation for procurement handoff.",
                             containerColor = WarningContainer,
                             contentColor = WarningAmber
                         )

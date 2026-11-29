@@ -10,16 +10,24 @@ import com.municipal.msmp.core.storage.StoredAttachmentResult
 import com.municipal.msmp.domain.model.ApplicantEmploymentHistory
 import com.municipal.msmp.domain.model.ApplicantQualification
 import com.municipal.msmp.domain.model.ApplicantSkill
+import com.municipal.msmp.domain.model.CandidateLicence
+import com.municipal.msmp.domain.model.CandidateProfile
 import com.municipal.msmp.domain.model.DepartmentSummary
 import com.municipal.msmp.domain.model.EmploymentType
+import com.municipal.msmp.domain.model.InterviewCandidateResponseStatus
 import com.municipal.msmp.domain.model.JobApplicationDetail
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.JobApplicationSubmissionResult
 import com.municipal.msmp.domain.model.JobVacancy
 import com.municipal.msmp.domain.model.RecruitmentActionResult
 import com.municipal.msmp.domain.model.RecruitmentDocumentType
+import com.municipal.msmp.domain.model.SaveCandidateProfileInput
 import com.municipal.msmp.domain.model.StagedRecruitmentDocumentDraft
 import com.municipal.msmp.domain.model.SubmitJobApplicationInput
+import com.municipal.msmp.domain.model.UserNotificationDetail
+import com.municipal.msmp.domain.model.VacancyEligibilityResult
+import com.municipal.msmp.domain.model.evaluateVacancyEligibility
+import com.municipal.msmp.domain.repository.NotificationRepository
 import com.municipal.msmp.domain.repository.RecruitmentRepository
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
@@ -135,26 +143,52 @@ class VacancyDirectoryViewModel(
 data class VacancyDetailUiState(
     val isLoading: Boolean = true,
     val vacancy: JobVacancy? = null,
+    val eligibility: VacancyEligibilityResult? = null,
     val errorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class VacancyDetailViewModel(
     vacancyId: Long,
-    repository: RecruitmentRepository
+    repository: RecruitmentRepository,
+    sessionManager: SessionManager
 ) : ViewModel() {
 
-    val uiState: StateFlow<VacancyDetailUiState> = repository.observePublicVacancyById(vacancyId)
-        .combine(MutableStateFlow(false)) { vacancy, _ ->
-            if (vacancy == null) {
-                VacancyDetailUiState(
-                    isLoading = false,
-                    vacancy = null,
-                    errorMessage = "Vacancy not found or no longer published."
+    private val profileFlow = sessionManager.currentUser.flatMapLatest { user ->
+        if (user == null) flowOf(null) else repository.observeCandidateProfile(user.userId)
+    }
+
+    private val applicationsFlow = sessionManager.currentUser.flatMapLatest { user ->
+        if (user == null) flowOf(emptyList()) else repository.observeApplicantApplications(user.userId)
+    }
+
+    val uiState: StateFlow<VacancyDetailUiState> = combine(
+        repository.observePublicVacancyById(vacancyId),
+        sessionManager.currentUser,
+        profileFlow,
+        applicationsFlow
+    ) { vacancy, user, profile, myApps ->
+        if (vacancy == null) {
+            VacancyDetailUiState(
+                isLoading = false,
+                vacancy = null,
+                eligibility = null,
+                errorMessage = "Vacancy not found or no longer published."
+            )
+        } else {
+            val matchingApps = myApps.filter { it.vacancyId == vacancy.vacancyId }
+            VacancyDetailUiState(
+                isLoading = false,
+                vacancy = vacancy,
+                eligibility = evaluateVacancyEligibility(
+                    vacancy = vacancy,
+                    user = user,
+                    profile = profile,
+                    existingApplicationsForVacancy = matchingApps
                 )
-            } else {
-                VacancyDetailUiState(isLoading = false, vacancy = vacancy)
-            }
+            )
         }
+    }
         .catch { err ->
             emit(
                 VacancyDetailUiState(
@@ -172,11 +206,12 @@ class VacancyDetailViewModel(
     companion object {
         fun provideFactory(
             vacancyId: Long,
-            repository: RecruitmentRepository
+            repository: RecruitmentRepository,
+            sessionManager: SessionManager
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return VacancyDetailViewModel(vacancyId, repository) as T
+                return VacancyDetailViewModel(vacancyId, repository, sessionManager) as T
             }
         }
     }
@@ -187,6 +222,9 @@ data class ApplyForJobUiState(
     val isSubmitting: Boolean = false,
     val vacancy: JobVacancy? = null,
     val draftApplicationId: Long? = null,
+    val isCorrectionMode: Boolean = false,
+    val correctionRequestReason: String? = null,
+    val preFilledFromProfile: Boolean = false,
     val existingDocumentsCount: Int = 0,
     val applicantFullName: String = "",
     val emailAddress: String = "",
@@ -230,6 +268,11 @@ class ApplyForJobViewModel(
             } else {
                 null
             }
+            val savedProfile = if (draft == null && user != null) {
+                repository.observeCandidateProfile(user.userId).first()
+            } else {
+                null
+            }
 
             if (vacancy == null) {
                 _uiState.update {
@@ -241,21 +284,30 @@ class ApplyForJobViewModel(
                 return@launch
             }
 
+            val profilePreFilled = draft == null && savedProfile != null && (
+                savedProfile.residentialAddress.isNotBlank() ||
+                    savedProfile.qualifications.isNotEmpty() ||
+                    savedProfile.employmentHistory.isNotEmpty() ||
+                    savedProfile.skills.isNotEmpty()
+                )
             _uiState.update {
                 it.copy(
                     isLoading = false,
                     vacancy = vacancy,
                     draftApplicationId = draft?.applicationId ?: draftApplicationId,
+                    isCorrectionMode = draft?.let { d -> d.correctionRequested && d.allowResubmission } ?: false,
+                    correctionRequestReason = draft?.correctionRequestReason,
+                    preFilledFromProfile = profilePreFilled,
                     existingDocumentsCount = draft?.documents?.size ?: 0,
-                    applicantFullName = draft?.applicantFullName ?: user?.fullName.orEmpty(),
-                    emailAddress = draft?.emailAddress ?: user?.email.orEmpty(),
-                    phoneNumber = draft?.phoneNumber ?: user?.phoneNumber.orEmpty(),
-                    nationalIdNumber = draft?.nationalIdNumber ?: user?.nationalIdNumber.orEmpty(),
-                    residentialAddress = draft?.residentialAddress.orEmpty(),
-                    motivationSummary = draft?.motivationSummary.orEmpty(),
-                    qualifications = draft?.qualifications ?: emptyList(),
-                    employmentHistory = draft?.employmentHistory ?: emptyList(),
-                    skills = draft?.skills ?: emptyList()
+                    applicantFullName = draft?.applicantFullName ?: savedProfile?.fullName ?: user?.fullName.orEmpty(),
+                    emailAddress = draft?.emailAddress ?: savedProfile?.email ?: user?.email.orEmpty(),
+                    phoneNumber = draft?.phoneNumber ?: savedProfile?.phoneNumber ?: user?.phoneNumber.orEmpty(),
+                    nationalIdNumber = draft?.nationalIdNumber ?: savedProfile?.nationalIdNumber ?: user?.nationalIdNumber.orEmpty(),
+                    residentialAddress = draft?.residentialAddress ?: savedProfile?.residentialAddress.orEmpty(),
+                    motivationSummary = draft?.motivationSummary ?: savedProfile?.professionalSummary.orEmpty(),
+                    qualifications = draft?.qualifications ?: savedProfile?.qualifications ?: emptyList(),
+                    employmentHistory = draft?.employmentHistory ?: savedProfile?.employmentHistory ?: emptyList(),
+                    skills = draft?.skills ?: savedProfile?.skills ?: emptyList()
                 )
             }
         }
@@ -618,6 +670,40 @@ class JobApplicationDetailViewModel(
         }
     }
 
+    fun respondToInterviewInvitation(
+        interviewId: Long,
+        responseStatus: InterviewCandidateResponseStatus,
+        notes: String?
+    ) {
+        val userId = sessionManager.currentUser.value?.userId ?: return
+        busy.value = true
+        error.value = null
+        banner.value = null
+        viewModelScope.launch {
+            when (val result = repository.respondToInterviewInvitation(interviewId, userId, responseStatus, notes)) {
+                is RecruitmentActionResult.Success -> banner.value = result.message
+                is RecruitmentActionResult.ValidationError -> error.value = result.message
+                is RecruitmentActionResult.AccessDenied -> error.value = result.message
+            }
+            busy.value = false
+        }
+    }
+
+    fun respondToAppointmentOffer(accept: Boolean, notes: String?) {
+        val userId = sessionManager.currentUser.value?.userId ?: return
+        busy.value = true
+        error.value = null
+        banner.value = null
+        viewModelScope.launch {
+            when (val result = repository.respondToAppointmentOffer(applicationId, userId, accept, notes)) {
+                is RecruitmentActionResult.Success -> banner.value = result.message
+                is RecruitmentActionResult.ValidationError -> error.value = result.message
+                is RecruitmentActionResult.AccessDenied -> error.value = result.message
+            }
+            busy.value = false
+        }
+    }
+
     companion object {
         fun provideFactory(
             applicationId: Long,
@@ -633,6 +719,216 @@ class JobApplicationDetailViewModel(
                     attachmentStorageManager = attachmentStorageManager,
                     sessionManager = sessionManager
                 ) as T
+            }
+        }
+    }
+}
+
+data class CandidatePortalUiState(
+    val candidateProfile: CandidateProfile? = null,
+    val unreadNotificationsCount: Int = 0,
+    val recentNotifications: List<UserNotificationDetail> = emptyList()
+)
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CandidatePortalViewModel(
+    recruitmentRepository: RecruitmentRepository,
+    notificationRepository: NotificationRepository,
+    sessionManager: SessionManager
+) : ViewModel() {
+
+    private val profileFlow = sessionManager.currentUser.flatMapLatest { user ->
+        if (user == null) flowOf(null) else recruitmentRepository.observeCandidateProfile(user.userId)
+    }
+    private val unreadFlow = sessionManager.currentUser.flatMapLatest { user ->
+        if (user == null) flowOf(0) else notificationRepository.observeUnreadCount(user.userId)
+    }
+    private val notificationsFlow = sessionManager.currentUser.flatMapLatest { user ->
+        if (user == null) flowOf(emptyList()) else notificationRepository.observeNotificationsForUser(user.userId)
+    }
+
+    val uiState: StateFlow<CandidatePortalUiState> = combine(
+        profileFlow,
+        unreadFlow,
+        notificationsFlow
+    ) { profile, unread, notifications ->
+        CandidatePortalUiState(
+            candidateProfile = profile,
+            unreadNotificationsCount = unread,
+            recentNotifications = notifications.take(3)
+        )
+    }.catch {
+        emit(CandidatePortalUiState())
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = CandidatePortalUiState()
+    )
+
+    companion object {
+        fun provideFactory(
+            recruitmentRepository: RecruitmentRepository,
+            notificationRepository: NotificationRepository,
+            sessionManager: SessionManager
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return CandidatePortalViewModel(
+                    recruitmentRepository = recruitmentRepository,
+                    notificationRepository = notificationRepository,
+                    sessionManager = sessionManager
+                ) as T
+            }
+        }
+    }
+}
+
+data class CandidateProfileUiState(
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val email: String = "",
+    val firstName: String = "",
+    val lastName: String = "",
+    val phoneNumber: String = "",
+    val nationalIdNumber: String = "",
+    val residentialAddress: String = "",
+    val preferredCityOrWard: String = "",
+    val professionalSummary: String = "",
+    val highestQualificationSummary: String = "",
+    val yearsExperienceText: String = "0",
+    val qualifications: List<ApplicantQualification> = emptyList(),
+    val employmentHistory: List<ApplicantEmploymentHistory> = emptyList(),
+    val skills: List<ApplicantSkill> = emptyList(),
+    val licences: List<CandidateLicence> = emptyList(),
+    val statusMessage: String? = null,
+    val errorMessage: String? = null
+)
+
+class CandidateProfileViewModel(
+    private val repository: RecruitmentRepository,
+    private val sessionManager: SessionManager
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(CandidateProfileUiState(isLoading = true))
+    val uiState: StateFlow<CandidateProfileUiState> = _uiState.asStateFlow()
+
+    init {
+        loadProfile()
+    }
+
+    private fun loadProfile() {
+        viewModelScope.launch {
+            val user = sessionManager.currentUser.value
+            if (user == null) {
+                _uiState.update {
+                    it.copy(isLoading = false, errorMessage = "Please sign in to manage your candidate profile.")
+                }
+                return@launch
+            }
+            val saved = repository.observeCandidateProfile(user.userId).first()
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    email = saved?.email ?: user.email,
+                    firstName = saved?.firstName ?: user.firstName,
+                    lastName = saved?.lastName ?: user.lastName,
+                    phoneNumber = saved?.phoneNumber ?: user.phoneNumber,
+                    nationalIdNumber = saved?.nationalIdNumber ?: user.nationalIdNumber.orEmpty(),
+                    residentialAddress = saved?.residentialAddress.orEmpty(),
+                    preferredCityOrWard = saved?.preferredCityOrWard.orEmpty(),
+                    professionalSummary = saved?.professionalSummary.orEmpty(),
+                    highestQualificationSummary = saved?.highestQualificationSummary.orEmpty(),
+                    yearsExperienceText = (saved?.yearsExperienceTotal ?: 0).toString(),
+                    qualifications = saved?.qualifications ?: emptyList(),
+                    employmentHistory = saved?.employmentHistory ?: emptyList(),
+                    skills = saved?.skills ?: emptyList(),
+                    licences = saved?.licences ?: emptyList()
+                )
+            }
+        }
+    }
+
+    fun updateFirstName(v: String) = _uiState.update { it.copy(firstName = v, errorMessage = null, statusMessage = null) }
+    fun updateLastName(v: String) = _uiState.update { it.copy(lastName = v, errorMessage = null, statusMessage = null) }
+    fun updatePhoneNumber(v: String) = _uiState.update { it.copy(phoneNumber = v, errorMessage = null, statusMessage = null) }
+    fun updateNationalIdNumber(v: String) = _uiState.update { it.copy(nationalIdNumber = v, errorMessage = null, statusMessage = null) }
+    fun updateResidentialAddress(v: String) = _uiState.update { it.copy(residentialAddress = v, errorMessage = null, statusMessage = null) }
+    fun updatePreferredCityOrWard(v: String) = _uiState.update { it.copy(preferredCityOrWard = v, errorMessage = null, statusMessage = null) }
+    fun updateHighestQualificationSummary(v: String) = _uiState.update { it.copy(highestQualificationSummary = v, errorMessage = null, statusMessage = null) }
+    fun updateYearsExperience(v: String) = _uiState.update { it.copy(yearsExperienceText = v, errorMessage = null, statusMessage = null) }
+    fun updateProfessionalSummary(v: String) = _uiState.update { it.copy(professionalSummary = v, errorMessage = null, statusMessage = null) }
+
+    fun addQualification(item: ApplicantQualification) =
+        _uiState.update { it.copy(qualifications = it.qualifications + item, statusMessage = null, errorMessage = null) }
+
+    fun removeQualification(index: Int) =
+        _uiState.update { it.copy(qualifications = it.qualifications.filterIndexed { i, _ -> i != index }, statusMessage = null) }
+
+    fun addEmploymentHistory(item: ApplicantEmploymentHistory) =
+        _uiState.update { it.copy(employmentHistory = it.employmentHistory + item, statusMessage = null, errorMessage = null) }
+
+    fun removeEmploymentHistory(index: Int) =
+        _uiState.update { it.copy(employmentHistory = it.employmentHistory.filterIndexed { i, _ -> i != index }, statusMessage = null) }
+
+    fun addSkill(item: ApplicantSkill) =
+        _uiState.update { it.copy(skills = it.skills + item, statusMessage = null, errorMessage = null) }
+
+    fun removeSkill(index: Int) =
+        _uiState.update { it.copy(skills = it.skills.filterIndexed { i, _ -> i != index }, statusMessage = null) }
+
+    fun addLicence(item: CandidateLicence) =
+        _uiState.update { it.copy(licences = it.licences + item, statusMessage = null, errorMessage = null) }
+
+    fun removeLicence(index: Int) =
+        _uiState.update { it.copy(licences = it.licences.filterIndexed { i, _ -> i != index }, statusMessage = null) }
+
+    fun saveProfile() {
+        val userId = sessionManager.currentUser.value?.userId ?: return
+        val s = _uiState.value
+        val years = s.yearsExperienceText.trim().toIntOrNull()
+        if (years == null || years < 0) {
+            _uiState.update { it.copy(errorMessage = "Total years of experience must be a valid non-negative number.") }
+            return
+        }
+        _uiState.update { it.copy(isSaving = true, errorMessage = null, statusMessage = null) }
+        viewModelScope.launch {
+            val result = repository.saveCandidateProfile(
+                userId = userId,
+                input = SaveCandidateProfileInput(
+                    firstName = s.firstName,
+                    lastName = s.lastName,
+                    phoneNumber = s.phoneNumber,
+                    nationalIdNumber = s.nationalIdNumber.takeIf { it.isNotBlank() },
+                    residentialAddress = s.residentialAddress,
+                    preferredCityOrWard = s.preferredCityOrWard,
+                    professionalSummary = s.professionalSummary,
+                    highestQualificationSummary = s.highestQualificationSummary,
+                    yearsExperienceTotal = years,
+                    qualifications = s.qualifications,
+                    employmentHistory = s.employmentHistory,
+                    skills = s.skills,
+                    licences = s.licences
+                )
+            )
+            when (result) {
+                is RecruitmentActionResult.Success ->
+                    _uiState.update { it.copy(isSaving = false, statusMessage = result.message) }
+                is RecruitmentActionResult.ValidationError ->
+                    _uiState.update { it.copy(isSaving = false, errorMessage = result.message) }
+                is RecruitmentActionResult.AccessDenied ->
+                    _uiState.update { it.copy(isSaving = false, errorMessage = result.message) }
+            }
+        }
+    }
+
+    companion object {
+        fun provideFactory(
+            repository: RecruitmentRepository,
+            sessionManager: SessionManager
+        ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
+            @Suppress("UNCHECKED_CAST")
+            override fun <T : ViewModel> create(modelClass: Class<T>): T {
+                return CandidateProfileViewModel(repository, sessionManager) as T
             }
         }
     }

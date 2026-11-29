@@ -120,7 +120,7 @@ fun WorkforceDashboardScreen(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Text(
-                            text = "Module 16 · Manage shifts without overlaps, monitor local prototype attendance, dispatch field crews, review completions, and view live Batch 5 maintenance jobs.",
+                            text = "Manage shifts without overlaps, monitor local prototype attendance, dispatch field crews, review completions, and view live municipal maintenance jobs.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
                         )
@@ -163,7 +163,7 @@ fun WorkforceDashboardScreen(
 
                     MsmpCard {
                         Text(
-                            text = "Live Operational KPIs (Includes Batch 5 Maintenance)",
+                            text = "Live Operational KPIs (Includes Maintenance)",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = NavyPrimary
@@ -190,7 +190,7 @@ fun WorkforceDashboardScreen(
                             color = NavyPrimary
                         )
                         MsmpPrimaryButton(
-                            text = "Field Tasks & Integrated Batch 5 Jobs (${s.activeFieldTasksCount + s.unassignedFieldTasksCount})",
+                            text = "Field Tasks & Integrated Maintenance Jobs (${s.activeFieldTasksCount + s.unassignedFieldTasksCount})",
                             onClick = onOpenFieldTasks,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -310,7 +310,7 @@ fun WorkforceDashboardScreen(
                     }
 
                     Text(
-                        text = "Integrated Batch 5 Maintenance Work Orders (${s.integratedMaintenanceJobs.size})",
+                        text = "Integrated Maintenance Work Orders (${s.integratedMaintenanceJobs.size})",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = NavyPrimary
@@ -318,7 +318,7 @@ fun WorkforceDashboardScreen(
                     if (s.integratedMaintenanceJobs.isEmpty()) {
                         MsmpCard {
                             Text(
-                                text = "No maintenance requests currently queued in Batch 5.",
+                                text = "No maintenance requests currently queued.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextMuted
                             )

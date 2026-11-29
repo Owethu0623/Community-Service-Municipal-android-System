@@ -3,30 +3,52 @@ package com.municipal.msmp.data.repository
 import androidx.room.withTransaction
 import com.municipal.msmp.core.storage.AttachmentStorageManager
 import com.municipal.msmp.core.util.ValidationUtils
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.ApplicantEmploymentHistoryEntity
 import com.municipal.msmp.data.local.entity.ApplicantQualificationEntity
 import com.municipal.msmp.data.local.entity.ApplicantSkillEntity
+import com.municipal.msmp.data.local.entity.CandidateEmploymentHistoryEntity
+import com.municipal.msmp.data.local.entity.CandidateLicenceEntity
+import com.municipal.msmp.data.local.entity.CandidateProfileEntity
+import com.municipal.msmp.data.local.entity.CandidateQualificationEntity
+import com.municipal.msmp.data.local.entity.CandidateSkillEntity
 import com.municipal.msmp.data.local.entity.DepartmentEntity
+import com.municipal.msmp.data.local.entity.EmployeeCertificationEntity
+import com.municipal.msmp.data.local.entity.EmployeeEmploymentHistoryEntity
+import com.municipal.msmp.data.local.entity.EmployeeProfileEntity
+import com.municipal.msmp.data.local.entity.EmployeeQualificationEntity
+import com.municipal.msmp.data.local.entity.EmployeeSkillEntity
 import com.municipal.msmp.data.local.entity.InterviewEntity
 import com.municipal.msmp.data.local.entity.InterviewEvaluationEntity
 import com.municipal.msmp.data.local.entity.JobApplicationEntity
 import com.municipal.msmp.data.local.entity.JobVacancyEntity
+import com.municipal.msmp.data.local.entity.NotificationEntity
+import com.municipal.msmp.data.local.entity.NotificationReadStateEntity
 import com.municipal.msmp.data.local.entity.RecruitmentDocumentEntity
 import com.municipal.msmp.data.local.entity.RecruitmentStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.ShortlistingEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
+import com.municipal.msmp.data.local.entity.UserEntity
+import com.municipal.msmp.data.local.relation.CandidateProfileWithDetails
 import com.municipal.msmp.data.local.relation.JobApplicationWithDetails
 import com.municipal.msmp.data.local.relation.JobVacancyWithDetails
 import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.ApplicantEmploymentHistory
 import com.municipal.msmp.domain.model.ApplicantQualification
 import com.municipal.msmp.domain.model.ApplicantSkill
+import com.municipal.msmp.domain.model.AppointmentOfferStatus
+import com.municipal.msmp.domain.model.AuditActionType
+import com.municipal.msmp.domain.model.CandidateLicence
+import com.municipal.msmp.domain.model.CandidateProfile
+import com.municipal.msmp.domain.model.ConvertCandidateToEmployeeInput
 import com.municipal.msmp.domain.model.DepartmentSummary
 import com.municipal.msmp.domain.model.EmploymentType
+import com.municipal.msmp.domain.model.ExtendAppointmentOfferInput
 import com.municipal.msmp.domain.model.HiringRecommendation
 import com.municipal.msmp.domain.model.HrDashboardSummary
+import com.municipal.msmp.domain.model.InterviewCandidateResponseStatus
 import com.municipal.msmp.domain.model.InterviewEvaluationRecord
 import com.municipal.msmp.domain.model.InterviewMode
 import com.municipal.msmp.domain.model.InterviewRecord
@@ -35,12 +57,16 @@ import com.municipal.msmp.domain.model.JobApplicationDetail
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.JobApplicationSubmissionResult
 import com.municipal.msmp.domain.model.JobVacancy
+import com.municipal.msmp.domain.model.NotificationCategory
 import com.municipal.msmp.domain.model.RecordInterviewEvaluationInput
 import com.municipal.msmp.domain.model.RecruitmentActionResult
 import com.municipal.msmp.domain.model.RecruitmentDocument
 import com.municipal.msmp.domain.model.RecruitmentDocumentType
 import com.municipal.msmp.domain.model.RecruitmentStatusHistoryItem
+import com.municipal.msmp.domain.model.SaveCandidateProfileInput
 import com.municipal.msmp.domain.model.ScheduleInterviewInput
+import com.municipal.msmp.domain.model.SecurityEventType
+import com.municipal.msmp.domain.model.SecuritySeverity
 import com.municipal.msmp.domain.model.ShortlistDecision
 import com.municipal.msmp.domain.model.ShortlistDecisionInput
 import com.municipal.msmp.domain.model.ShortlistingRecord
@@ -55,6 +81,7 @@ import com.municipal.msmp.domain.model.formatVacancyReference
 import com.municipal.msmp.domain.repository.RecruitmentRepository
 import java.time.LocalDate
 import java.util.Calendar
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -124,6 +151,228 @@ class RecruitmentRepositoryImpl(
                 .map { it?.toDomain(includeUndisclosedSalary = true) }
         )
     }.flowOn(Dispatchers.IO)
+
+    override fun observeCandidateProfile(userId: Long): Flow<CandidateProfile?> = flow {
+        seeder.seedFoundationIfNeeded()
+        val initialUser = database.userDao().getUserById(userId)
+        if (initialUser == null) {
+            emit(null)
+            return@flow
+        }
+        emitAll(
+            database.candidateProfileDao().observeProfileWithDetails(userId)
+                .map { relation ->
+                    val freshUser = database.userDao().getUserById(userId) ?: initialUser
+                    if (relation == null) {
+                        CandidateProfile(
+                            userId = freshUser.userId,
+                            fullName = freshUser.fullName,
+                            firstName = freshUser.firstName,
+                            lastName = freshUser.lastName,
+                            email = freshUser.email,
+                            phoneNumber = freshUser.phoneNumber
+                        )
+                    } else {
+                        relation.toDomain(freshUser)
+                    }
+                }
+        )
+    }.flowOn(Dispatchers.IO)
+
+    override suspend fun saveCandidateProfile(
+        userId: Long,
+        input: SaveCandidateProfileInput
+    ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        seeder.seedFoundationIfNeeded()
+        val userWithRoles = database.userDao().getUserWithRolesById(userId)
+            ?: return@withContext RecruitmentActionResult.AccessDenied("User account not found.")
+        val accountStatus = AccountStatus.fromCode(userWithRoles.user.accountStatus)
+        if (!userWithRoles.user.isActive || accountStatus != AccountStatus.ACTIVE) {
+            return@withContext RecruitmentActionResult.AccessDenied("Only active accounts may update a candidate profile.")
+        }
+
+        val cleanFirst = input.firstName.trim()
+        val cleanLast = input.lastName.trim()
+        val cleanPhone = input.phoneNumber.trim()
+        val cleanNationalId = input.nationalIdNumber?.trim()?.takeIf { it.isNotEmpty() }
+        val cleanAddress = input.residentialAddress.trim()
+
+        if (cleanFirst.length < 2 || cleanLast.length < 2) {
+            return@withContext RecruitmentActionResult.ValidationError("First and last name are required.")
+        }
+        if (!ValidationUtils.isValidPhoneNumber(cleanPhone)) {
+            return@withContext RecruitmentActionResult.ValidationError("Enter a valid contact phone number.")
+        }
+        if (cleanNationalId != null && !ValidationUtils.isValidOptionalNationalId(cleanNationalId)) {
+            return@withContext RecruitmentActionResult.ValidationError("National ID number must be 6–20 alphanumeric characters.")
+        }
+        if (cleanAddress.length < 5) {
+            return@withContext RecruitmentActionResult.ValidationError("Residential address must be at least 5 characters.")
+        }
+        for (q in input.qualifications) {
+            if (q.qualificationTitle.isBlank() || q.institutionName.isBlank()) {
+                return@withContext RecruitmentActionResult.ValidationError("Each qualification requires a title and institution.")
+            }
+        }
+        for (e in input.employmentHistory) {
+            if (e.employerName.isBlank() || e.jobTitle.isBlank()) {
+                return@withContext RecruitmentActionResult.ValidationError("Each employment entry requires an employer and job title.")
+            }
+        }
+        for (s in input.skills) {
+            if (s.skillName.isBlank()) {
+                return@withContext RecruitmentActionResult.ValidationError("Skill name cannot be blank.")
+            }
+        }
+        for (l in input.licences) {
+            if (l.licenceName.isBlank() || l.issuingAuthority.isBlank()) {
+                return@withContext RecruitmentActionResult.ValidationError("Each licence requires a licence name and issuing authority.")
+            }
+        }
+        if (cleanNationalId != null) {
+            val conflicting = database.candidateProfileDao().getProfileByNationalId(cleanNationalId)
+            if (conflicting != null && conflicting.userId != userId) {
+                return@withContext RecruitmentActionResult.ValidationError(
+                    "National ID number $cleanNationalId is already linked to another candidate profile."
+                )
+            }
+        }
+
+        val cleanFullName = "$cleanFirst $cleanLast".trim()
+        val isComplete = cleanAddress.length >= 5 &&
+            (input.qualifications.isNotEmpty() || input.highestQualificationSummary.isNotBlank()) &&
+            (input.skills.isNotEmpty() || input.professionalSummary.isNotBlank())
+        val now = System.currentTimeMillis()
+
+        database.withTransaction {
+            database.userDao().updatePermittedProfileFields(
+                userId = userId,
+                firstName = cleanFirst,
+                lastName = cleanLast,
+                fullName = cleanFullName,
+                phoneNumber = cleanPhone,
+                updatedAtEpochMillis = now
+            )
+            val dao = database.candidateProfileDao()
+            val existing = dao.getProfileByUserId(userId)
+            val profileId = if (existing == null) {
+                dao.insertProfile(
+                    CandidateProfileEntity(
+                        userId = userId,
+                        nationalIdNumber = cleanNationalId,
+                        residentialAddress = cleanAddress,
+                        preferredCityOrWard = input.preferredCityOrWard.trim(),
+                        professionalSummary = input.professionalSummary.trim(),
+                        highestQualificationSummary = input.highestQualificationSummary.trim(),
+                        yearsExperienceTotal = input.yearsExperienceTotal.coerceIn(0, 60),
+                        isProfileComplete = isComplete,
+                        createdAtEpochMillis = now,
+                        updatedAtEpochMillis = now
+                    )
+                )
+            } else {
+                dao.updateProfile(
+                    existing.copy(
+                        nationalIdNumber = cleanNationalId,
+                        residentialAddress = cleanAddress,
+                        preferredCityOrWard = input.preferredCityOrWard.trim(),
+                        professionalSummary = input.professionalSummary.trim(),
+                        highestQualificationSummary = input.highestQualificationSummary.trim(),
+                        yearsExperienceTotal = input.yearsExperienceTotal.coerceIn(0, 60),
+                        isProfileComplete = isComplete,
+                        updatedAtEpochMillis = now
+                    )
+                )
+                existing.candidateProfileId
+            }
+
+            dao.deleteQualifications(profileId)
+            if (input.qualifications.isNotEmpty()) {
+                dao.insertQualifications(
+                    input.qualifications.map { q ->
+                        CandidateQualificationEntity(
+                            candidateProfileId = profileId,
+                            qualificationTitle = q.qualificationTitle.trim(),
+                            institutionName = q.institutionName.trim(),
+                            nqfOrLevel = q.nqfOrLevel.trim().ifBlank { "Unspecified" },
+                            completionYear = q.completionYear.trim().ifBlank { "In Progress" },
+                            isCompleted = q.isCompleted
+                        )
+                    }
+                )
+            }
+
+            dao.deleteEmploymentHistory(profileId)
+            if (input.employmentHistory.isNotEmpty()) {
+                dao.insertEmploymentHistory(
+                    input.employmentHistory.map { e ->
+                        CandidateEmploymentHistoryEntity(
+                            candidateProfileId = profileId,
+                            employerName = e.employerName.trim(),
+                            jobTitle = e.jobTitle.trim(),
+                            startDateLabel = e.startDateLabel.trim().ifBlank { "Not specified" },
+                            endDateLabel = if (e.isCurrentRole) "Present" else e.endDateLabel.trim().ifBlank { "Not specified" },
+                            isCurrentRole = e.isCurrentRole,
+                            keyDuties = e.keyDuties.trim()
+                        )
+                    }
+                )
+            }
+
+            dao.deleteSkills(profileId)
+            if (input.skills.isNotEmpty()) {
+                dao.insertSkills(
+                    input.skills.map { s ->
+                        CandidateSkillEntity(
+                            candidateProfileId = profileId,
+                            skillName = s.skillName.trim(),
+                            proficiencyLevel = s.proficiencyLevel.trim().ifBlank { "INTERMEDIATE" },
+                            yearsExperience = s.yearsExperience.coerceAtLeast(0)
+                        )
+                    }
+                )
+            }
+
+            dao.deleteLicences(profileId)
+            if (input.licences.isNotEmpty()) {
+                dao.insertLicences(
+                    input.licences.map { l ->
+                        CandidateLicenceEntity(
+                            candidateProfileId = profileId,
+                            licenceName = l.licenceName.trim(),
+                            licenceCode = l.licenceCode.trim(),
+                            issuingAuthority = l.issuingAuthority.trim(),
+                            licenceNumber = l.licenceNumber?.trim()?.takeIf { it.isNotEmpty() },
+                            issuedDateEpochDay = l.issuedDateEpochDay,
+                            expiryDateEpochDay = l.expiryDateEpochDay,
+                            isActive = l.isActive
+                        )
+                    }
+                )
+            }
+
+            database.userAccountHistoryDao().insertHistory(
+                UserAccountHistoryEntity(
+                    userId = userId,
+                    eventType = "CANDIDATE_PROFILE_UPDATED",
+                    summary = "Updated candidate profile, qualifications, skills, and licences.",
+                    createdAtEpochMillis = now
+                )
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = userId,
+                actionType = AuditActionType.RECORD_UPDATED,
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = "CAND-PROF-$userId",
+                summary = "Updated candidate profile for $cleanFullName",
+                details = "Qualifications=${input.qualifications.size}; History=${input.employmentHistory.size}; Skills=${input.skills.size}; Licences=${input.licences.size}",
+                targetUserId = userId,
+                timestampEpochMillis = now
+            )
+        }
+        RecruitmentActionResult.Success("Candidate profile saved. Applications will pre-fill from your profile.")
+    }
 
     override fun observeApplicantApplications(applicantUserId: Long): Flow<List<JobApplicationDetail>> = flow {
         seeder.seedFoundationIfNeeded()
@@ -250,18 +499,23 @@ class RecruitmentRepositoryImpl(
         val existingDraft = input.draftApplicationId?.let {
             database.jobApplicationDao().getApplicationWithDetailsById(it)
         }
+        var isCorrectionResubmission = false
         if (input.draftApplicationId != null) {
             if (existingDraft == null || existingDraft.application.applicantUserId != applicantUserId) {
                 return@withContext JobApplicationSubmissionResult.AccessDenied(
-                    "You can only edit your own draft application."
+                    "You can only edit your own draft or correction-enabled application."
                 )
             }
             val draftStatus = JobApplicationStatus.fromCode(existingDraft.application.applicationStatus)
-            if (draftStatus != JobApplicationStatus.DRAFT) {
+            val canCorrectInPlace = existingDraft.application.correctionRequested &&
+                existingDraft.application.allowResubmission &&
+                !draftStatus.isTerminal
+            if (draftStatus != JobApplicationStatus.DRAFT && !canCorrectInPlace) {
                 return@withContext JobApplicationSubmissionResult.ValidationError(
-                    "Only draft applications can be edited in the application form."
+                    "Only draft applications or applications unlocked for HR-requested corrections can be edited."
                 )
             }
+            isCorrectionResubmission = canCorrectInPlace && !input.saveAsDraft
         }
 
         if (!input.saveAsDraft) {
@@ -312,8 +566,11 @@ class RecruitmentRepositoryImpl(
                         nationalIdNumber = cleanNationalId,
                         residentialAddress = cleanAddress,
                         motivationSummary = cleanMotivation,
-                        applicationStatus = targetStatus.code,
-                        submittedAtEpochMillis = if (input.saveAsDraft) null else now,
+                        applicationStatus = if (isCorrectionResubmission) JobApplicationStatus.SUBMITTED.code else targetStatus.code,
+                        correctionRequested = if (input.saveAsDraft) existingDraft.application.correctionRequested else false,
+                        correctionRequestReason = if (input.saveAsDraft) existingDraft.application.correctionRequestReason else null,
+                        allowResubmission = if (input.saveAsDraft) existingDraft.application.allowResubmission else false,
+                        submittedAtEpochMillis = if (input.saveAsDraft) existingDraft.application.submittedAtEpochMillis else (existingDraft.application.submittedAtEpochMillis ?: now),
                         updatedAtEpochMillis = now
                     )
                 )
@@ -416,10 +673,10 @@ class RecruitmentRepositoryImpl(
                     previousStatus = existingDraft?.application?.applicationStatus,
                     newStatus = targetStatus.code,
                     changedByUserId = applicantUserId,
-                    changeReason = if (input.saveAsDraft) {
-                        "Application saved locally as draft."
-                    } else {
-                        "Application submitted to Municipal Human Resources ($resolvedRef)."
+                    changeReason = when {
+                        input.saveAsDraft -> "Application saved locally as draft."
+                        isCorrectionResubmission -> "Candidate submitted requested corrections ($resolvedRef)."
+                        else -> "Application submitted to Municipal Human Resources ($resolvedRef)."
                     },
                     isApplicantVisible = true,
                     changedAtEpochMillis = now
@@ -430,10 +687,33 @@ class RecruitmentRepositoryImpl(
                 database.userAccountHistoryDao().insertHistory(
                     UserAccountHistoryEntity(
                         userId = applicantUserId,
-                        eventType = "JOB_APPLICATION_SUBMITTED",
-                        summary = "Submitted job application $resolvedRef for ${vacancy.title}.",
+                        eventType = if (isCorrectionResubmission) "JOB_APPLICATION_CORRECTED" else "JOB_APPLICATION_SUBMITTED",
+                        summary = if (isCorrectionResubmission) {
+                            "Resubmitted corrected job application $resolvedRef for ${vacancy.title}."
+                        } else {
+                            "Submitted job application $resolvedRef for ${vacancy.title}."
+                        },
                         createdAtEpochMillis = now
                     )
+                )
+                insertRecruitmentNotification(
+                    recipientUserId = applicantUserId,
+                    title = if (isCorrectionResubmission) "Corrections Resubmitted ($resolvedRef)" else "Application Submitted ($resolvedRef)",
+                    message = "Your application for ${vacancy.title} (${vacancy.vacancyReference}) has been recorded with Human Resources.",
+                    relatedEntityId = resolvedAppId,
+                    actionLabel = "View Application",
+                    now = now
+                )
+                AuditSecurityLogger.recordAuditByActorId(
+                    database = database,
+                    actorUserId = applicantUserId,
+                    actionType = if (isCorrectionResubmission) AuditActionType.RECORD_UPDATED else AuditActionType.RECORD_CREATED,
+                    moduleCode = "MOD_04_RECRUITMENT",
+                    recordReference = resolvedRef,
+                    summary = "Application $resolvedRef submitted for ${vacancy.vacancyReference}",
+                    details = "Applicant=$cleanName",
+                    targetUserId = applicantUserId,
+                    timestampEpochMillis = now
                 )
             }
 
@@ -556,6 +836,166 @@ class RecruitmentRepositoryImpl(
             )
         }
         RecruitmentActionResult.Success("Application ${application.applicationReference} withdrawn.")
+    }
+
+    override suspend fun respondToInterviewInvitation(
+        interviewId: Long,
+        applicantUserId: Long,
+        responseStatus: InterviewCandidateResponseStatus,
+        notes: String?
+    ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        val interview = database.interviewDao().getInterviewById(interviewId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Interview record not found.")
+        val app = database.jobApplicationDao().getApplicationById(interview.applicationId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Linked application not found.")
+        if (app.applicantUserId != applicantUserId) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.UNAUTHORIZED_ACCESS_ATTEMPT,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = applicantUserId,
+                actorIdentifier = "User #$applicantUserId",
+                actorRoleCode = "NON_OWNER",
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = app.applicationReference,
+                description = "Blocked cross-user interview RSVP attempt on interview #$interviewId."
+            )
+            return@withContext RecruitmentActionResult.AccessDenied(
+                "You can only respond to your own interview invitations."
+            )
+        }
+        val intStatus = InterviewStatus.fromCode(interview.interviewStatus)
+        if (intStatus != InterviewStatus.SCHEDULED) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "You can only respond while the interview is scheduled (current: ${intStatus.displayName})."
+            )
+        }
+        if (responseStatus == InterviewCandidateResponseStatus.PENDING) {
+            return@withContext RecruitmentActionResult.ValidationError("Select Confirm, Decline, or Request Reschedule.")
+        }
+        val cleanNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
+        if ((responseStatus == InterviewCandidateResponseStatus.DECLINED ||
+                responseStatus == InterviewCandidateResponseStatus.RESCHEDULE_REQUESTED) &&
+            (cleanNotes == null || cleanNotes.length < 4)
+        ) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Please provide a short reason or preferred time when declining or requesting a reschedule."
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            database.interviewDao().updateInterview(
+                interview.copy(
+                    candidateResponseStatus = responseStatus.code,
+                    candidateResponseNotes = cleanNotes,
+                    candidateRespondedAtEpochMillis = now,
+                    updatedAtEpochMillis = now
+                )
+            )
+            database.jobApplicationDao().insertStatusHistory(
+                RecruitmentStatusHistoryEntity(
+                    applicationId = app.applicationId,
+                    previousStatus = app.applicationStatus,
+                    newStatus = app.applicationStatus,
+                    changedByUserId = applicantUserId,
+                    changeReason = buildString {
+                        append("Candidate interview Round ${interview.interviewRound} response: ${responseStatus.displayName}")
+                        cleanNotes?.let { append(" — $it") }
+                    },
+                    isApplicantVisible = true,
+                    changedAtEpochMillis = now
+                )
+            )
+            insertRecruitmentNotification(
+                recipientUserId = interview.scheduledByUserId,
+                title = "Candidate Interview RSVP (${app.applicationReference})",
+                message = "${app.applicantFullName} responded ${responseStatus.displayName} for Round ${interview.interviewRound}.",
+                relatedEntityId = app.applicationId,
+                actionLabel = "Review Application",
+                now = now
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = applicantUserId,
+                actionType = AuditActionType.RECORD_UPDATED,
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = app.applicationReference,
+                summary = "Candidate interview RSVP: ${responseStatus.displayName}",
+                details = cleanNotes ?: "Round ${interview.interviewRound}",
+                targetUserId = applicantUserId,
+                timestampEpochMillis = now
+            )
+        }
+        RecruitmentActionResult.Success(
+            "Interview response saved: ${responseStatus.displayName}."
+        )
+    }
+
+    override suspend fun respondToAppointmentOffer(
+        applicationId: Long,
+        applicantUserId: Long,
+        accept: Boolean,
+        notes: String?
+    ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        val app = database.jobApplicationDao().getApplicationById(applicationId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Application not found.")
+        if (app.applicantUserId != applicantUserId) {
+            return@withContext RecruitmentActionResult.AccessDenied(
+                "You can only respond to your own appointment offer."
+            )
+        }
+        val currentOffer = AppointmentOfferStatus.fromCode(app.offerStatus)
+        if (currentOffer != AppointmentOfferStatus.OFFER_EXTENDED) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "There is no pending formal appointment offer to respond to."
+            )
+        }
+        val cleanNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
+        if (!accept && (cleanNotes == null || cleanNotes.length < 4)) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Please state a brief reason when declining an appointment offer."
+            )
+        }
+        val nextOfferStatus = if (accept) AppointmentOfferStatus.OFFER_ACCEPTED else AppointmentOfferStatus.OFFER_DECLINED
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            database.jobApplicationDao().updateApplication(
+                app.copy(
+                    offerStatus = nextOfferStatus.code,
+                    offerNotes = cleanNotes?.let { (app.offerNotes?.plus(" | Candidate response: ") ?: "") + it } ?: app.offerNotes,
+                    offerRespondedAtEpochMillis = now,
+                    updatedAtEpochMillis = now
+                )
+            )
+            database.jobApplicationDao().insertStatusHistory(
+                RecruitmentStatusHistoryEntity(
+                    applicationId = app.applicationId,
+                    previousStatus = app.applicationStatus,
+                    newStatus = app.applicationStatus,
+                    changedByUserId = applicantUserId,
+                    changeReason = if (accept) {
+                        "Candidate accepted the municipal appointment offer."
+                    } else {
+                        "Candidate declined appointment offer: $cleanNotes"
+                    },
+                    isApplicantVisible = true,
+                    changedAtEpochMillis = now
+                )
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = applicantUserId,
+                actionType = if (accept) AuditActionType.APPROVAL_DECISION else AuditActionType.REJECTION_DECISION,
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = app.applicationReference,
+                summary = "Candidate ${nextOfferStatus.displayName} for ${app.applicationReference}",
+                details = cleanNotes ?: app.vacancyTitleSnapshot,
+                targetUserId = applicantUserId,
+                timestampEpochMillis = now
+            )
+        }
+        RecruitmentActionResult.Success("Offer response recorded: ${nextOfferStatus.displayName}.")
     }
 
     override fun observeHrDashboardSummary(hrUserId: Long): Flow<HrDashboardSummary> = flow {
@@ -1082,6 +1522,14 @@ class RecruitmentRepositoryImpl(
                     changedAtEpochMillis = now
                 )
             )
+            insertRecruitmentNotification(
+                recipientUserId = app.applicantUserId,
+                title = "Interview Scheduled (${app.applicationReference})",
+                message = "Interview Round $nextRound scheduled on ${LocalDate.ofEpochDay(input.interviewDateEpochDay)} (${input.mode.displayName}). Please confirm your attendance.",
+                relatedEntityId = app.applicationId,
+                actionLabel = "Respond to Invitation",
+                now = now
+            )
         }
         RecruitmentActionResult.Success("Interview Round $nextRound scheduled for ${app.applicationReference}.")
     }
@@ -1180,9 +1628,462 @@ class RecruitmentRepositoryImpl(
                     changedAtEpochMillis = now
                 )
             )
+            insertRecruitmentNotification(
+                recipientUserId = app.applicantUserId,
+                title = "Application Outcome Updated (${app.applicationReference})",
+                message = publicStatusMessage,
+                relatedEntityId = app.applicationId,
+                actionLabel = "View Outcome",
+                now = now
+            )
         }
         RecruitmentActionResult.Success(
             "Evaluation and outcome (${input.finalOutcomeStatus.displayName}) recorded for ${app.applicationReference}."
+        )
+    }
+
+    override suspend fun requestApplicationCorrection(
+        hrUserId: Long,
+        applicationId: Long,
+        reason: String
+    ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        if (!hasHrOfficerRole(hrUserId)) {
+            recordRecruitmentRbacDenial(hrUserId, "REQUEST_CORRECTION", "APP-#$applicationId")
+            return@withContext RecruitmentActionResult.AccessDenied(
+                "Only authorised HR Officers may request applicant corrections."
+            )
+        }
+        val cleanReason = reason.trim()
+        if (cleanReason.length < 5) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Please provide a clear reason (at least 5 characters) explaining what the candidate should correct."
+            )
+        }
+        val app = database.jobApplicationDao().getApplicationById(applicationId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Application not found.")
+        val current = JobApplicationStatus.fromCode(app.applicationStatus)
+        if (current == JobApplicationStatus.DRAFT || current.isTerminal) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Corrections cannot be requested while status is ${current.displayName}."
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        val nextStatus = if (current == JobApplicationStatus.SUBMITTED) JobApplicationStatus.UNDER_REVIEW else current
+        database.withTransaction {
+            database.jobApplicationDao().updateApplication(
+                app.copy(
+                    applicationStatus = nextStatus.code,
+                    correctionRequested = true,
+                    correctionRequestReason = cleanReason,
+                    allowResubmission = true,
+                    applicantFeedback = "Correction requested by HR: $cleanReason",
+                    updatedAtEpochMillis = now
+                )
+            )
+            database.jobApplicationDao().insertStatusHistory(
+                RecruitmentStatusHistoryEntity(
+                    applicationId = app.applicationId,
+                    previousStatus = current.code,
+                    newStatus = nextStatus.code,
+                    changedByUserId = hrUserId,
+                    changeReason = "HR requested corrections & unlocked resubmission: $cleanReason",
+                    isApplicantVisible = true,
+                    changedAtEpochMillis = now
+                )
+            )
+            insertRecruitmentNotification(
+                recipientUserId = app.applicantUserId,
+                title = "Action Required: Corrections Requested (${app.applicationReference})",
+                message = cleanReason,
+                relatedEntityId = app.applicationId,
+                actionLabel = "Update Application",
+                now = now
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = hrUserId,
+                actionType = AuditActionType.RECORD_UPDATED,
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = app.applicationReference,
+                summary = "Requested candidate corrections on ${app.applicationReference}",
+                details = cleanReason,
+                targetUserId = app.applicantUserId,
+                timestampEpochMillis = now
+            )
+        }
+        RecruitmentActionResult.Success(
+            "Correction request sent to ${app.applicantFullName} and editing unlocked for ${app.applicationReference}."
+        )
+    }
+
+    override suspend fun extendAppointmentOffer(
+        hrUserId: Long,
+        input: ExtendAppointmentOfferInput
+    ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        if (!hasHrOfficerRole(hrUserId)) {
+            recordRecruitmentRbacDenial(hrUserId, "EXTEND_OFFER", "APP-#${input.applicationId}")
+            return@withContext RecruitmentActionResult.AccessDenied(
+                "Only authorised HR Officers may issue municipal appointment offers."
+            )
+        }
+        val app = database.jobApplicationDao().getApplicationById(input.applicationId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Application not found.")
+        val currentStatus = JobApplicationStatus.fromCode(app.applicationStatus)
+        if (currentStatus != JobApplicationStatus.SELECTED) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Formal appointment offers can only be issued for SELECTED candidates."
+            )
+        }
+        if (app.convertedEmployeeProfileId != null) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Candidate has already been converted into a municipal employee record."
+            )
+        }
+        if (input.offerSalaryCents != null && input.offerSalaryCents <= 0L) {
+            return@withContext RecruitmentActionResult.ValidationError("Offered salary must be positive.")
+        }
+        val cleanNotes = input.offerNotes.trim()
+        if (cleanNotes.length < 5) {
+            return@withContext RecruitmentActionResult.ValidationError("Offer summary / conditions must be at least 5 characters.")
+        }
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            database.jobApplicationDao().updateApplication(
+                app.copy(
+                    offerStatus = AppointmentOfferStatus.OFFER_EXTENDED.code,
+                    offerSalaryCents = input.offerSalaryCents,
+                    offerStartDateEpochDay = input.offerStartDateEpochDay,
+                    offerNotes = cleanNotes,
+                    offerIssuedAtEpochMillis = now,
+                    applicantFeedback = "Formal municipal appointment offer issued: $cleanNotes",
+                    updatedAtEpochMillis = now
+                )
+            )
+            database.jobApplicationDao().insertStatusHistory(
+                RecruitmentStatusHistoryEntity(
+                    applicationId = app.applicationId,
+                    previousStatus = app.applicationStatus,
+                    newStatus = app.applicationStatus,
+                    changedByUserId = hrUserId,
+                    changeReason = "Formal appointment offer extended to candidate: $cleanNotes",
+                    isApplicantVisible = true,
+                    changedAtEpochMillis = now
+                )
+            )
+            insertRecruitmentNotification(
+                recipientUserId = app.applicantUserId,
+                title = "Appointment Offer Issued (${app.applicationReference})",
+                message = "A formal offer has been issued for ${app.vacancyTitleSnapshot}. Review and respond inside your application details.",
+                relatedEntityId = app.applicationId,
+                actionLabel = "View Offer",
+                now = now
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = hrUserId,
+                actionType = AuditActionType.APPROVAL_DECISION,
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = app.applicationReference,
+                summary = "Extended appointment offer to ${app.applicantFullName}",
+                details = cleanNotes,
+                targetUserId = app.applicantUserId,
+                timestampEpochMillis = now
+            )
+        }
+        RecruitmentActionResult.Success("Appointment offer issued to ${app.applicantFullName}.")
+    }
+
+    override suspend fun convertSelectedCandidateToEmployee(
+        hrUserId: Long,
+        input: ConvertCandidateToEmployeeInput
+    ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        if (!hasHrOfficerRole(hrUserId)) {
+            recordRecruitmentRbacDenial(hrUserId, "CONVERT_CANDIDATE", "APP-#${input.applicationId}")
+            return@withContext RecruitmentActionResult.AccessDenied(
+                "Only authorised HR Officers may convert selected candidates into municipal employees."
+            )
+        }
+        val appRelation = database.jobApplicationDao().getApplicationWithDetailsById(input.applicationId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Application not found.")
+        val app = appRelation.application
+        val status = JobApplicationStatus.fromCode(app.applicationStatus)
+        if (status != JobApplicationStatus.SELECTED) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Only SELECTED candidates may be converted into employee records."
+            )
+        }
+        if (app.convertedEmployeeProfileId != null) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Application ${app.applicationReference} has already been converted (Employee Profile #${app.convertedEmployeeProfileId})."
+            )
+        }
+        val offerStatus = AppointmentOfferStatus.fromCode(app.offerStatus)
+        if (offerStatus == AppointmentOfferStatus.OFFER_DECLINED) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Cannot convert candidate because the formal appointment offer was declined."
+            )
+        }
+        if (offerStatus == AppointmentOfferStatus.OFFER_EXTENDED) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Formal offer is awaiting candidate acceptance before employee onboarding conversion."
+            )
+        }
+
+        val cleanEmpNo = input.employeeNumber.trim().uppercase(Locale.US)
+        val cleanJobTitle = input.jobTitle.trim()
+        val cleanWorkLoc = input.workLocation.trim()
+        if (cleanEmpNo.length < 3) {
+            return@withContext RecruitmentActionResult.ValidationError("Employee number must be at least 3 characters.")
+        }
+        if (cleanJobTitle.length < 2) {
+            return@withContext RecruitmentActionResult.ValidationError("Appointed job title is required.")
+        }
+        if (cleanWorkLoc.length < 2) {
+            return@withContext RecruitmentActionResult.ValidationError("Work location / depot is required.")
+        }
+
+        val dept = database.departmentDao().getDepartmentById(input.departmentId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Selected municipal department was not found.")
+        val empDao = database.employeeProfileDao()
+        if (empDao.getByUserId(app.applicantUserId) != null) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "An active employee profile is already linked to user #${app.applicantUserId}."
+            )
+        }
+        if (empDao.getByEmployeeNumber(cleanEmpNo) != null) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "Employee number \"$cleanEmpNo\" is already assigned to another employee."
+            )
+        }
+        val natId = app.nationalIdNumber?.trim()?.takeIf { it.isNotEmpty() }
+        if (natId != null) {
+            val matchedCand = database.candidateProfileDao().getProfileByNationalId(natId)
+            if (matchedCand != null && matchedCand.userId != app.applicantUserId && empDao.getByUserId(matchedCand.userId) != null) {
+                return@withContext RecruitmentActionResult.ValidationError(
+                    "National ID number $natId already belongs to an onboarded municipal employee."
+                )
+            }
+        }
+
+        val userEntity = database.userDao().getUserById(app.applicantUserId)
+            ?: return@withContext RecruitmentActionResult.ValidationError("Applicant user account not found.")
+        val candidateProfileWithDetails = database.candidateProfileDao().getProfileWithDetailsByUserId(app.applicantUserId)
+        val matchedTitle = database.jobTitleDao().getActiveJobTitles()
+            .firstOrNull { it.titleName.equals(cleanJobTitle, ignoreCase = true) }
+
+        val firstName = userEntity.firstName.ifBlank {
+            app.applicantFullName.trim().substringBefore(" ", app.applicantFullName.trim())
+        }
+        val lastName = userEntity.lastName.ifBlank {
+            app.applicantFullName.trim().substringAfter(" ", "")
+        }
+        val now = System.currentTimeMillis()
+
+        val createdEmployeeId = database.withTransaction {
+            val newEmpId = empDao.insertProfileStrict(
+                EmployeeProfileEntity(
+                    userId = app.applicantUserId,
+                    employeeNumber = cleanEmpNo,
+                    firstName = firstName,
+                    lastName = lastName,
+                    fullName = app.applicantFullName,
+                    email = app.emailAddress,
+                    phoneNumber = app.phoneNumber,
+                    departmentId = dept.departmentId,
+                    jobTitleId = matchedTitle?.jobTitleId,
+                    jobTitle = cleanJobTitle,
+                    employmentType = input.employmentType.code,
+                    startDateEpochDay = input.startDateEpochDay,
+                    employmentStatus = "ACTIVE",
+                    supervisorEmployeeId = input.supervisorEmployeeId,
+                    workLocation = cleanWorkLoc,
+                    isFieldAvailable = false,
+                    isDemonstrationData = false,
+                    createdAtEpochMillis = now,
+                    updatedAtEpochMillis = now
+                )
+            )
+
+            val orgRecordsDao = database.employeeOrgRecordsDao()
+            if (appRelation.qualifications.isNotEmpty()) {
+                orgRecordsDao.insertQualifications(
+                    appRelation.qualifications.map { q ->
+                        EmployeeQualificationEntity(
+                            employeeProfileId = newEmpId,
+                            qualificationTitle = q.qualificationTitle,
+                            institutionName = q.institutionName,
+                            nqfOrLevel = q.nqfOrLevel,
+                            fieldOfStudy = app.vacancyTitleSnapshot,
+                            completionYear = q.completionYear,
+                            isVerified = false,
+                            verifiedByUserId = null,
+                            recordedAtEpochMillis = now
+                        )
+                    }
+                )
+            }
+
+            if (appRelation.skills.isNotEmpty()) {
+                appRelation.skills.forEachIndexed { index, s ->
+                    val cleanCode = s.skillName.trim().uppercase(Locale.US)
+                        .replace(Regex("[^A-Z0-9]+"), "_")
+                        .trim('_')
+                        .ifBlank { "SKILL_${index + 1}" }
+                    database.employeeSkillDao().insertSkill(
+                        EmployeeSkillEntity(
+                            employeeProfileId = newEmpId,
+                            skillCode = cleanCode,
+                            skillName = s.skillName.trim(),
+                            categoryId = null,
+                            proficiencyLevel = s.proficiencyLevel,
+                            verifiedAtEpochMillis = now
+                        )
+                    )
+                }
+            }
+
+            val licences = candidateProfileWithDetails?.licences.orEmpty()
+            if (licences.isNotEmpty()) {
+                orgRecordsDao.insertCertifications(
+                    licences.map { lic ->
+                        EmployeeCertificationEntity(
+                            employeeProfileId = newEmpId,
+                            certificationName = if (lic.licenceCode.isNotBlank()) "${lic.licenceName} (${lic.licenceCode})" else lic.licenceName,
+                            issuingAuthority = lic.issuingAuthority,
+                            certificateNumber = lic.licenceNumber,
+                            issuedDateEpochDay = lic.issuedDateEpochDay,
+                            expiryDateEpochDay = lic.expiryDateEpochDay,
+                            certificationStatus = if (lic.isActive) "ACTIVE" else "EXPIRED",
+                            recordedByUserId = hrUserId,
+                            recordedAtEpochMillis = now
+                        )
+                    }
+                )
+            }
+
+            orgRecordsDao.insertEmploymentHistory(
+                EmployeeEmploymentHistoryEntity(
+                    employeeProfileId = newEmpId,
+                    eventType = "APPOINTED",
+                    departmentId = dept.departmentId,
+                    departmentNameSnapshot = dept.name,
+                    jobTitleSnapshot = cleanJobTitle,
+                    employmentTypeSnapshot = input.employmentType.code,
+                    employmentStatusSnapshot = "ACTIVE",
+                    workLocationSnapshot = cleanWorkLoc,
+                    effectiveDateEpochDay = input.startDateEpochDay,
+                    recordedByUserId = hrUserId,
+                    notes = buildString {
+                        append("Appointed via recruitment application ${app.applicationReference} (${app.vacancyReferenceSnapshot}).")
+                        input.notes.trim().takeIf { it.isNotEmpty() }?.let { append(" $it") }
+                    },
+                    createdAtEpochMillis = now
+                )
+            )
+
+            database.jobApplicationDao().updateApplication(
+                app.copy(
+                    convertedEmployeeProfileId = newEmpId,
+                    updatedAtEpochMillis = now
+                )
+            )
+            database.jobApplicationDao().insertStatusHistory(
+                RecruitmentStatusHistoryEntity(
+                    applicationId = app.applicationId,
+                    previousStatus = app.applicationStatus,
+                    newStatus = app.applicationStatus,
+                    changedByUserId = hrUserId,
+                    changeReason = "Onboarded into Employee Directory ($cleanEmpNo · ${dept.name}).",
+                    isApplicantVisible = true,
+                    changedAtEpochMillis = now
+                )
+            )
+            database.userAccountHistoryDao().insertHistory(
+                UserAccountHistoryEntity(
+                    userId = app.applicantUserId,
+                    eventType = "EMPLOYEE_ONBOARDED_FROM_RECRUITMENT",
+                    summary = "Employee profile $cleanEmpNo created from ${app.applicationReference}. System role changes remain governed by System Administration.",
+                    createdAtEpochMillis = now
+                )
+            )
+            insertRecruitmentNotification(
+                recipientUserId = app.applicantUserId,
+                title = "Employee Record Created ($cleanEmpNo)",
+                message = "HR has created your municipal employee record ($cleanEmpNo · $cleanJobTitle in ${dept.name}) from ${app.applicationReference}.",
+                relatedEntityId = app.applicationId,
+                actionLabel = "View Details",
+                now = now
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = hrUserId,
+                actionType = AuditActionType.RECORD_CREATED,
+                moduleCode = "MOD_05_ORG_EMPLOYEES",
+                recordReference = cleanEmpNo,
+                summary = "Converted selected candidate ${app.applicantFullName} (${app.applicationReference}) to employee $cleanEmpNo",
+                details = "Department=${dept.name}; Title=$cleanJobTitle; TransferredQuals=${appRelation.qualifications.size}; TransferredLicences=${licences.size}",
+                targetUserId = app.applicantUserId,
+                timestampEpochMillis = now
+            )
+            newEmpId
+        }
+
+        RecruitmentActionResult.Success(
+            "Converted ${app.applicantFullName} to Employee $cleanEmpNo (#$createdEmployeeId) in ${dept.name}."
+        )
+    }
+
+    private suspend fun insertRecruitmentNotification(
+        recipientUserId: Long,
+        title: String,
+        message: String,
+        relatedEntityId: Long?,
+        actionLabel: String?,
+        now: Long
+    ) {
+        val dao = database.notificationCentreDao()
+        val notifId = dao.insertNotification(
+            NotificationEntity(
+                recipientUserId = recipientUserId,
+                categoryCode = NotificationCategory.RECRUITMENT.code,
+                title = title,
+                message = message,
+                priority = "NORMAL",
+                relatedEntityType = "JOB_APPLICATION",
+                relatedEntityId = relatedEntityId,
+                actionLabel = actionLabel,
+                isDemonstrationData = false,
+                createdAtEpochMillis = now
+            )
+        )
+        dao.upsertReadState(
+            NotificationReadStateEntity(
+                notificationId = notifId,
+                userId = recipientUserId,
+                isRead = false,
+                isArchived = false,
+                updatedAtEpochMillis = now
+            )
+        )
+    }
+
+    private suspend fun recordRecruitmentRbacDenial(
+        actorUserId: Long,
+        action: String,
+        recordRef: String
+    ) {
+        val actorRel = database.userDao().getUserWithRolesById(actorUserId)
+        AuditSecurityLogger.recordSecurityEvent(
+            database = database,
+            eventType = SecurityEventType.UNAUTHORIZED_ACCESS_ATTEMPT,
+            severity = SecuritySeverity.HIGH,
+            actorUserId = actorRel?.user?.userId,
+            actorIdentifier = actorRel?.user?.email ?: "User #$actorUserId",
+            actorRoleCode = actorRel?.roles?.firstOrNull()?.roleCode ?: "UNKNOWN",
+            moduleCode = "MOD_04_RECRUITMENT",
+            recordReference = recordRef,
+            description = "Blocked unauthorized HR recruitment action: $action"
         )
     }
 
@@ -1243,6 +2144,66 @@ class RecruitmentRepositoryImpl(
         )
     }
 
+    private fun CandidateProfileWithDetails.toDomain(userEntity: UserEntity): CandidateProfile =
+        CandidateProfile(
+            candidateProfileId = profile.candidateProfileId,
+            userId = profile.userId,
+            fullName = userEntity.fullName,
+            firstName = userEntity.firstName,
+            lastName = userEntity.lastName,
+            email = userEntity.email,
+            phoneNumber = userEntity.phoneNumber,
+            nationalIdNumber = profile.nationalIdNumber,
+            residentialAddress = profile.residentialAddress,
+            preferredCityOrWard = profile.preferredCityOrWard,
+            professionalSummary = profile.professionalSummary,
+            highestQualificationSummary = profile.highestQualificationSummary,
+            yearsExperienceTotal = profile.yearsExperienceTotal,
+            isProfileComplete = profile.isProfileComplete,
+            updatedAtEpochMillis = profile.updatedAtEpochMillis,
+            qualifications = qualifications.map {
+                ApplicantQualification(
+                    qualificationId = it.qualificationId,
+                    qualificationTitle = it.qualificationTitle,
+                    institutionName = it.institutionName,
+                    nqfOrLevel = it.nqfOrLevel,
+                    completionYear = it.completionYear,
+                    isCompleted = it.isCompleted
+                )
+            },
+            employmentHistory = employmentHistory.map {
+                ApplicantEmploymentHistory(
+                    employmentHistoryId = it.employmentHistoryId,
+                    employerName = it.employerName,
+                    jobTitle = it.jobTitle,
+                    startDateLabel = it.startDateLabel,
+                    endDateLabel = it.endDateLabel,
+                    isCurrentRole = it.isCurrentRole,
+                    keyDuties = it.keyDuties
+                )
+            },
+            skills = skills.map {
+                ApplicantSkill(
+                    skillId = it.skillId,
+                    skillName = it.skillName,
+                    proficiencyLevel = it.proficiencyLevel,
+                    yearsExperience = it.yearsExperience
+                )
+            },
+            licences = licences.map {
+                CandidateLicence(
+                    licenceId = it.licenceId,
+                    licenceName = it.licenceName,
+                    licenceCode = it.licenceCode,
+                    issuingAuthority = it.issuingAuthority,
+                    licenceNumber = it.licenceNumber,
+                    issuedDateEpochDay = it.issuedDateEpochDay,
+                    expiryDateEpochDay = it.expiryDateEpochDay,
+                    isActive = it.isActive
+                )
+            }
+        )
+
     private fun InterviewEntity.toDomain(includeInternalNotes: Boolean): InterviewRecord =
         InterviewRecord(
             interviewId = interviewId,
@@ -1258,6 +2219,9 @@ class RecruitmentRepositoryImpl(
             status = InterviewStatus.fromCode(interviewStatus),
             applicantInstructions = applicantInstructions,
             internalPrepNotes = if (includeInternalNotes) internalPrepNotes else null,
+            candidateResponseStatus = InterviewCandidateResponseStatus.fromCode(candidateResponseStatus),
+            candidateResponseNotes = candidateResponseNotes,
+            candidateRespondedAtEpochMillis = candidateRespondedAtEpochMillis,
             createdAtEpochMillis = createdAtEpochMillis,
             updatedAtEpochMillis = updatedAtEpochMillis
         )
@@ -1281,6 +2245,15 @@ class RecruitmentRepositoryImpl(
             allowResubmission = application.allowResubmission,
             internalHrNotes = if (isHrView) application.internalHrNotes else null,
             applicantFeedback = application.applicantFeedback,
+            correctionRequested = application.correctionRequested,
+            correctionRequestReason = application.correctionRequestReason,
+            offerStatus = AppointmentOfferStatus.fromCode(application.offerStatus),
+            offerSalaryCents = application.offerSalaryCents,
+            offerStartDateEpochDay = application.offerStartDateEpochDay,
+            offerNotes = application.offerNotes,
+            offerIssuedAtEpochMillis = application.offerIssuedAtEpochMillis,
+            offerRespondedAtEpochMillis = application.offerRespondedAtEpochMillis,
+            convertedEmployeeProfileId = application.convertedEmployeeProfileId,
             submittedAtEpochMillis = application.submittedAtEpochMillis,
             createdAtEpochMillis = application.createdAtEpochMillis,
             updatedAtEpochMillis = application.updatedAtEpochMillis,

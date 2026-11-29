@@ -41,8 +41,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.municipal.msmp.domain.model.AppointmentOfferStatus
+import com.municipal.msmp.domain.model.InterviewCandidateResponseStatus
+import com.municipal.msmp.domain.model.InterviewRecord
+import com.municipal.msmp.domain.model.InterviewStatus
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.RecruitmentDocumentType
+import com.municipal.msmp.domain.model.formatCurrencyCents
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.domain.model.formatTimeMinutes
 import com.municipal.msmp.presentation.components.MsmpCard
@@ -57,6 +62,8 @@ import com.municipal.msmp.presentation.theme.NavyPrimary
 import com.municipal.msmp.presentation.theme.SuccessContainer
 import com.municipal.msmp.presentation.theme.SuccessGreen
 import com.municipal.msmp.presentation.theme.TextSecondary
+import com.municipal.msmp.presentation.theme.WarningAmber
+import com.municipal.msmp.presentation.theme.WarningContainer
 import java.text.DateFormat
 import java.util.Date
 
@@ -70,6 +77,10 @@ fun JobApplicationDetailScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var selectedDocType by remember { mutableStateOf(RecruitmentDocumentType.SUPPORTING_DOCUMENT) }
     var showWithdrawDialog by remember { mutableStateOf(false) }
+    var rsvpTarget by remember { mutableStateOf<Pair<InterviewRecord, InterviewCandidateResponseStatus>?>(null) }
+    var rsvpNotes by remember { mutableStateOf("") }
+    var offerActionTarget by remember { mutableStateOf<Boolean?>(null) }
+    var offerResponseNotes by remember { mutableStateOf("") }
 
     val docPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -77,6 +88,95 @@ fun JobApplicationDetailScreen(
         if (uri != null) {
             viewModel.uploadAdditionalDocument(uri, selectedDocType)
         }
+    }
+
+    rsvpTarget?.let { (interview, statusChoice) ->
+        AlertDialog(
+            onDismissRequest = { rsvpTarget = null },
+            title = { Text("${statusChoice.displayName} (Round ${interview.interviewRound})") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "${formatEpochDay(interview.interviewDateEpochDay)} · ${formatTimeMinutes(interview.startTimeMinutes)}–${formatTimeMinutes(interview.endTimeMinutes)}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = rsvpNotes,
+                        onValueChange = { rsvpNotes = it },
+                        label = {
+                            Text(
+                                if (statusChoice == InterviewCandidateResponseStatus.CONFIRMED) "Notes (Optional)"
+                                else "Reason / Preferred Times *"
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.respondToInterviewInvitation(
+                            interviewId = interview.interviewId,
+                            responseStatus = statusChoice,
+                            notes = rsvpNotes.takeIf { it.isNotBlank() }
+                        )
+                        rsvpNotes = ""
+                        rsvpTarget = null
+                    }
+                ) { Text("Submit Response") }
+            },
+            dismissButton = {
+                TextButton(onClick = { rsvpTarget = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    offerActionTarget?.let { acceptChoice ->
+        AlertDialog(
+            onDismissRequest = { offerActionTarget = null },
+            title = { Text(if (acceptChoice) "Accept Appointment Offer" else "Decline Appointment Offer") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (acceptChoice) {
+                            "Confirm acceptance of this municipal appointment offer."
+                        } else {
+                            "Provide a brief reason for declining this appointment offer."
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = offerResponseNotes,
+                        onValueChange = { offerResponseNotes = it },
+                        label = { Text(if (acceptChoice) "Acceptance Notes (Optional)" else "Decline Reason *") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.respondToAppointmentOffer(
+                            accept = acceptChoice,
+                            notes = offerResponseNotes.takeIf { it.isNotBlank() }
+                        )
+                        offerResponseNotes = ""
+                        offerActionTarget = null
+                    }
+                ) {
+                    Text(
+                        text = if (acceptChoice) "Confirm Acceptance" else "Decline Offer",
+                        color = if (acceptChoice) SuccessGreen else ErrorRed
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { offerActionTarget = null }) { Text("Cancel") }
+            }
+        )
     }
 
     if (showWithdrawDialog) {
@@ -213,41 +313,165 @@ fun JobApplicationDetailScreen(
                             }
                         }
 
+                        if (app.correctionRequested && app.allowResubmission) {
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.Info,
+                                title = "Corrections Requested by Human Resources",
+                                message = app.correctionRequestReason
+                                    ?: "Please review your application details and supporting files, then resubmit.",
+                                containerColor = WarningContainer,
+                                contentColor = WarningAmber
+                            )
+                            MsmpPrimaryButton(
+                                text = "Edit & Resubmit Requested Corrections",
+                                onClick = { onResumeDraft(app.vacancyId, app.applicationId) }
+                            )
+                        }
+
+                        if (app.offerStatus != AppointmentOfferStatus.NONE) {
+                            MsmpCard {
+                                Text(
+                                    text = "Municipal Appointment Offer · ${app.offerStatus.displayName}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (app.offerStatus == AppointmentOfferStatus.OFFER_DECLINED) ErrorRed else SuccessGreen
+                                )
+                                app.offerSalaryCents?.let { salary ->
+                                    Text(
+                                        text = "Offered Annual Remuneration: ${formatCurrencyCents(salary)}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NavyPrimary
+                                    )
+                                }
+                                app.offerStartDateEpochDay?.let { startDay ->
+                                    Text(
+                                        text = "Proposed Start Date: ${formatEpochDay(startDay)}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                                app.offerNotes?.takeIf { it.isNotBlank() }?.let { notes ->
+                                    Text(
+                                        text = "Offer Terms: $notes",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                }
+                                if (app.offerStatus == AppointmentOfferStatus.OFFER_EXTENDED) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        MsmpPrimaryButton(
+                                            text = "Accept Offer",
+                                            onClick = { offerActionTarget = true },
+                                            enabled = !uiState.isBusy,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        MsmpOutlinedButton(
+                                            text = "Decline Offer",
+                                            onClick = { offerActionTarget = false },
+                                            enabled = !uiState.isBusy,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        app.convertedEmployeeProfileId?.let { empId ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.CheckCircle,
+                                title = "Employee Onboarding Record Created",
+                                message = "Your appointment has been onboarded into the Municipal Employee Directory (Employee Profile #$empId). System login role changes remain separately governed by System Administration.",
+                                containerColor = SuccessContainer,
+                                contentColor = SuccessGreen
+                            )
+                        }
+
                         if (app.interviews.isNotEmpty()) {
                             MsmpCard {
                                 Text(
-                                    text = "Scheduled Interviews",
+                                    text = "Scheduled Interviews & Invitations",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = NavyPrimary
                                 )
                                 app.interviews.forEachIndexed { idx, interview ->
-                                    Row(
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(Icons.Outlined.Event, contentDescription = null, tint = NavyPrimary)
-                                        Column {
-                                            Text(
-                                                text = "Round ${interview.interviewRound} · ${interview.mode.displayName} (${interview.status.displayName})",
-                                                style = MaterialTheme.typography.bodyMedium,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            Text(
-                                                text = "${formatEpochDay(interview.interviewDateEpochDay)} · ${formatTimeMinutes(interview.startTimeMinutes)}–${formatTimeMinutes(interview.endTimeMinutes)}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = NavyPrimary
-                                            )
-                                            Text(
-                                                text = "Location / Link: ${interview.locationOrLink}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = TextSecondary
-                                            )
-                                            interview.applicantInstructions?.let { instr ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Outlined.Event, contentDescription = null, tint = NavyPrimary)
+                                            Column {
                                                 Text(
-                                                    text = "Instructions: $instr",
+                                                    text = "Round ${interview.interviewRound} · ${interview.mode.displayName} (${interview.status.displayName})",
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = "${formatEpochDay(interview.interviewDateEpochDay)} · ${formatTimeMinutes(interview.startTimeMinutes)}–${formatTimeMinutes(interview.endTimeMinutes)}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = NavyPrimary
+                                                )
+                                                Text(
+                                                    text = "Location / Link: ${interview.locationOrLink}",
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = TextSecondary
+                                                )
+                                                interview.applicantInstructions?.let { instr ->
+                                                    Text(
+                                                        text = "Instructions: $instr",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = TextSecondary
+                                                    )
+                                                }
+                                                Text(
+                                                    text = "Your RSVP: ${interview.candidateResponseStatus.displayName}" +
+                                                        (interview.candidateResponseNotes?.let { " ($it)" } ?: ""),
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = when (interview.candidateResponseStatus) {
+                                                        InterviewCandidateResponseStatus.CONFIRMED -> SuccessGreen
+                                                        InterviewCandidateResponseStatus.DECLINED -> ErrorRed
+                                                        InterviewCandidateResponseStatus.RESCHEDULE_REQUESTED -> WarningAmber
+                                                        InterviewCandidateResponseStatus.PENDING -> NavyPrimary
+                                                    }
+                                                )
+                                            }
+                                        }
+                                        if (interview.status == InterviewStatus.SCHEDULED) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                MsmpPrimaryButton(
+                                                    text = "Confirm",
+                                                    onClick = {
+                                                        rsvpNotes = ""
+                                                        rsvpTarget = interview to InterviewCandidateResponseStatus.CONFIRMED
+                                                    },
+                                                    enabled = !uiState.isBusy,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                MsmpOutlinedButton(
+                                                    text = "Reschedule",
+                                                    onClick = {
+                                                        rsvpNotes = ""
+                                                        rsvpTarget = interview to InterviewCandidateResponseStatus.RESCHEDULE_REQUESTED
+                                                    },
+                                                    enabled = !uiState.isBusy,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                MsmpOutlinedButton(
+                                                    text = "Decline",
+                                                    onClick = {
+                                                        rsvpNotes = ""
+                                                        rsvpTarget = interview to InterviewCandidateResponseStatus.DECLINED
+                                                    },
+                                                    enabled = !uiState.isBusy,
+                                                    modifier = Modifier.weight(1f)
                                                 )
                                             }
                                         }

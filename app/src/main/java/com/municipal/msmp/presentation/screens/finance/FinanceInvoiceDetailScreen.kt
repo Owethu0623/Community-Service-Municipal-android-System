@@ -215,6 +215,16 @@ fun FinanceInvoiceDetailScreen(
                         }
                     }
 
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.ErrorOutline,
+                            title = "Access Denied",
+                            message = uiState.loadErrorMessage ?: "Finance or Audit authorization is required to inspect this invoice.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
+                    }
+
                     invoice == null || uiState.loadErrorMessage != null -> {
                         MsmpNoticeBanner(
                             icon = Icons.Outlined.ErrorOutline,
@@ -352,14 +362,14 @@ fun FinanceInvoiceDetailScreen(
                                 valueColor = if (invoice.outstandingBalanceCents > 0L) WarningAmber else SuccessGreen
                             )
 
-                            if (invoice.storedStatus == InvoiceStatus.DRAFT) {
+                            if (uiState.canMutateFinance && invoice.storedStatus == InvoiceStatus.DRAFT) {
                                 MsmpPrimaryButton(
                                     text = "Issue Draft Invoice",
                                     isLoading = uiState.isSubmittingAction,
                                     onClick = viewModel::issueDraftInvoice
                                 )
                             }
-                            if (invoice.storedStatus != InvoiceStatus.CANCELLED && invoice.paidVerifiedCents == 0L) {
+                            if (uiState.canMutateFinance && invoice.storedStatus != InvoiceStatus.CANCELLED && invoice.paidVerifiedCents == 0L) {
                                 OutlinedButton(
                                     onClick = { showCancelDialog = true },
                                     enabled = !uiState.isSubmittingAction,
@@ -376,7 +386,7 @@ fun FinanceInvoiceDetailScreen(
                         }
 
                         // Record Simulated Payment (Separate from Verification)
-                        if (effectiveStatus.allowsPaymentRecording) {
+                        if (uiState.canMutateFinance && effectiveStatus.allowsPaymentRecording) {
                             MsmpCard {
                                 Text(
                                     text = "Record Simulated Payment (Officer Entry)",
@@ -498,7 +508,7 @@ fun FinanceInvoiceDetailScreen(
                                             payment = payment,
                                             onClick = { onOpenPaymentDetail(payment.paymentId) }
                                         )
-                                        if (payment.verificationStatus == PaymentVerificationStatus.VERIFIED) {
+                                        if (uiState.canMutateFinance && payment.verificationStatus == PaymentVerificationStatus.VERIFIED) {
                                             MsmpOutlinedButton(
                                                 text = "Request Refund on ${payment.paymentReference}",
                                                 onClick = {

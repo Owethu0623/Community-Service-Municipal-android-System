@@ -164,6 +164,8 @@ class SystemAdminRepositoryIntegrationTest {
 
         val activeSession = database.userSessionDao().getActiveSessionByToken(technician.sessionToken!!)
         assertNull(activeSession)
+        assertEquals(0, database.systemAdminDao().countActiveSessionsForUser(technician.userId))
+        assertEquals(0, database.systemAdminDao().countInactiveUsersWithActiveSessions())
 
         val blockedLogin = authRepository.authenticate(
             email = "tech.test@msmp.local",
@@ -305,13 +307,13 @@ class SystemAdminRepositoryIntegrationTest {
 
         val settingRes = systemAdminRepository.updateSystemSetting(
             actor = sysAdmin,
-            settingKey = "MUNICIPALITY_NAME",
+            settingKey = "MUNICIPAL_NAME",
             newValue = "Metro Civic Governance Authority"
         )
         assertTrue(settingRes is SystemAdminActionResult.Success)
         assertEquals(
             "Metro Civic Governance Authority",
-            database.systemAdminDao().getSettingByKey("MUNICIPALITY_NAME")?.settingValue
+            database.systemAdminDao().getSettingByKey("MUNICIPAL_NAME")?.settingValue
         )
 
         val deptRes = systemAdminRepository.saveDepartmentConfig(
@@ -325,6 +327,12 @@ class SystemAdminRepositoryIntegrationTest {
             isActive = true
         )
         assertTrue(deptRes is SystemAdminActionResult.Success)
+
+        val reviewRes = systemAdminRepository.runSecurityReview(sysAdmin)
+        assertTrue(reviewRes is SystemAdminActionResult.Success)
+        val review = (reviewRes as SystemAdminActionResult.Success).data
+        assertEquals(0, review.attentionCount)
+        assertTrue(review.checks.any { it.id == "SEC-HASH" && it.status.name == "VERIFIED" })
 
         val backupRes = systemAdminRepository.buildSanitizedLocalBackupExport(sysAdmin)
         assertTrue(backupRes is SystemAdminActionResult.Success)

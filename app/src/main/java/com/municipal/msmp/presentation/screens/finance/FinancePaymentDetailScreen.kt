@@ -155,6 +155,16 @@ fun FinancePaymentDetailScreen(
                         MsmpCard { CircularProgressIndicator() }
                     }
 
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.ErrorOutline,
+                            title = "Access Denied",
+                            message = uiState.loadErrorMessage ?: "Finance or Audit authorization is required to inspect this payment.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
+                    }
+
                     payment == null || uiState.loadErrorMessage != null -> {
                         MsmpNoticeBanner(
                             icon = Icons.Outlined.ErrorOutline,

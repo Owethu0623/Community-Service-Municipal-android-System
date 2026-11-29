@@ -106,6 +106,14 @@ fun FinanceCreateInvoiceScreen(
 
                 if (uiState.isLoading) {
                     MsmpCard { CircularProgressIndicator() }
+                } else if (!uiState.hasAccess) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Denied",
+                        message = "Creating or issuing municipal invoices is restricted to active Finance Officers.",
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
+                    )
                 } else {
                     MsmpCard {
                         Text(

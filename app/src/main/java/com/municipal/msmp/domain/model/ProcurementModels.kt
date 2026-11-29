@@ -112,7 +112,7 @@ enum class PurchaseOrderStatus(val code: String, val displayLabel: String) {
 enum class FinanceHandoffStatus(val code: String, val displayLabel: String) {
     NOT_READY("NOT_READY", "Awaiting Accepted Delivery"),
     READY_FOR_PREP("READY_FOR_PREP", "Ready for Finance Prep"),
-    PREPARED_FOR_FINANCE("PREPARED_FOR_FINANCE", "Prepared for Batch 9 Finance");
+    PREPARED_FOR_FINANCE("PREPARED_FOR_FINANCE", "Prepared for Finance");
 
     companion object {
         fun fromCode(code: String?): FinanceHandoffStatus =
@@ -318,9 +318,9 @@ object ProcurementPolicy {
         to in allowedNextStatuses(from)
 
     fun formatCurrencyCents(cents: Long): String {
-        val rands = cents / 100.0
+        val bd = java.math.BigDecimal.valueOf(cents, 2)
         val fmt = NumberFormat.getCurrencyInstance(Locale("en", "ZA"))
-        return fmt.format(rands).replace("ZAR", "R").replace("R ", "R ")
+        return fmt.format(bd).replace("ZAR", "R").replace("R ", "R ")
     }
 
     fun formatQuantity(qty: Double, unit: String): String {

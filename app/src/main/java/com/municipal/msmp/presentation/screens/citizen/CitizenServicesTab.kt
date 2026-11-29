@@ -66,7 +66,7 @@ fun CitizenServicesTab(
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Text(
-                    text = "Select a municipal service below. Services scheduled for upcoming batches open clearly identified module placeholders.",
+                    text = "Select a municipal service below to submit requests, track status, or view public records.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -74,8 +74,8 @@ fun CitizenServicesTab(
 
             MsmpNoticeBanner(
                 icon = Icons.Outlined.Construction,
-                title = "Module Rollout Schedule",
-                message = "Account & Identity (Module 1), Citizen Home (Batch 3), Public Announcements, Maintenance Requests (Module 2), Facility Bookings (Module 3), HR & Recruitment (Module 4), Organisation & Departments, Municipal Invoices & Payments (Module 7), Notifications & Documents (Module 6), and Complaints, Appeals & Public Participation (Module 9 · Local Prototype) are active.",
+                title = "Active Municipal Modules",
+                message = "Account & Identity, Citizen Home, Public Announcements, Maintenance Requests, Facility Bookings, HR & Recruitment, Organisation & Departments, Municipal Invoices & Payments, Notifications & Documents, and Complaints, Appeals & Public Participation (Local Prototype) are active.",
                 containerColor = WarningContainer,
                 contentColor = WarningAmber
             )

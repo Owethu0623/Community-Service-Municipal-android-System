@@ -213,7 +213,7 @@ fun InventoryItemDetailScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Reorder Thresholds & Supplier Links (Batch 16 Prep)",
+                                text = "Reorder Thresholds & Supplier Links (Procurement Prep)",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = NavyPrimary,
@@ -424,7 +424,7 @@ private fun ReorderConfigDialog(
                 MsmpTextField(leadText, { leadText = it }, "Lead Time (Days) *", null, keyboardType = KeyboardType.Number)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = autoFlag, onCheckedChange = { autoFlag = it })
-                    Text("Flag automatically for Batch 16 Procurement", style = MaterialTheme.typography.bodySmall)
+                    Text("Flag automatically for Procurement", style = MaterialTheme.typography.bodySmall)
                 }
             }
         },
@@ -479,7 +479,7 @@ private fun AddSupplierLinkDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Link Supplier for Batch 16 Prep", fontWeight = FontWeight.Bold) },
+        title = { Text("Link Supplier for Procurement Prep", fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 err?.let { Text(it, color = ErrorRed, style = MaterialTheme.typography.bodySmall) }

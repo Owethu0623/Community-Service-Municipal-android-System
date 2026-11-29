@@ -3,6 +3,7 @@ package com.municipal.msmp.data.repository
 import androidx.room.withTransaction
 import com.municipal.msmp.core.storage.AttachmentStorageManager
 import com.municipal.msmp.core.util.ValidationUtils
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.MaintenanceCategoryEntity
@@ -13,6 +14,7 @@ import com.municipal.msmp.data.local.entity.RequestLocationEntity
 import com.municipal.msmp.data.local.entity.RequestStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
 import com.municipal.msmp.data.local.relation.MaintenanceRequestWithDetails
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.EditMaintenanceRequestInput
 import com.municipal.msmp.domain.model.MaintenanceActionResult
 import com.municipal.msmp.domain.model.MaintenanceAttachment
@@ -203,6 +205,18 @@ class MaintenanceRepositoryImpl(
                     )
                 )
 
+                AuditSecurityLogger.recordAuditByActorId(
+                    database = database,
+                    actorUserId = input.citizenUserId,
+                    actionType = AuditActionType.RECORD_CREATED,
+                    moduleCode = "MOD_02_MAINTENANCE",
+                    recordReference = candidateReference,
+                    summary = "Created maintenance request $candidateReference (${category.name}).",
+                    details = "Title=${input.title.trim()}; Suburb=${input.suburbOrArea.trim()}",
+                    targetUserId = input.citizenUserId,
+                    timestampEpochMillis = now
+                )
+
                 requestId to candidateReference
             }
 
@@ -351,6 +365,17 @@ class MaintenanceRepositoryImpl(
                     isCitizenVisible = true,
                     changedAtEpochMillis = now
                 )
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = input.citizenUserId,
+                actionType = AuditActionType.RECORD_UPDATED,
+                moduleCode = "MOD_02_MAINTENANCE",
+                recordReference = existing.request.requestReference,
+                summary = "Updated maintenance request ${existing.request.requestReference}.",
+                details = "Status=${nextStatus.code}; Title=${input.title.trim()}",
+                targetUserId = input.citizenUserId,
+                timestampEpochMillis = now
             )
         }
 

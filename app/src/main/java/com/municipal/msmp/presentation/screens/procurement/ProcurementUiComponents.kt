@@ -77,7 +77,7 @@ fun ProcurementPrototypeBanner() {
     MsmpNoticeBanner(
         icon = Icons.Outlined.Info,
         title = "Local Room Prototype & Demo Procurement Register",
-        message = "Procurement records, quotations, Purchase Orders, Goods Receipts, and Batch 9 Finance handoffs are persisted locally in Room/SQLite on this device and do not synchronise between separate devices. Seeded items are clearly labelled (Demo).",
+        message = "Procurement records, quotations, Purchase Orders, Goods Receipts, and Finance handoffs are persisted locally in Room/SQLite on this device and do not synchronise between separate devices. Seeded items are clearly labelled (Demo).",
         containerColor = AccentBlueSurface,
         contentColor = NavyPrimary
     )

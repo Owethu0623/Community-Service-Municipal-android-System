@@ -7,6 +7,8 @@ import androidx.lifecycle.viewModelScope
 import com.municipal.msmp.core.session.SessionManager
 import com.municipal.msmp.core.storage.AttachmentStorageManager
 import com.municipal.msmp.core.storage.StoredAttachmentResult
+import com.municipal.msmp.domain.model.AccountStatus
+import com.municipal.msmp.domain.model.AuthenticatedUser
 import com.municipal.msmp.domain.model.CreateInvoiceInput
 import com.municipal.msmp.domain.model.FinanceActionResult
 import com.municipal.msmp.domain.model.FinanceCustomerOption
@@ -35,15 +37,29 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+private fun AuthenticatedUser?.isActiveSession(): Boolean =
+    this != null && accountStatus == AccountStatus.ACTIVE
+
+private fun AuthenticatedUser?.hasFinanceReadAccess(): Boolean =
+    isActiveSession() && (this!!.hasRole(UserRoleType.FINANCE_OFFICER) || hasRole(UserRoleType.AUDITOR))
+
+private fun AuthenticatedUser?.hasFinanceWriteAccess(): Boolean =
+    isActiveSession() && this!!.hasRole(UserRoleType.FINANCE_OFFICER)
 
 // 1. Finance Officer Dashboard ViewModel
 data class FinanceDashboardUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
+    val canMutateFinance: Boolean = false,
     val officerName: String = "Finance Officer",
     val stats: FinanceDashboardStats = FinanceDashboardStats(),
     val pendingVerificationPayments: List<PaymentDetail> = emptyList(),
@@ -53,58 +69,77 @@ data class FinanceDashboardUiState(
     val errorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FinanceDashboardViewModel(
     private val financeRepository: FinanceRepository,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
+    private val refreshTrigger = MutableStateFlow(0)
     private val _uiState = MutableStateFlow(FinanceDashboardUiState())
     val uiState: StateFlow<FinanceDashboardUiState> = _uiState.asStateFlow()
 
     init {
-        refresh()
-    }
-
-    fun refresh() {
         viewModelScope.launch {
             try {
-                val todayEpochDay = LocalDate.now().toEpochDay()
-                val bookingsQueue = financeRepository.getApprovedBookingsAwaitingInvoice()
-                combine(
-                    sessionManager.currentUser,
-                    financeRepository.observeDashboardStats(todayEpochDay),
-                    financeRepository.observeAllInvoices(),
-                    financeRepository.observeAllPayments(),
-                    financeRepository.observeAllRefundRequests()
-                ) { user, stats, invoices, payments, refunds ->
-                    FinanceDashboardUiState(
-                        isLoading = false,
-                        officerName = user?.fullName ?: "Finance Officer",
-                        stats = stats,
-                        pendingVerificationPayments = payments.filter {
-                            it.verificationStatus == PaymentVerificationStatus.PENDING_VERIFICATION
-                        }.take(5),
-                        overdueInvoices = invoices.filter {
-                            it.effectiveStatus(todayEpochDay) == InvoiceStatus.OVERDUE
-                        }.take(5),
-                        approvedBookingsAwaitingInvoice = bookingsQueue,
-                        pendingRefunds = refunds.filter {
-                            it.status == RefundStatus.REQUESTED || it.status == RefundStatus.APPROVED
-                        }.take(5),
-                        errorMessage = null
-                    )
-                }.collect { newState ->
-                    _uiState.value = newState
-                }
+                combine(sessionManager.currentUser, refreshTrigger) { user, _ -> user }
+                    .flatMapLatest { user ->
+                        val todayEpochDay = LocalDate.now().toEpochDay()
+                        combine(
+                            flowOf(user),
+                            financeRepository.observeDashboardStatsForActor(user, todayEpochDay),
+                            financeRepository.observeAllInvoicesForActor(user),
+                            financeRepository.observeAllPaymentsForActor(user),
+                            financeRepository.observeAllRefundRequestsForActor(user),
+                            flow { emit(financeRepository.getApprovedBookingsAwaitingInvoiceForActor(user)) }
+                        ) { values ->
+                            val actor = values[0] as AuthenticatedUser?
+                            val stats = values[1] as FinanceDashboardStats
+                            @Suppress("UNCHECKED_CAST")
+                            val invoices = values[2] as List<InvoiceDetail>
+                            @Suppress("UNCHECKED_CAST")
+                            val payments = values[3] as List<PaymentDetail>
+                            @Suppress("UNCHECKED_CAST")
+                            val refunds = values[4] as List<RefundRequestDetail>
+                            @Suppress("UNCHECKED_CAST")
+                            val bookingsQueue = values[5] as List<Pair<Long, String>>
+                            FinanceDashboardUiState(
+                                isLoading = false,
+                                hasAccess = actor.hasFinanceReadAccess(),
+                                canMutateFinance = actor.hasFinanceWriteAccess(),
+                                officerName = actor?.fullName ?: "Finance Officer",
+                                stats = stats,
+                                pendingVerificationPayments = payments.filter {
+                                    it.verificationStatus == PaymentVerificationStatus.PENDING_VERIFICATION
+                                }.take(5),
+                                overdueInvoices = invoices.filter {
+                                    it.effectiveStatus(todayEpochDay) == InvoiceStatus.OVERDUE
+                                }.take(5),
+                                approvedBookingsAwaitingInvoice = bookingsQueue,
+                                pendingRefunds = refunds.filter {
+                                    it.status == RefundStatus.REQUESTED || it.status == RefundStatus.APPROVED
+                                }.take(5),
+                                errorMessage = null
+                            )
+                        }
+                    }
+                    .collect { newState ->
+                        _uiState.value = newState
+                    }
             } catch (exception: Exception) {
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        hasAccess = false,
                         errorMessage = exception.message ?: "Unable to load finance dashboard."
                     )
                 }
             }
         }
+    }
+
+    fun refresh() {
+        refreshTrigger.update { it + 1 }
     }
 
     companion object {
@@ -123,6 +158,8 @@ class FinanceDashboardViewModel(
 // 2. Finance Invoices List ViewModel
 data class FinanceInvoicesUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
+    val canMutateFinance: Boolean = false,
     val allInvoices: List<InvoiceDetail> = emptyList(),
     val filteredInvoices: List<InvoiceDetail> = emptyList(),
     val approvedBookingsAwaitingInvoice: List<Pair<Long, String>> = emptyList(),
@@ -133,11 +170,13 @@ data class FinanceInvoicesUiState(
     val actionErrorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FinanceInvoicesViewModel(
     private val financeRepository: FinanceRepository,
     private val sessionManager: SessionManager
 ) : ViewModel() {
 
+    private val refreshTrigger = MutableStateFlow(0)
     private val _uiState = MutableStateFlow(FinanceInvoicesUiState())
     val uiState: StateFlow<FinanceInvoicesUiState> = _uiState.asStateFlow()
 
@@ -148,26 +187,41 @@ class FinanceInvoicesViewModel(
     fun load() {
         viewModelScope.launch {
             try {
-                val awaiting = financeRepository.getApprovedBookingsAwaitingInvoice()
-                financeRepository.observeAllInvoices().collect { list ->
-                    _uiState.update { current ->
-                        val updated = current.copy(
-                            isLoading = false,
-                            allInvoices = list,
-                            approvedBookingsAwaitingInvoice = awaiting
-                        )
-                        updated.copy(
-                            filteredInvoices = applyFilter(
-                                list,
-                                updated.searchQuery,
-                                updated.selectedStatusFilter
-                            )
-                        )
+                combine(sessionManager.currentUser, refreshTrigger) { user, _ -> user }
+                    .flatMapLatest { user ->
+                        combine(
+                            flowOf(user),
+                            financeRepository.observeAllInvoicesForActor(user),
+                            flow { emit(financeRepository.getApprovedBookingsAwaitingInvoiceForActor(user)) }
+                        ) { actor, list, awaiting ->
+                            Triple(actor, list, awaiting)
+                        }
                     }
-                }
+                    .collect { (actor, list, awaiting) ->
+                        _uiState.update { current ->
+                            val updated = current.copy(
+                                isLoading = false,
+                                hasAccess = actor.hasFinanceReadAccess(),
+                                canMutateFinance = actor.hasFinanceWriteAccess(),
+                                allInvoices = list,
+                                approvedBookingsAwaitingInvoice = awaiting
+                            )
+                            updated.copy(
+                                filteredInvoices = applyFilter(
+                                    list,
+                                    updated.searchQuery,
+                                    updated.selectedStatusFilter
+                                )
+                            )
+                        }
+                    }
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, actionErrorMessage = exception.message ?: "Unable to load invoices.")
+                    it.copy(
+                        isLoading = false,
+                        hasAccess = false,
+                        actionErrorMessage = exception.message ?: "Unable to load invoices."
+                    )
                 }
             }
         }
@@ -197,7 +251,7 @@ class FinanceInvoicesViewModel(
             _uiState.update { it.copy(isSubmittingAction = true, actionErrorMessage = null, actionSuccessMessage = null) }
             when (val res = financeRepository.generateInvoiceForApprovedBooking(bookingId, officer.userId)) {
                 is FinanceInvoiceResult.Success -> {
-                    val refreshedBookings = financeRepository.getApprovedBookingsAwaitingInvoice()
+                    val refreshedBookings = financeRepository.getApprovedBookingsAwaitingInvoiceForActor(officer)
                     _uiState.update {
                         it.copy(
                             isSubmittingAction = false,
@@ -205,6 +259,7 @@ class FinanceInvoicesViewModel(
                             actionSuccessMessage = res.message
                         )
                     }
+                    refreshTrigger.update { it + 1 }
                 }
                 is FinanceInvoiceResult.Failure -> {
                     _uiState.update {
@@ -257,6 +312,7 @@ data class EditableLineItemDraft(
 
 data class FinanceCreateInvoiceUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
     val customers: List<FinanceCustomerOption> = emptyList(),
     val selectedCustomerId: Long? = null,
     val linkedBookingId: Long? = null,
@@ -285,50 +341,71 @@ class FinanceCreateInvoiceViewModel(
     init {
         viewModelScope.launch {
             try {
-                val customers = financeRepository.listCustomerOptions()
-                val booking = bookingId?.let {
-                    bookingRepository.observeOperationalBookingDetail(it).let { flow ->
-                        var loaded: com.municipal.msmp.domain.model.FacilityBookingDetail? = null
-                        flow.collect { detail ->
-                            loaded = detail
-                            return@collect
+                sessionManager.currentUser.collectLatest { user ->
+                    if (!user.hasFinanceWriteAccess()) {
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                hasAccess = false,
+                                customers = emptyList(),
+                                errorMessage = "Active Finance Officer authorization is required to create or issue invoices."
+                            )
                         }
-                        loaded
+                        return@collectLatest
                     }
-                }
-                _uiState.update {
-                    if (booking != null) {
-                        val rands = String.format(Locale.US, "%.2f", booking.estimatedFeeCents.coerceAtLeast(10_000L) / 100.0)
-                        it.copy(
-                            isLoading = false,
-                            customers = customers,
-                            selectedCustomerId = booking.citizenUserId,
-                            linkedBookingId = booking.bookingId,
-                            serviceType = InvoiceServiceType.FACILITY_BOOKING,
-                            serviceReference = booking.bookingReference,
-                            title = "Facility Hire · ${booking.facilityNameSnapshot}",
-                            notes = "Generated for approved booking ${booking.bookingReference} (${booking.formattedSlot}).",
-                            lineItems = listOf(
-                                EditableLineItemDraft(
-                                    id = 1,
-                                    description = "${booking.facilityNameSnapshot} · ${booking.eventType}",
-                                    itemType = InvoiceLineItemType.BASE_FEE,
-                                    quantityText = "1",
-                                    unitPriceRandsText = rands
+                    val customers = financeRepository.listCustomerOptionsForActor(user)
+                    val booking = bookingId?.let {
+                        bookingRepository.observeOperationalBookingDetail(it).let { flow ->
+                            var loaded: com.municipal.msmp.domain.model.FacilityBookingDetail? = null
+                            flow.collect { detail ->
+                                loaded = detail
+                                return@collect
+                            }
+                            loaded
+                        }
+                    }
+                    _uiState.update {
+                        if (booking != null) {
+                            val rands = String.format(Locale.US, "%.2f", booking.estimatedFeeCents.coerceAtLeast(10_000L) / 100.0)
+                            it.copy(
+                                isLoading = false,
+                                hasAccess = true,
+                                customers = customers,
+                                selectedCustomerId = booking.citizenUserId,
+                                linkedBookingId = booking.bookingId,
+                                serviceType = InvoiceServiceType.FACILITY_BOOKING,
+                                serviceReference = booking.bookingReference,
+                                title = "Facility Hire · ${booking.facilityNameSnapshot}",
+                                notes = "Generated for approved booking ${booking.bookingReference} (${booking.formattedSlot}).",
+                                errorMessage = null,
+                                lineItems = listOf(
+                                    EditableLineItemDraft(
+                                        id = 1,
+                                        description = "${booking.facilityNameSnapshot} · ${booking.eventType}",
+                                        itemType = InvoiceLineItemType.BASE_FEE,
+                                        quantityText = "1",
+                                        unitPriceRandsText = rands
+                                    )
                                 )
                             )
-                        )
-                    } else {
-                        it.copy(
-                            isLoading = false,
-                            customers = customers,
-                            selectedCustomerId = customers.firstOrNull()?.userId
-                        )
+                        } else {
+                            it.copy(
+                                isLoading = false,
+                                hasAccess = true,
+                                customers = customers,
+                                selectedCustomerId = customers.firstOrNull()?.userId,
+                                errorMessage = null
+                            )
+                        }
                     }
                 }
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = exception.message ?: "Unable to prepare invoice form.")
+                    it.copy(
+                        isLoading = false,
+                        hasAccess = false,
+                        errorMessage = exception.message ?: "Unable to prepare invoice form."
+                    )
                 }
             }
         }
@@ -441,6 +518,8 @@ class FinanceCreateInvoiceViewModel(
 // 4. Finance Officer Invoice Detail ViewModel
 data class FinanceInvoiceDetailUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
+    val canMutateFinance: Boolean = false,
     val invoice: InvoiceDetail? = null,
     val paymentRefInput: String = "",
     val paymentAmountRandsInput: String = "",
@@ -453,6 +532,7 @@ data class FinanceInvoiceDetailUiState(
     val loadErrorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FinanceInvoiceDetailViewModel(
     private val invoiceId: Long,
     private val financeRepository: FinanceRepository,
@@ -466,27 +546,42 @@ class FinanceInvoiceDetailViewModel(
     init {
         viewModelScope.launch {
             try {
-                financeRepository.observeInvoiceDetail(invoiceId).collect { invoice ->
-                    _uiState.update { current ->
-                        val suggestedAmount = if (current.paymentAmountRandsInput.isBlank() &&
-                            invoice != null &&
-                            invoice.outstandingBalanceCents > 0L
-                        ) {
-                            String.format(Locale.US, "%.2f", invoice.outstandingBalanceCents / 100.0)
-                        } else {
-                            current.paymentAmountRandsInput
-                        }
-                        current.copy(
-                            isLoading = false,
-                            invoice = invoice,
-                            paymentAmountRandsInput = suggestedAmount,
-                            loadErrorMessage = if (invoice == null) "Invoice not found." else null
-                        )
+                sessionManager.currentUser
+                    .flatMapLatest { user ->
+                        financeRepository.observeInvoiceDetailForActor(user, invoiceId).map { user to it }
                     }
-                }
+                    .collect { (user, invoice) ->
+                        val hasAccess = user.hasFinanceReadAccess()
+                        _uiState.update { current ->
+                            val suggestedAmount = if (current.paymentAmountRandsInput.isBlank() &&
+                                invoice != null &&
+                                invoice.outstandingBalanceCents > 0L
+                            ) {
+                                String.format(Locale.US, "%.2f", invoice.outstandingBalanceCents / 100.0)
+                            } else {
+                                current.paymentAmountRandsInput
+                            }
+                            current.copy(
+                                isLoading = false,
+                                hasAccess = hasAccess,
+                                canMutateFinance = user.hasFinanceWriteAccess(),
+                                invoice = invoice,
+                                paymentAmountRandsInput = suggestedAmount,
+                                loadErrorMessage = when {
+                                    !hasAccess -> "Finance or Audit authorization required to inspect municipal invoices."
+                                    invoice == null -> "Invoice not found."
+                                    else -> null
+                                }
+                            )
+                        }
+                    }
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, loadErrorMessage = exception.message ?: "Unable to load invoice.")
+                    it.copy(
+                        isLoading = false,
+                        hasAccess = false,
+                        loadErrorMessage = exception.message ?: "Unable to load invoice."
+                    )
                 }
             }
         }
@@ -624,6 +719,7 @@ class FinanceInvoiceDetailViewModel(
 // 5. Payments Queue ViewModel
 data class FinancePaymentsUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
     val allPayments: List<PaymentDetail> = emptyList(),
     val filteredPayments: List<PaymentDetail> = emptyList(),
     val selectedStatus: PaymentVerificationStatus? = PaymentVerificationStatus.PENDING_VERIFICATION,
@@ -631,8 +727,10 @@ data class FinancePaymentsUiState(
     val errorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FinancePaymentsViewModel(
-    private val financeRepository: FinanceRepository
+    private val financeRepository: FinanceRepository,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(FinancePaymentsUiState())
@@ -641,18 +739,28 @@ class FinancePaymentsViewModel(
     init {
         viewModelScope.launch {
             try {
-                financeRepository.observeAllPayments().collect { payments ->
-                    _uiState.update { current ->
-                        current.copy(
-                            isLoading = false,
-                            allPayments = payments,
-                            filteredPayments = applyFilter(payments, current.selectedStatus, current.searchQuery)
-                        )
+                sessionManager.currentUser
+                    .flatMapLatest { user ->
+                        financeRepository.observeAllPaymentsForActor(user).map { user to it }
                     }
-                }
+                    .collect { (user, payments) ->
+                        _uiState.update { current ->
+                            current.copy(
+                                isLoading = false,
+                                hasAccess = user.hasFinanceReadAccess(),
+                                allPayments = payments,
+                                filteredPayments = applyFilter(payments, current.selectedStatus, current.searchQuery),
+                                errorMessage = null
+                            )
+                        }
+                    }
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = exception.message ?: "Unable to load payments.")
+                    it.copy(
+                        isLoading = false,
+                        hasAccess = false,
+                        errorMessage = exception.message ?: "Unable to load payments."
+                    )
                 }
             }
         }
@@ -693,11 +801,12 @@ class FinancePaymentsViewModel(
 
     companion object {
         fun provideFactory(
-            financeRepository: FinanceRepository
+            financeRepository: FinanceRepository,
+            sessionManager: SessionManager
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return FinancePaymentsViewModel(financeRepository) as T
+                return FinancePaymentsViewModel(financeRepository, sessionManager) as T
             }
         }
     }
@@ -706,6 +815,7 @@ class FinancePaymentsViewModel(
 // 6. Payment Verification Detail ViewModel
 data class FinancePaymentDetailUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
     val payment: PaymentDetail? = null,
     val isFinanceOfficer: Boolean = false,
     val reasonInput: String = "",
@@ -715,6 +825,7 @@ data class FinancePaymentDetailUiState(
     val loadErrorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FinancePaymentDetailViewModel(
     private val paymentId: Long,
     private val financeRepository: FinanceRepository,
@@ -727,25 +838,34 @@ class FinancePaymentDetailViewModel(
     init {
         viewModelScope.launch {
             try {
-                combine(
-                    sessionManager.currentUser,
-                    financeRepository.observePaymentDetail(paymentId)
-                ) { user, payment -> user to payment }
+                sessionManager.currentUser
+                    .flatMapLatest { user ->
+                        financeRepository.observePaymentDetailForActor(user, paymentId).map { user to it }
+                    }
                     .collect { (user, payment) ->
-                        val isFinance = user?.activeRole == UserRoleType.FINANCE_OFFICER ||
-                            (user?.assignedRoles?.contains(UserRoleType.FINANCE_OFFICER) == true)
+                        val hasAccess = user.hasFinanceReadAccess()
+                        val isFinance = user.hasFinanceWriteAccess()
                         _uiState.update { current ->
                             current.copy(
                                 isLoading = false,
+                                hasAccess = hasAccess,
                                 payment = payment,
                                 isFinanceOfficer = isFinance,
-                                loadErrorMessage = if (payment == null) "Payment record not found." else null
+                                loadErrorMessage = when {
+                                    !hasAccess -> "Finance or Audit authorization required to inspect municipal payment records."
+                                    payment == null -> "Payment record not found."
+                                    else -> null
+                                }
                             )
                         }
                     }
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, loadErrorMessage = exception.message ?: "Unable to load payment.")
+                    it.copy(
+                        isLoading = false,
+                        hasAccess = false,
+                        loadErrorMessage = exception.message ?: "Unable to load payment."
+                    )
                 }
             }
         }
@@ -806,6 +926,8 @@ class FinancePaymentDetailViewModel(
 // 7. Refunds Management ViewModel
 data class FinanceRefundsUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
+    val canMutateFinance: Boolean = false,
     val allRefunds: List<RefundRequestDetail> = emptyList(),
     val filteredRefunds: List<RefundRequestDetail> = emptyList(),
     val selectedStatus: RefundStatus? = null,
@@ -814,6 +936,7 @@ data class FinanceRefundsUiState(
     val actionErrorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class FinanceRefundsViewModel(
     private val financeRepository: FinanceRepository,
     private val sessionManager: SessionManager
@@ -825,19 +948,29 @@ class FinanceRefundsViewModel(
     init {
         viewModelScope.launch {
             try {
-                financeRepository.observeAllRefundRequests().collect { refunds ->
-                    _uiState.update { current ->
-                        current.copy(
-                            isLoading = false,
-                            allRefunds = refunds,
-                            filteredRefunds = if (current.selectedStatus == null) refunds
-                            else refunds.filter { it.status == current.selectedStatus }
-                        )
+                sessionManager.currentUser
+                    .flatMapLatest { user ->
+                        financeRepository.observeAllRefundRequestsForActor(user).map { user to it }
                     }
-                }
+                    .collect { (user, refunds) ->
+                        _uiState.update { current ->
+                            current.copy(
+                                isLoading = false,
+                                hasAccess = user.hasFinanceReadAccess(),
+                                canMutateFinance = user.hasFinanceWriteAccess(),
+                                allRefunds = refunds,
+                                filteredRefunds = if (current.selectedStatus == null) refunds
+                                else refunds.filter { it.status == current.selectedStatus }
+                            )
+                        }
+                    }
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, actionErrorMessage = exception.message ?: "Unable to load refunds.")
+                    it.copy(
+                        isLoading = false,
+                        hasAccess = false,
+                        actionErrorMessage = exception.message ?: "Unable to load refunds."
+                    )
                 }
             }
         }
@@ -899,6 +1032,7 @@ class FinanceRefundsViewModel(
 // 8. Finance Reports ViewModel
 data class FinanceReportsUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
     val fromEpochDay: Long = LocalDate.now().minusDays(30).toEpochDay(),
     val toEpochDay: Long = LocalDate.now().toEpochDay(),
     val report: FinanceReportSnapshot? = null,
@@ -914,7 +1048,11 @@ class FinanceReportsViewModel(
     val uiState: StateFlow<FinanceReportsUiState> = _uiState.asStateFlow()
 
     init {
-        loadReport()
+        viewModelScope.launch {
+            sessionManager.currentUser.collectLatest {
+                loadReport()
+            }
+        }
     }
 
     fun applyRangePresetDays(daysBack: Long) {
@@ -936,26 +1074,44 @@ class FinanceReportsViewModel(
     }
 
     fun loadReport() {
-        val officer = sessionManager.currentUser.value ?: return
+        val actor = sessionManager.currentUser.value
+        if (!actor.hasFinanceReadAccess()) {
+            _uiState.update {
+                it.copy(
+                    isLoading = false,
+                    hasAccess = false,
+                    report = null,
+                    errorMessage = "Finance Officer or Auditor authorization is required to generate financial reports."
+                )
+            }
+            return
+        }
         val state = _uiState.value
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true, errorMessage = null) }
+            _uiState.update { it.copy(isLoading = true, hasAccess = true, errorMessage = null) }
             try {
                 val snap = financeRepository.generateReport(
-                    actingUserId = officer.userId,
+                    actingUserId = actor!!.userId,
                     fromEpochDay = state.fromEpochDay,
                     toEpochDay = state.toEpochDay
                 )
                 _uiState.update {
                     it.copy(
                         isLoading = false,
+                        hasAccess = snap != null,
                         report = snap,
-                        errorMessage = if (snap == null) "Finance Officer authorization required to generate reports." else null
+                        errorMessage = if (snap == null) {
+                            "Finance Officer or Auditor authorization is required to generate financial reports."
+                        } else null
                     )
                 }
             } catch (exception: Exception) {
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = exception.message ?: "Failed to generate report.")
+                    it.copy(
+                        isLoading = false,
+                        hasAccess = false,
+                        errorMessage = exception.message ?: "Failed to generate report."
+                    )
                 }
             }
         }

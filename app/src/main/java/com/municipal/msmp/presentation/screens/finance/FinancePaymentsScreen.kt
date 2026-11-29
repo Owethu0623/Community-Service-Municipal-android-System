@@ -71,66 +71,76 @@ fun FinancePaymentsScreen(
             ) {
                 FinancePrototypeBanner()
 
-                uiState.errorMessage?.let { msg ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = "Unable to Load Payments",
-                        message = msg,
-                        containerColor = ErrorContainer,
-                        contentColor = ErrorRed
-                    )
-                }
-
-                MsmpTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = viewModel::onSearchQueryChanged,
-                    label = "Search Payments",
-                    placeholder = "Payment reference or invoice #...",
-                    leadingIcon = Icons.Outlined.Search
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.selectedStatus == null,
-                        onClick = { viewModel.onStatusSelected(null) },
-                        label = { Text("All (${uiState.allPayments.size})") }
-                    )
-                    PaymentVerificationStatus.entries.forEach { status ->
-                        val count = uiState.allPayments.count { it.verificationStatus == status }
-                        FilterChip(
-                            selected = uiState.selectedStatus == status,
-                            onClick = { viewModel.onStatusSelected(status) },
-                            label = { Text("${status.displayName} ($count)") }
-                        )
-                    }
-                }
-
                 when {
                     uiState.isLoading -> {
                         MsmpCard { CircularProgressIndicator() }
                     }
-                    uiState.filteredPayments.isEmpty() -> {
-                        MsmpCard {
-                            MsmpNoticeBanner(
-                                icon = Icons.Outlined.Payments,
-                                title = "No Matching Payments",
-                                message = "No payment records match your current verification filter or search query.",
-                                containerColor = AccentBlueSurface,
-                                contentColor = NavyPrimary
-                            )
-                        }
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.ErrorOutline,
+                            title = "Access Denied",
+                            message = "Municipal payment queues are restricted to active Finance Officers and read-only Auditors.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
                     }
                     else -> {
-                        uiState.filteredPayments.forEach { payment ->
-                            PaymentSummaryCard(
-                                payment = payment,
-                                onClick = { onPaymentSelected(payment.paymentId) }
+                        uiState.errorMessage?.let { msg ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.ErrorOutline,
+                                title = "Unable to Load Payments",
+                                message = msg,
+                                containerColor = ErrorContainer,
+                                contentColor = ErrorRed
                             )
+                        }
+
+                        MsmpTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = viewModel::onSearchQueryChanged,
+                            label = "Search Payments",
+                            placeholder = "Payment reference or invoice #...",
+                            leadingIcon = Icons.Outlined.Search
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = uiState.selectedStatus == null,
+                                onClick = { viewModel.onStatusSelected(null) },
+                                label = { Text("All (${uiState.allPayments.size})") }
+                            )
+                            PaymentVerificationStatus.entries.forEach { status ->
+                                val count = uiState.allPayments.count { it.verificationStatus == status }
+                                FilterChip(
+                                    selected = uiState.selectedStatus == status,
+                                    onClick = { viewModel.onStatusSelected(status) },
+                                    label = { Text("${status.displayName} ($count)") }
+                                )
+                            }
+                        }
+
+                        if (uiState.filteredPayments.isEmpty()) {
+                            MsmpCard {
+                                MsmpNoticeBanner(
+                                    icon = Icons.Outlined.Payments,
+                                    title = "No Matching Payments",
+                                    message = "No payment records match your current verification filter or search query.",
+                                    containerColor = AccentBlueSurface,
+                                    contentColor = NavyPrimary
+                                )
+                            }
+                        } else {
+                            uiState.filteredPayments.forEach { payment ->
+                                PaymentSummaryCard(
+                                    payment = payment,
+                                    onClick = { onPaymentSelected(payment.paymentId) }
+                                )
+                            }
                         }
                     }
                 }

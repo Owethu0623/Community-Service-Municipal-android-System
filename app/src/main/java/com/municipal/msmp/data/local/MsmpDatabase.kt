@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.municipal.msmp.data.local.dao.AssignmentReassignmentRequestDao
 import com.municipal.msmp.data.local.dao.BookingAvailabilityHoldDao
 import com.municipal.msmp.data.local.dao.BookingCancellationDao
+import com.municipal.msmp.data.local.dao.CandidateProfileDao
 import com.municipal.msmp.data.local.dao.ComplaintsAppealsDao
 import com.municipal.msmp.data.local.dao.CompletionVerificationDao
 import com.municipal.msmp.data.local.dao.ComplianceRiskPerformanceDao
@@ -78,6 +79,11 @@ import com.municipal.msmp.data.local.entity.AssetConditionHistoryEntity
 import com.municipal.msmp.data.local.entity.AssetInspectionEntity
 import com.municipal.msmp.data.local.entity.AssetLocationEntity
 import com.municipal.msmp.data.local.entity.AssetMaintenanceHistoryEntity
+import com.municipal.msmp.data.local.entity.CandidateEmploymentHistoryEntity
+import com.municipal.msmp.data.local.entity.CandidateLicenceEntity
+import com.municipal.msmp.data.local.entity.CandidateProfileEntity
+import com.municipal.msmp.data.local.entity.CandidateQualificationEntity
+import com.municipal.msmp.data.local.entity.CandidateSkillEntity
 import com.municipal.msmp.data.local.entity.CitizenProfileEntity
 import com.municipal.msmp.data.local.entity.ComplaintAssignmentEntity
 import com.municipal.msmp.data.local.entity.ComplaintAttachmentEntity
@@ -128,6 +134,7 @@ import com.municipal.msmp.data.local.entity.InventoryAuditEntity
 import com.municipal.msmp.data.local.entity.InventoryCategoryEntity
 import com.municipal.msmp.data.local.entity.InventoryItemEntity
 import com.municipal.msmp.data.local.entity.InventoryLocationEntity
+import com.municipal.msmp.data.local.entity.InvoiceCreditNoteEntity
 import com.municipal.msmp.data.local.entity.InvoiceEntity
 import com.municipal.msmp.data.local.entity.InvoiceLineItemEntity
 import com.municipal.msmp.data.local.entity.JobApplicationEntity
@@ -400,7 +407,13 @@ import com.municipal.msmp.data.local.entity.WorkforceAvailabilityEntity
         RolePermissionEntity::class,
         UserRoleHistoryEntity::class,
         AccountStatusHistoryEntity::class,
-        SystemSettingEntity::class
+        SystemSettingEntity::class,
+        CandidateProfileEntity::class,
+        CandidateQualificationEntity::class,
+        CandidateEmploymentHistoryEntity::class,
+        CandidateSkillEntity::class,
+        CandidateLicenceEntity::class,
+        InvoiceCreditNoteEntity::class
     ],
     version = MsmpDatabase.DATABASE_VERSION,
     exportSchema = true
@@ -459,9 +472,10 @@ abstract class MsmpDatabase : RoomDatabase() {
     abstract fun complianceRiskPerformanceDao(): ComplianceRiskPerformanceDao
     abstract fun workforceSchedulingDao(): WorkforceSchedulingDao
     abstract fun systemAdminDao(): SystemAdminDao
+    abstract fun candidateProfileDao(): CandidateProfileDao
 
     companion object {
-        const val DATABASE_VERSION = 18
+        const val DATABASE_VERSION = 19
         private const val DATABASE_NAME = "msmp_platform.db"
 
         @Volatile
@@ -4955,6 +4969,132 @@ object MsmpDatabaseMigrations {
         }
     }
 
+    val MIGRATION_18_19 = object : Migration(18, 19) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `candidate_profiles` (
+                    `candidateProfileId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `user_id` INTEGER NOT NULL,
+                    `national_id_number` TEXT,
+                    `residential_address` TEXT NOT NULL DEFAULT '',
+                    `preferred_city_or_ward` TEXT NOT NULL DEFAULT '',
+                    `professional_summary` TEXT NOT NULL DEFAULT '',
+                    `highest_qualification_summary` TEXT NOT NULL DEFAULT '',
+                    `years_experience_total` INTEGER NOT NULL DEFAULT 0,
+                    `is_profile_complete` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_candidate_profiles_user_id` ON `candidate_profiles` (`user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_candidate_profiles_national_id_number` ON `candidate_profiles` (`national_id_number`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `candidate_qualifications` (
+                    `qualificationId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `candidate_profile_id` INTEGER NOT NULL,
+                    `qualification_title` TEXT NOT NULL,
+                    `institution_name` TEXT NOT NULL,
+                    `nqf_or_level` TEXT NOT NULL,
+                    `completion_year` TEXT NOT NULL,
+                    `is_completed` INTEGER NOT NULL DEFAULT 1,
+                    FOREIGN KEY(`candidate_profile_id`) REFERENCES `candidate_profiles`(`candidateProfileId`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_candidate_qualifications_candidate_profile_id` ON `candidate_qualifications` (`candidate_profile_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `candidate_employment_history` (
+                    `employmentHistoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `candidate_profile_id` INTEGER NOT NULL,
+                    `employer_name` TEXT NOT NULL,
+                    `job_title` TEXT NOT NULL,
+                    `start_date_label` TEXT NOT NULL,
+                    `end_date_label` TEXT NOT NULL,
+                    `is_current_role` INTEGER NOT NULL DEFAULT 0,
+                    `key_duties` TEXT NOT NULL,
+                    FOREIGN KEY(`candidate_profile_id`) REFERENCES `candidate_profiles`(`candidateProfileId`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_candidate_employment_history_candidate_profile_id` ON `candidate_employment_history` (`candidate_profile_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `candidate_skills` (
+                    `skillId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `candidate_profile_id` INTEGER NOT NULL,
+                    `skill_name` TEXT NOT NULL,
+                    `proficiency_level` TEXT NOT NULL DEFAULT 'INTERMEDIATE',
+                    `years_experience` INTEGER NOT NULL DEFAULT 0,
+                    FOREIGN KEY(`candidate_profile_id`) REFERENCES `candidate_profiles`(`candidateProfileId`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_candidate_skills_candidate_profile_id` ON `candidate_skills` (`candidate_profile_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `candidate_licences` (
+                    `licenceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `candidate_profile_id` INTEGER NOT NULL,
+                    `licence_name` TEXT NOT NULL,
+                    `licence_code` TEXT NOT NULL DEFAULT '',
+                    `issuing_authority` TEXT NOT NULL,
+                    `licence_number` TEXT,
+                    `issued_date_epoch_day` INTEGER,
+                    `expiry_date_epoch_day` INTEGER,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    FOREIGN KEY(`candidate_profile_id`) REFERENCES `candidate_profiles`(`candidateProfileId`) ON UPDATE NO ACTION ON DELETE CASCADE
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_candidate_licences_candidate_profile_id` ON `candidate_licences` (`candidate_profile_id`)")
+
+            db.execSQL("ALTER TABLE `interviews` ADD COLUMN `candidate_response_status` TEXT NOT NULL DEFAULT 'PENDING'")
+            db.execSQL("ALTER TABLE `interviews` ADD COLUMN `candidate_response_notes` TEXT")
+            db.execSQL("ALTER TABLE `interviews` ADD COLUMN `candidate_responded_at_epoch_millis` INTEGER")
+
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `correction_requested` INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `correction_request_reason` TEXT")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `offer_status` TEXT NOT NULL DEFAULT 'NONE'")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `offer_salary_cents` INTEGER")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `offer_start_date_epoch_day` INTEGER")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `offer_notes` TEXT")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `offer_issued_at_epoch_millis` INTEGER")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `offer_responded_at_epoch_millis` INTEGER")
+            db.execSQL("ALTER TABLE `job_applications` ADD COLUMN `converted_employee_profile_id` INTEGER")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_job_applications_converted_employee_profile_id` ON `job_applications` (`converted_employee_profile_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `invoice_credit_notes` (
+                    `creditNoteId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `credit_note_number` TEXT NOT NULL,
+                    `invoice_id` INTEGER NOT NULL,
+                    `amount_cents` INTEGER NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `is_full_reversal` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER NOT NULL,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`invoice_id`) REFERENCES `invoices`(`invoiceId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_invoice_credit_notes_credit_note_number` ON `invoice_credit_notes` (`credit_note_number`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoice_credit_notes_invoice_id` ON `invoice_credit_notes` (`invoice_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoice_credit_notes_created_by_user_id` ON `invoice_credit_notes` (`created_by_user_id`)")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -4972,6 +5112,7 @@ object MsmpDatabaseMigrations {
         MIGRATION_14_15,
         MIGRATION_15_16,
         MIGRATION_16_17,
-        MIGRATION_17_18
+        MIGRATION_17_18,
+        MIGRATION_18_19
     )
 }

@@ -715,7 +715,7 @@ fun ProjectDetailScreen(
                                         Text("${exp.vendorOrPayee} — ${exp.description}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                         Text(
                                             text = "Incurred ${formatProjectEpochDay(exp.incurredEpochDay)} · By ${exp.recordedByName}" +
-                                                (exp.linkedFinanceReference?.let { " · Batch 9 Audit: $it" } ?: ""),
+                                                (exp.linkedFinanceReference?.let { " · Finance Audit: $it" } ?: ""),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = TextMuted
                                         )

@@ -29,6 +29,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.municipal.msmp.domain.model.AppointmentOfferStatus
+import com.municipal.msmp.domain.model.InterviewCandidateResponseStatus
+import com.municipal.msmp.domain.model.InterviewStatus
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.presentation.components.MsmpCard
 import com.municipal.msmp.presentation.components.MsmpNoticeBanner
@@ -50,8 +53,10 @@ fun CandidatePortalScreen(
     applicantName: String,
     myApplicationsViewModel: MyJobApplicationsViewModel,
     vacancyDirectoryViewModel: VacancyDirectoryViewModel,
+    candidatePortalViewModel: CandidatePortalViewModel,
     onBrowseVacancies: () -> Unit,
     onOpenMyApplications: () -> Unit,
+    onOpenCandidateProfile: () -> Unit,
     onOpenVacancyDetail: (Long) -> Unit,
     onOpenApplicationDetail: (Long) -> Unit,
     onOpenProfile: () -> Unit,
@@ -62,6 +67,20 @@ fun CandidatePortalScreen(
 ) {
     val appState by myApplicationsViewModel.uiState.collectAsStateWithLifecycle()
     val vacancyState by vacancyDirectoryViewModel.uiState.collectAsStateWithLifecycle()
+    val portalState by candidatePortalViewModel.uiState.collectAsStateWithLifecycle()
+
+    val pendingRsvpApp = appState.applications.firstOrNull { app ->
+        app.interviews.any {
+            it.status == InterviewStatus.SCHEDULED &&
+                it.candidateResponseStatus == InterviewCandidateResponseStatus.PENDING
+        }
+    }
+    val pendingOfferApp = appState.applications.firstOrNull { app ->
+        app.offerStatus == AppointmentOfferStatus.OFFER_EXTENDED
+    }
+    val correctionApp = appState.applications.firstOrNull { app ->
+        app.correctionRequested && app.allowResubmission
+    }
 
     val activeCount = appState.applications.count { !it.status.isTerminal }
     val interviewCount = appState.applications.count {
@@ -115,7 +134,7 @@ fun CandidatePortalScreen(
                         color = MaterialTheme.colorScheme.onPrimary
                     )
                     Text(
-                        text = "Module 4 Candidate Recruitment Workspace · Browse published municipal vacancies, manage applications, and follow interview invitations.",
+                        text = "Municipal Candidate Recruitment Workspace · Complete your candidate profile, check vacancy eligibility, submit applications, and respond to interviews and offers.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
                     )
@@ -130,6 +149,76 @@ fun CandidatePortalScreen(
                     )
                 )
 
+                val profile = portalState.candidateProfile
+                MsmpCard {
+                    Text(
+                        text = if (profile?.isProfileComplete == true) {
+                            "Candidate Profile Ready (${profile.qualifications.size} qualifications · ${profile.licences.size} licences)"
+                        } else {
+                            "Complete Your Candidate Profile"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = NavyPrimary
+                    )
+                    Text(
+                        text = if (profile?.isProfileComplete == true) {
+                            "${profile.highestQualificationSummary.ifBlank { "Saved qualifications ready" }} · ${profile.yearsExperienceTotal} yrs experience. Pre-fills new applications automatically."
+                        } else {
+                            "Add contact details, residential address, qualifications, work history, skills, and licences so applications pre-fill cleanly."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    MsmpOutlinedButton(
+                        text = "Manage Candidate Profile & Licences",
+                        onClick = onOpenCandidateProfile
+                    )
+                }
+
+                if (pendingOfferApp != null) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.Info,
+                        title = "Appointment Offer Awaiting Response (${pendingOfferApp.applicationReference})",
+                        message = "HR has extended a formal offer for ${pendingOfferApp.vacancyTitle}. Open your application to accept or decline.",
+                        containerColor = SuccessContainer,
+                        contentColor = SuccessGreen
+                    )
+                    MsmpPrimaryButton(
+                        text = "Review & Respond to Offer",
+                        onClick = { onOpenApplicationDetail(pendingOfferApp.applicationId) }
+                    )
+                }
+
+                if (pendingRsvpApp != null) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.Info,
+                        title = "Interview Invitation Pending RSVP (${pendingRsvpApp.applicationReference})",
+                        message = "Confirm, decline, or request a reschedule for your interview for ${pendingRsvpApp.vacancyTitle}.",
+                        containerColor = WarningContainer,
+                        contentColor = WarningAmber
+                    )
+                    MsmpOutlinedButton(
+                        text = "Respond to Interview Invitation",
+                        onClick = { onOpenApplicationDetail(pendingRsvpApp.applicationId) }
+                    )
+                }
+
+                if (correctionApp != null) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.Info,
+                        title = "Corrections Requested (${correctionApp.applicationReference})",
+                        message = correctionApp.correctionRequestReason
+                            ?: "HR unlocked your application for requested updates.",
+                        containerColor = WarningContainer,
+                        contentColor = WarningAmber
+                    )
+                    MsmpOutlinedButton(
+                        text = "Open Application to Update & Resubmit",
+                        onClick = { onOpenApplicationDetail(correctionApp.applicationId) }
+                    )
+                }
+
                 MsmpPrimaryButton(
                     text = "Browse All Municipal Vacancies",
                     onClick = onBrowseVacancies
@@ -138,11 +227,17 @@ fun CandidatePortalScreen(
                     text = "Open My Job Applications",
                     onClick = onOpenMyApplications
                 )
+                if (portalState.unreadNotificationsCount > 0) {
+                    MsmpOutlinedButton(
+                        text = "Notification Centre (${portalState.unreadNotificationsCount} Unread)",
+                        onClick = onOpenNotifications
+                    )
+                }
 
                 MsmpNoticeBanner(
                     icon = Icons.Outlined.Info,
                     title = "Local Prototype Privacy Scope",
-                    message = "You can inspect only your own applications and applicant-visible HR milestones. Internal HR scoring and panel notes remain restricted to HR Officers.",
+                    message = "Records are stored locally on this device. You can inspect only your own applications and candidate-visible HR milestones; internal HR scoring and panel notes remain private.",
                     containerColor = AccentBlueSurface,
                     contentColor = NavyPrimary
                 )

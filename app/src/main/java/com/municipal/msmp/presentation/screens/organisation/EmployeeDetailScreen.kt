@@ -248,6 +248,14 @@ fun EmployeeDetailScreen(
                     ) {
                         CircularProgressIndicator()
                     }
+                } else if (!uiState.hasAccess) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Denied",
+                        message = "HR employee profiles are restricted to authorised HR Officers, Administrators, Department Managers, Auditors, or the linked staff member.",
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
+                    )
                 } else if (detail == null) {
                     MsmpCard {
                         Text(
@@ -313,7 +321,7 @@ fun EmployeeDetailScreen(
                         ProfileInfoRow("Start Date", formatEpochDay(s.startDateEpochDay))
                         ProfileInfoRow(
                             "Field Dispatch Ready",
-                            if (s.isFieldAvailable) "Yes (Batch 5 eligible if Technician)" else "No"
+                            if (s.isFieldAvailable) "Yes (Eligible if Technician)" else "No"
                         )
                         ProfileInfoRow(
                             "Supervisor",
@@ -362,7 +370,7 @@ fun EmployeeDetailScreen(
                     MsmpNoticeBanner(
                         icon = Icons.Outlined.Info,
                         title = "Skill & Account Security Boundaries",
-                        message = "Skills linked to a Maintenance Category automatically inform Batch 5 Technician assignment without duplicating tables. Account linking never creates or escalates privileged user roles.",
+                        message = "Skills linked to a Maintenance Category automatically inform Technician assignment without duplicating tables. Account linking never creates or escalates privileged user roles.",
                         containerColor = AccentBlueSurface,
                         contentColor = NavyPrimary
                     )
@@ -409,7 +417,7 @@ fun EmployeeDetailScreen(
                                         Text(
                                             text = listOfNotNull(
                                                 "Proficiency: ${skill.proficiencyLevel}",
-                                                catLabel?.let { "Batch 5 Category: $it" }
+                                                catLabel?.let { "Maintenance Category: $it" }
                                             ).joinToString(" · "),
                                             style = MaterialTheme.typography.bodySmall,
                                             color = TextSecondary
@@ -1105,7 +1113,7 @@ private fun AddSkillDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Link to Batch 5 Maintenance Category (Optional)",
+                    text = "Link to Maintenance Category (Optional)",
                     style = MaterialTheme.typography.labelLarge
                 )
                 FlowRow(

@@ -157,7 +157,7 @@ fun ApplyFacilityBookingScreen(
                                 confirmationStatus = BookingConfirmationStatus.NOT_CONFIRMED
                             )
                             Text(
-                                text = "Payment invoicing and confirmation are handled separately after Booking Officer approval and Finance verification (Batch 9).",
+                                text = "Payment invoicing and confirmation are handled separately after Booking Officer approval and Finance verification.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )

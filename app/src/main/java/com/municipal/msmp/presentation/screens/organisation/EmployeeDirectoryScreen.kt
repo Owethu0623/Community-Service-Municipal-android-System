@@ -163,89 +163,6 @@ fun EmployeeDirectoryScreen(
                     )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    MsmpOutlinedButton(
-                        text = "Departments",
-                        onClick = onOpenDepartments,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MsmpOutlinedButton(
-                        text = "Org Chart",
-                        onClick = onOpenHierarchy,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                MsmpOutlinedButton(
-                    text = "Standard Job Titles Catalog (${uiState.jobTitles.size})",
-                    onClick = { showJobTitlesDialog = true }
-                )
-
-                MsmpTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = viewModel::updateSearchQuery,
-                    label = "Search employee #, name, job title, skill, location...",
-                    leadingIcon = Icons.Outlined.Search
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.selectedDepartmentId == null,
-                        onClick = { viewModel.selectDepartment(null) },
-                        label = { Text("All Departments") }
-                    )
-                    uiState.departments.filter { it.isActive }.forEach { dept ->
-                        FilterChip(
-                            selected = uiState.selectedDepartmentId == dept.departmentId,
-                            onClick = { viewModel.selectDepartment(dept.departmentId) },
-                            label = { Text(dept.name) }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.selectedStatus == null,
-                        onClick = { viewModel.selectStatus(null) },
-                        label = { Text("All Statuses") }
-                    )
-                    EmployeeEmploymentStatus.entries.forEach { st ->
-                        FilterChip(
-                            selected = uiState.selectedStatus == st,
-                            onClick = { viewModel.selectStatus(st) },
-                            label = { Text(st.displayName) }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    AccountLinkFilter.entries.forEach { linkFilter ->
-                        FilterChip(
-                            selected = uiState.linkFilter == linkFilter,
-                            onClick = { viewModel.selectLinkFilter(linkFilter) },
-                            label = { Text(linkFilter.label) }
-                        )
-                    }
-                }
-
                 if (uiState.isLoading) {
                     Box(
                         modifier = Modifier
@@ -255,26 +172,119 @@ fun EmployeeDirectoryScreen(
                     ) {
                         CircularProgressIndicator()
                     }
-                } else if (uiState.filteredEmployees.isEmpty()) {
-                    MsmpCard {
-                        Text(
-                            text = "No municipal employees match the selected filters.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
+                } else if (!uiState.hasAccess) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Denied",
+                        message = "HR employee directory records are restricted to HR Officers, Administrators, Department Managers, and Auditors. Finance and public accounts cannot freely browse HR records.",
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
+                    )
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Departments",
+                            onClick = onOpenDepartments,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Org Chart",
+                            onClick = onOpenHierarchy,
+                            modifier = Modifier.weight(1f)
                         )
                     }
-                } else {
-                    Text(
-                        text = "${uiState.filteredEmployees.size} Employee Profile(s)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NavyPrimary
+
+                    MsmpOutlinedButton(
+                        text = "Standard Job Titles Catalog (${uiState.jobTitles.size})",
+                        onClick = { showJobTitlesDialog = true }
                     )
-                    uiState.filteredEmployees.forEach { employee ->
-                        EmployeeSummaryCard(
-                            employee = employee,
-                            onClick = { onEmployeeSelected(employee.employeeProfileId) }
+
+                    MsmpTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = viewModel::updateSearchQuery,
+                        label = "Search employee #, name, job title, skill, location...",
+                        leadingIcon = Icons.Outlined.Search
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = uiState.selectedDepartmentId == null,
+                            onClick = { viewModel.selectDepartment(null) },
+                            label = { Text("All Departments") }
                         )
+                        uiState.departments.filter { it.isActive }.forEach { dept ->
+                            FilterChip(
+                                selected = uiState.selectedDepartmentId == dept.departmentId,
+                                onClick = { viewModel.selectDepartment(dept.departmentId) },
+                                label = { Text(dept.name) }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = uiState.selectedStatus == null,
+                            onClick = { viewModel.selectStatus(null) },
+                            label = { Text("All Statuses") }
+                        )
+                        EmployeeEmploymentStatus.entries.forEach { st ->
+                            FilterChip(
+                                selected = uiState.selectedStatus == st,
+                                onClick = { viewModel.selectStatus(st) },
+                                label = { Text(st.displayName) }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AccountLinkFilter.entries.forEach { linkFilter ->
+                            FilterChip(
+                                selected = uiState.linkFilter == linkFilter,
+                                onClick = { viewModel.selectLinkFilter(linkFilter) },
+                                label = { Text(linkFilter.label) }
+                            )
+                        }
+                    }
+
+                    if (uiState.filteredEmployees.isEmpty()) {
+                        MsmpCard {
+                            Text(
+                                text = "No municipal employees match the selected filters.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "${uiState.filteredEmployees.size} Employee Profile(s)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavyPrimary
+                        )
+                        uiState.filteredEmployees.forEach { employee ->
+                            EmployeeSummaryCard(
+                                employee = employee,
+                                onClick = { onEmployeeSelected(employee.employeeProfileId) }
+                            )
+                        }
                     }
                 }
 
@@ -486,7 +496,7 @@ fun EmployeeFormDialog(
                         checked = isFieldAvailable,
                         onCheckedChange = { isFieldAvailable = it }
                     )
-                    Text("Available for Field Dispatch (Batch 5)", style = MaterialTheme.typography.bodyMedium)
+                    Text("Available for Field Maintenance Dispatch", style = MaterialTheme.typography.bodyMedium)
                 }
 
                 Text("Supervisor / Line Manager (Optional)", style = MaterialTheme.typography.labelLarge)

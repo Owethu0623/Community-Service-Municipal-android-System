@@ -182,13 +182,13 @@ fun FieldTasksScreen(
                     }
 
                     Text(
-                        text = "Integrated Batch 5 Maintenance Work Orders (${uiState.maintenanceJobs.size})",
+                        text = "Integrated Maintenance Work Orders (${uiState.maintenanceJobs.size})",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = NavyPrimary
                     )
                     Text(
-                        text = "Live maintenance jobs are read directly from Batch 5 without creating duplicate task rows. Tap any job to open its Batch 5 workflow screen.",
+                        text = "Live maintenance jobs are read directly from Municipal Maintenance without creating duplicate task rows. Tap any job to open its maintenance workflow screen.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
@@ -196,7 +196,7 @@ fun FieldTasksScreen(
                     if (uiState.maintenanceJobs.isEmpty()) {
                         MsmpCard {
                             Text(
-                                text = "No maintenance work orders queued in Batch 5.",
+                                text = "No maintenance work orders queued.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = TextMuted
                             )

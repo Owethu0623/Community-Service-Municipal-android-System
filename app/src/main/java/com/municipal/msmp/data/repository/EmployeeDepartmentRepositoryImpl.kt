@@ -17,6 +17,7 @@ import com.municipal.msmp.data.local.entity.ReportingRelationshipEntity
 import com.municipal.msmp.data.local.relation.EmployeeFullRecordRelation
 import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AuditActionType
+import com.municipal.msmp.domain.model.AuthenticatedUser
 import com.municipal.msmp.domain.model.AddEmployeeCertificationInput
 import com.municipal.msmp.domain.model.AddEmployeeQualificationInput
 import com.municipal.msmp.domain.model.AddEmployeeSkillInput
@@ -389,6 +390,132 @@ class EmployeeDepartmentRepositoryImpl(
                 }
             }
         )
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeDepartmentsForActor(actor: AuthenticatedUser?): Flow<List<DepartmentDirectoryItem>> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (roles.none { it in ORG_STRUCTURE_VIEW_ROLES }) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeAllDepartments())
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeEmployeesForActor(actor: AuthenticatedUser?): Flow<List<EmployeeSummaryRecord>> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (roles.none { it in HR_RECORD_VIEW_ROLES }) {
+            if (actor != null) {
+                AuditSecurityLogger.recordSecurityEvent(
+                    database = database,
+                    eventType = SecurityEventType.UNAUTHORIZED_ACCESS_ATTEMPT,
+                    severity = SecuritySeverity.MEDIUM,
+                    moduleCode = "MOD_06_HR_ORG",
+                    description = "Blocked non-HR role (${roles.joinToString { it.roleCode }.ifBlank { "NONE" }}) from reading employee HR directory.",
+                    actorUserId = actor.userId,
+                    emailAttempted = actor.email
+                )
+            }
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeAllEmployees())
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeEmployeeDetailForActor(
+        actor: AuthenticatedUser?,
+        employeeProfileId: Long
+    ): Flow<EmployeeDetailRecord?> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (actor == null || roles.isEmpty()) {
+            emit(null)
+            return@flow
+        }
+        val canReadAllHr = roles.any { it in HR_RECORD_VIEW_ROLES }
+        if (canReadAllHr) {
+            emitAll(observeEmployeeDetail(employeeProfileId))
+        } else {
+            emitAll(
+                observeEmployeeDetail(employeeProfileId).map { detail ->
+                    if (detail != null && detail.summary.userId == actor.userId) detail else null
+                }
+            )
+        }
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeJobTitlesForActor(actor: AuthenticatedUser?): Flow<List<JobTitleRecord>> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (roles.none { it in ORG_STRUCTURE_VIEW_ROLES }) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeJobTitles())
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeTransfersForActor(actor: AuthenticatedUser?): Flow<List<EmployeeTransferRecord>> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (roles.none { it in HR_RECORD_VIEW_ROLES }) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeAllTransfers())
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeOrganisationHierarchyForActor(
+        actor: AuthenticatedUser?
+    ): Flow<List<OrganisationHierarchyNode>> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (roles.none { it in ORG_STRUCTURE_VIEW_ROLES }) {
+            emit(emptyList())
+            return@flow
+        }
+        val canViewHrMembers = roles.any { it in HR_RECORD_VIEW_ROLES }
+        emitAll(
+            observeOrganisationHierarchy().map { nodes ->
+                if (canViewHrMembers) {
+                    nodes
+                } else {
+                    nodes.map { node ->
+                        node.copy(
+                            manager = node.manager?.copy(
+                                email = "",
+                                phoneNumber = "",
+                                linkedUserEmail = null
+                            ),
+                            members = emptyList(),
+                            reportingLinks = emptyList()
+                        )
+                    }
+                }
+            }
+        )
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeOverviewSummaryForActor(actor: AuthenticatedUser?): Flow<OrganisationOverviewSummary> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (roles.none { it in ORG_STRUCTURE_VIEW_ROLES }) {
+            emit(OrganisationOverviewSummary())
+            return@flow
+        }
+        emitAll(observeOverviewSummary())
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeLinkableUserAccountsForActor(
+        actor: AuthenticatedUser?
+    ): Flow<List<LinkableUserAccountSummary>> = flow {
+        seeder.seedFoundationIfNeeded()
+        val roles = resolveActiveRolesFromDb(actor)
+        if (roles.none { it in EMPLOYEE_ADMIN_ROLES }) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeLinkableUserAccounts())
     }.flowOn(Dispatchers.IO)
 
     override suspend fun createOrUpdateDepartment(
@@ -1485,6 +1612,17 @@ class EmployeeDepartmentRepositoryImpl(
             rel.user?.fullName?.ifBlank { rel.profile.employeeNumber } ?: rel.profile.employeeNumber
         }
 
+    private suspend fun resolveActiveRolesFromDb(actor: AuthenticatedUser?): Set<UserRoleType> {
+        if (actor == null) return emptySet()
+        val userWithRoles = database.userDao().getUserWithRolesById(actor.userId) ?: return emptySet()
+        if (!userWithRoles.user.isActive ||
+            AccountStatus.fromCode(userWithRoles.user.accountStatus) != AccountStatus.ACTIVE
+        ) {
+            return emptySet()
+        }
+        return userWithRoles.roles.mapNotNull { UserRoleType.fromCode(it.roleCode) }.toSet()
+    }
+
     private companion object {
         val DEPARTMENT_ADMIN_ROLES = setOf(
             UserRoleType.ADMINISTRATOR,
@@ -1495,5 +1633,15 @@ class EmployeeDepartmentRepositoryImpl(
             UserRoleType.ADMINISTRATOR,
             UserRoleType.SYSTEM_ADMINISTRATOR
         )
+        val HR_RECORD_VIEW_ROLES = setOf(
+            UserRoleType.HR_OFFICER,
+            UserRoleType.ADMINISTRATOR,
+            UserRoleType.SYSTEM_ADMINISTRATOR,
+            UserRoleType.DEPARTMENT_MANAGER,
+            UserRoleType.AUDITOR
+        )
+        val ORG_STRUCTURE_VIEW_ROLES = UserRoleType.entries
+            .filter { it.isEmployeeRole }
+            .toSet()
     }
 }

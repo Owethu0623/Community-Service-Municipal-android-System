@@ -1,5 +1,7 @@
 package com.municipal.msmp.domain.model
 
+import java.math.BigDecimal
+import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
 
@@ -177,6 +179,30 @@ enum class HiringRecommendation(val code: String, val displayName: String) {
     }
 }
 
+enum class InterviewCandidateResponseStatus(val code: String, val displayName: String) {
+    PENDING("PENDING", "Awaiting Candidate Response"),
+    CONFIRMED("CONFIRMED", "Attendance Confirmed"),
+    DECLINED("DECLINED", "Declined"),
+    RESCHEDULE_REQUESTED("RESCHEDULE_REQUESTED", "Reschedule Requested");
+
+    companion object {
+        fun fromCode(code: String?): InterviewCandidateResponseStatus =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: PENDING
+    }
+}
+
+enum class AppointmentOfferStatus(val code: String, val displayName: String) {
+    NONE("NONE", "No Offer Issued"),
+    OFFER_EXTENDED("OFFER_EXTENDED", "Formal Offer Extended"),
+    OFFER_ACCEPTED("OFFER_ACCEPTED", "Offer Accepted"),
+    OFFER_DECLINED("OFFER_DECLINED", "Offer Declined");
+
+    companion object {
+        fun fromCode(code: String?): AppointmentOfferStatus =
+            entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: NONE
+    }
+}
+
 data class DepartmentSummary(
     val departmentId: Long,
     val departmentCode: String,
@@ -283,6 +309,67 @@ data class ShortlistingRecord(
     val reviewedAtEpochMillis: Long
 )
 
+data class CandidateLicence(
+    val licenceId: Long = 0L,
+    val licenceName: String,
+    val licenceCode: String = "",
+    val issuingAuthority: String,
+    val licenceNumber: String? = null,
+    val issuedDateEpochDay: Long? = null,
+    val expiryDateEpochDay: Long? = null,
+    val isActive: Boolean = true
+)
+
+data class CandidateProfile(
+    val candidateProfileId: Long = 0L,
+    val userId: Long,
+    val fullName: String,
+    val firstName: String,
+    val lastName: String,
+    val email: String,
+    val phoneNumber: String,
+    val nationalIdNumber: String? = null,
+    val residentialAddress: String = "",
+    val preferredCityOrWard: String = "",
+    val professionalSummary: String = "",
+    val highestQualificationSummary: String = "",
+    val yearsExperienceTotal: Int = 0,
+    val isProfileComplete: Boolean = false,
+    val updatedAtEpochMillis: Long = 0L,
+    val qualifications: List<ApplicantQualification> = emptyList(),
+    val employmentHistory: List<ApplicantEmploymentHistory> = emptyList(),
+    val skills: List<ApplicantSkill> = emptyList(),
+    val licences: List<CandidateLicence> = emptyList()
+)
+
+data class SaveCandidateProfileInput(
+    val firstName: String,
+    val lastName: String,
+    val phoneNumber: String,
+    val nationalIdNumber: String?,
+    val residentialAddress: String,
+    val preferredCityOrWard: String,
+    val professionalSummary: String,
+    val highestQualificationSummary: String,
+    val yearsExperienceTotal: Int,
+    val qualifications: List<ApplicantQualification>,
+    val employmentHistory: List<ApplicantEmploymentHistory>,
+    val skills: List<ApplicantSkill>,
+    val licences: List<CandidateLicence>
+)
+
+data class VacancyEligibilityCheckItem(
+    val label: String,
+    val passed: Boolean,
+    val detail: String
+)
+
+data class VacancyEligibilityResult(
+    val isEligibleToApply: Boolean,
+    val summaryMessage: String,
+    val checks: List<VacancyEligibilityCheckItem>
+)
+
 data class InterviewRecord(
     val interviewId: Long,
     val applicationId: Long,
@@ -297,6 +384,9 @@ data class InterviewRecord(
     val status: InterviewStatus,
     val applicantInstructions: String?,
     val internalPrepNotes: String?,
+    val candidateResponseStatus: InterviewCandidateResponseStatus = InterviewCandidateResponseStatus.PENDING,
+    val candidateResponseNotes: String? = null,
+    val candidateRespondedAtEpochMillis: Long? = null,
     val createdAtEpochMillis: Long,
     val updatedAtEpochMillis: Long
 )
@@ -344,6 +434,15 @@ data class JobApplicationDetail(
     val allowResubmission: Boolean,
     val internalHrNotes: String?,
     val applicantFeedback: String?,
+    val correctionRequested: Boolean = false,
+    val correctionRequestReason: String? = null,
+    val offerStatus: AppointmentOfferStatus = AppointmentOfferStatus.NONE,
+    val offerSalaryCents: Long? = null,
+    val offerStartDateEpochDay: Long? = null,
+    val offerNotes: String? = null,
+    val offerIssuedAtEpochMillis: Long? = null,
+    val offerRespondedAtEpochMillis: Long? = null,
+    val convertedEmployeeProfileId: Long? = null,
     val submittedAtEpochMillis: Long?,
     val createdAtEpochMillis: Long,
     val updatedAtEpochMillis: Long,
@@ -435,6 +534,25 @@ data class RecordInterviewEvaluationInput(
     val applicantFeedback: String? = null
 )
 
+data class ExtendAppointmentOfferInput(
+    val applicationId: Long,
+    val offerSalaryCents: Long?,
+    val offerStartDateEpochDay: Long?,
+    val offerNotes: String
+)
+
+data class ConvertCandidateToEmployeeInput(
+    val applicationId: Long,
+    val employeeNumber: String,
+    val departmentId: Long,
+    val jobTitle: String,
+    val employmentType: EmploymentType,
+    val workLocation: String,
+    val startDateEpochDay: Long,
+    val supervisorEmployeeId: Long? = null,
+    val notes: String = ""
+)
+
 sealed class VacancyActionResult {
     data class Success(val vacancy: JobVacancy) : VacancyActionResult()
     data class ValidationError(val message: String) : VacancyActionResult()
@@ -465,8 +583,12 @@ fun formatApplicationReference(year: Int, sequence: Long): String =
 
 fun formatSalaryRangeCents(minCents: Long?, maxCents: Long?): String {
     fun formatRands(cents: Long): String {
-        val rands = cents / 100.0
-        return String.format(Locale.US, "R %,.0f / yr", rands)
+        val bd = BigDecimal.valueOf(cents, 2)
+        val fmt = NumberFormat.getNumberInstance(Locale("en", "ZA")).apply {
+            minimumFractionDigits = 0
+            maximumFractionDigits = 0
+        }
+        return "R ${fmt.format(bd)} / yr"
     }
     return when {
         minCents != null && maxCents != null -> "${formatRands(minCents)} – ${formatRands(maxCents)}"
@@ -484,4 +606,79 @@ fun isVacancyAcceptingApplications(
 ): Boolean {
     if (status != VacancyStatus.PUBLISHED) return false
     return todayEpochDay in openingDateEpochDay..closingDateEpochDay
+}
+
+fun evaluateVacancyEligibility(
+    vacancy: JobVacancy,
+    user: AuthenticatedUser?,
+    profile: CandidateProfile?,
+    existingApplicationsForVacancy: List<JobApplicationDetail>,
+    todayEpochDay: Long = LocalDate.now().toEpochDay()
+): VacancyEligibilityResult {
+    val checks = mutableListOf<VacancyEligibilityCheckItem>()
+    val accountOk = user != null && user.accountStatus == AccountStatus.ACTIVE
+    checks += VacancyEligibilityCheckItem(
+        label = "Active municipal applicant account",
+        passed = accountOk,
+        detail = if (accountOk) "Signed in as ${user!!.fullName} (${user.primaryRole.displayName})."
+        else "An active signed-in account is required to apply."
+    )
+
+    val openOk = vacancy.isOpenForApplications(todayEpochDay)
+    checks += VacancyEligibilityCheckItem(
+        label = "Vacancy open & within closing date",
+        passed = openOk,
+        detail = if (openOk) "Vacancy ${vacancy.vacancyReference} is open for submissions."
+        else "Status is ${vacancy.status.displayName}; window ${LocalDate.ofEpochDay(vacancy.openingDateEpochDay)} to ${LocalDate.ofEpochDay(vacancy.closingDateEpochDay)}."
+    )
+
+    val blockingExisting = existingApplicationsForVacancy.firstOrNull { app ->
+        app.status != JobApplicationStatus.DRAFT &&
+            app.status != JobApplicationStatus.WITHDRAWN &&
+            !app.allowResubmission &&
+            !app.correctionRequested
+    }
+    val noDuplicateOk = blockingExisting == null
+    checks += VacancyEligibilityCheckItem(
+        label = "No blocking duplicate application",
+        passed = noDuplicateOk,
+        detail = if (noDuplicateOk) "Eligible to submit or continue draft."
+        else "Active application ${blockingExisting!!.applicationReference} (${blockingExisting.status.displayName}) already exists."
+    )
+
+    val contactOk = (profile?.phoneNumber?.isNotBlank() == true || user?.phoneNumber?.isNotBlank() == true) &&
+        (profile?.residentialAddress?.trim()?.length ?: 0) >= 5
+    checks += VacancyEligibilityCheckItem(
+        label = "Candidate contact & residential address",
+        passed = contactOk,
+        detail = if (contactOk) "Saved contact details and residential address ready to pre-fill."
+        else "Complete phone number and residential address in your Candidate Profile or application form."
+    )
+
+    val reqLower = (vacancy.requiredQualifications + " " + vacancy.description).lowercase(Locale.US)
+    val mentionsLicence = reqLower.contains("licence") || reqLower.contains("license")
+    val hasLicence = (profile?.licences?.any { it.isActive } == true)
+    if (mentionsLicence) {
+        checks += VacancyEligibilityCheckItem(
+            label = "Required licence noted in vacancy",
+            passed = hasLicence,
+            detail = if (hasLicence) "${profile!!.licences.count { it.isActive }} active licence(s) recorded on your profile."
+            else "Vacancy mentions a licence requirement — verify you record it on your Candidate Profile."
+        )
+    }
+
+    val eligible = accountOk && openOk && noDuplicateOk
+    val summary = when {
+        !accountOk -> "Sign in with an active account to apply."
+        !openOk -> "Applications are currently closed for ${vacancy.vacancyReference}."
+        !noDuplicateOk -> "An active application (${blockingExisting!!.applicationReference}) already exists for this post."
+        !contactOk -> "Eligible to apply — complete your Candidate Profile or fill address details in the form."
+        mentionsLicence && !hasLicence -> "Eligible to start — review licence requirement noted on the vacancy."
+        else -> "Eligible to apply — Candidate Profile details are ready to pre-fill."
+    }
+    return VacancyEligibilityResult(
+        isEligibleToApply = eligible,
+        summaryMessage = summary,
+        checks = checks
+    )
 }

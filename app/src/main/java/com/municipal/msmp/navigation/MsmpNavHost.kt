@@ -1854,7 +1854,8 @@ fun MsmpNavHost(
         composable(route = MsmpDestination.OrganisationHierarchy.route) {
             val hierarchyVm: OrganisationHierarchyViewModel = viewModel(
                 factory = OrganisationHierarchyViewModel.provideFactory(
-                    repository = appContainer.employeeDepartmentRepository
+                    repository = appContainer.employeeDepartmentRepository,
+                    sessionManager = appContainer.sessionManager
                 )
             )
             OrganisationHierarchyScreen(
@@ -2015,7 +2016,8 @@ fun MsmpNavHost(
         composable(route = MsmpDestination.FinancePayments.route) {
             val paymentsVm: FinancePaymentsViewModel = viewModel(
                 factory = FinancePaymentsViewModel.provideFactory(
-                    financeRepository = appContainer.financeRepository
+                    financeRepository = appContainer.financeRepository,
+                    sessionManager = appContainer.sessionManager
                 )
             )
             FinancePaymentsScreen(
@@ -3832,6 +3834,11 @@ fun MsmpNavHost(
                     }
                 },
                 onOpenComplianceRiskPerformance = handleOpenComplianceRiskPerformance,
+                onOpenFinanceReports = {
+                    navController.navigate(MsmpDestination.FinanceReports.route) {
+                        launchSingleTop = true
+                    }
+                },
                 onOpenProfile = {
                     navController.navigate(MsmpDestination.Profile.route) {
                         launchSingleTop = true

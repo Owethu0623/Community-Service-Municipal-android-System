@@ -125,8 +125,8 @@ fun ProjectFinancialsScreen(
 
                     MsmpNoticeBanner(
                         icon = Icons.Outlined.Info,
-                        title = "Batch 9 Finance Audit Integration Active",
-                        message = "${p.batch9FinanceAuditCount} capital expenditure audit trail entry/entries linked to Batch 9 finance audit logs without creating duplicate citizen invoices or ledger transactions.",
+                        title = "Municipal Finance Audit Integration Active",
+                        message = "${p.batch9FinanceAuditCount} capital expenditure audit trail entry/entries linked to Municipal Finance audit logs without creating duplicate citizen invoices or ledger transactions.",
                         containerColor = AccentBlueSurface,
                         contentColor = NavyPrimary
                     )

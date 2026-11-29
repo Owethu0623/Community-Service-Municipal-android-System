@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.municipal.msmp.core.session.SessionManager
+import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AddEmployeeCertificationInput
 import com.municipal.msmp.domain.model.AddEmployeeQualificationInput
 import com.municipal.msmp.domain.model.AddEmployeeSkillInput
@@ -29,11 +30,14 @@ import com.municipal.msmp.domain.model.UpsertJobTitleInput
 import com.municipal.msmp.domain.model.UserRoleType
 import com.municipal.msmp.domain.repository.EmployeeDepartmentRepository
 import com.municipal.msmp.domain.repository.MaintenanceRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -48,14 +52,48 @@ private val EMPLOYEE_ADMIN_ROLES = setOf(
     UserRoleType.SYSTEM_ADMINISTRATOR
 )
 
+private val HR_RECORD_VIEW_ROLES = setOf(
+    UserRoleType.HR_OFFICER,
+    UserRoleType.ADMINISTRATOR,
+    UserRoleType.SYSTEM_ADMINISTRATOR,
+    UserRoleType.DEPARTMENT_MANAGER,
+    UserRoleType.AUDITOR
+)
+
+private val DEPARTMENT_DASHBOARD_ROLES = setOf(
+    UserRoleType.DEPARTMENT_MANAGER,
+    UserRoleType.ADMINISTRATOR,
+    UserRoleType.SYSTEM_ADMINISTRATOR,
+    UserRoleType.HR_OFFICER,
+    UserRoleType.AUDITOR
+)
+
+private fun AuthenticatedUser?.isActiveSession(): Boolean =
+    this != null && accountStatus == AccountStatus.ACTIVE
+
 private fun AuthenticatedUser?.canManageDepartments(): Boolean {
-    if (this == null) return false
-    return assignedRoles.any { it in DEPARTMENT_ADMIN_ROLES }
+    if (!isActiveSession()) return false
+    return DEPARTMENT_ADMIN_ROLES.any { this!!.hasRole(it) }
 }
 
 private fun AuthenticatedUser?.canManageEmployees(): Boolean {
-    if (this == null) return false
-    return assignedRoles.any { it in EMPLOYEE_ADMIN_ROLES }
+    if (!isActiveSession()) return false
+    return EMPLOYEE_ADMIN_ROLES.any { this!!.hasRole(it) }
+}
+
+private fun AuthenticatedUser?.canViewOrgStructure(): Boolean {
+    if (!isActiveSession()) return false
+    return this!!.roles.any { it.isEmployeeRole } || primaryRole.isEmployeeRole
+}
+
+private fun AuthenticatedUser?.canViewHrDirectory(): Boolean {
+    if (!isActiveSession()) return false
+    return HR_RECORD_VIEW_ROLES.any { this!!.hasRole(it) }
+}
+
+private fun AuthenticatedUser?.canViewDepartmentDashboard(): Boolean {
+    if (!isActiveSession()) return false
+    return DEPARTMENT_DASHBOARD_ROLES.any { this!!.hasRole(it) }
 }
 
 enum class DepartmentActiveFilter(val label: String) {
@@ -72,6 +110,7 @@ enum class AccountLinkFilter(val label: String) {
 
 data class DepartmentDirectoryUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
     val canManageDepartments: Boolean = false,
     val departments: List<DepartmentDirectoryItem> = emptyList(),
     val employees: List<EmployeeSummaryRecord> = emptyList(),
@@ -101,6 +140,7 @@ data class DepartmentDirectoryUiState(
         }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DepartmentDirectoryViewModel(
     private val repository: EmployeeDepartmentRepository,
     private val sessionManager: SessionManager
@@ -112,12 +152,14 @@ class DepartmentDirectoryViewModel(
     private val bannerMessage = MutableStateFlow<String?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
 
-    private val dataFlow = combine(
-        repository.observeAllDepartments(),
-        repository.observeAllEmployees(),
-        sessionManager.currentUser
-    ) { departments, employees, user ->
-        Triple(departments, employees, user)
+    private val dataFlow = sessionManager.currentUser.flatMapLatest { user ->
+        combine(
+            repository.observeDepartmentsForActor(user),
+            repository.observeEmployeesForActor(user),
+            flowOf(user)
+        ) { departments, employees, actor ->
+            Triple(departments, employees, actor)
+        }
     }
 
     private val controlFlow = combine(
@@ -136,6 +178,7 @@ class DepartmentDirectoryViewModel(
     ) { (departments, employees, user), controls ->
         DepartmentDirectoryUiState(
             isLoading = false,
+            hasAccess = user.canViewOrgStructure(),
             canManageDepartments = user.canManageDepartments(),
             departments = departments,
             employees = employees,
@@ -149,6 +192,7 @@ class DepartmentDirectoryViewModel(
         emit(
             DepartmentDirectoryUiState(
                 isLoading = false,
+                hasAccess = false,
                 errorMessage = err.message ?: "Unable to load municipal departments."
             )
         )
@@ -220,6 +264,7 @@ class DepartmentDirectoryViewModel(
 
 data class EmployeeDirectoryUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
     val canManageEmployees: Boolean = false,
     val employees: List<EmployeeSummaryRecord> = emptyList(),
     val departments: List<DepartmentDirectoryItem> = emptyList(),
@@ -258,6 +303,7 @@ data class EmployeeDirectoryUiState(
         }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EmployeeDirectoryViewModel(
     private val repository: EmployeeDepartmentRepository,
     private val sessionManager: SessionManager
@@ -272,14 +318,16 @@ class EmployeeDirectoryViewModel(
     private val bannerMessage = MutableStateFlow<String?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
 
-    private val catalogFlow = combine(
-        repository.observeAllEmployees(),
-        repository.observeAllDepartments(),
-        repository.observeJobTitles(),
-        repository.observeLinkableUserAccounts(),
-        sessionManager.currentUser
-    ) { employees, departments, jobTitles, linkables, user ->
-        CatalogSnapshot(employees, departments, jobTitles, linkables, user)
+    private val catalogFlow = sessionManager.currentUser.flatMapLatest { user ->
+        combine(
+            repository.observeEmployeesForActor(user),
+            repository.observeDepartmentsForActor(user),
+            repository.observeJobTitlesForActor(user),
+            repository.observeLinkableUserAccountsForActor(user),
+            flowOf(user)
+        ) { employees, departments, jobTitles, linkables, actor ->
+            CatalogSnapshot(employees, departments, jobTitles, linkables, actor)
+        }
     }
 
     private val filterFlow = combine(
@@ -307,6 +355,7 @@ class EmployeeDirectoryViewModel(
     ) { catalog, filters, (submitting, banner, error) ->
         EmployeeDirectoryUiState(
             isLoading = false,
+            hasAccess = catalog.user.canViewHrDirectory(),
             canManageEmployees = catalog.user.canManageEmployees(),
             employees = catalog.employees,
             departments = catalog.departments,
@@ -325,6 +374,7 @@ class EmployeeDirectoryViewModel(
         emit(
             EmployeeDirectoryUiState(
                 isLoading = false,
+                hasAccess = false,
                 errorMessage = err.message ?: "Unable to load municipal employee directory."
             )
         )
@@ -416,6 +466,7 @@ class EmployeeDirectoryViewModel(
 
 data class EmployeeDetailUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
     val canManageEmployees: Boolean = false,
     val detail: EmployeeDetailRecord? = null,
     val departments: List<DepartmentDirectoryItem> = emptyList(),
@@ -428,6 +479,7 @@ data class EmployeeDetailUiState(
     val errorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EmployeeDetailViewModel(
     private val employeeProfileId: Long,
     private val repository: EmployeeDepartmentRepository,
@@ -439,25 +491,39 @@ class EmployeeDetailViewModel(
     private val bannerMessage = MutableStateFlow<String?>(null)
     private val errorMessage = MutableStateFlow<String?>(null)
 
-    private val referenceFlow = combine(
-        repository.observeEmployeeDetail(employeeProfileId),
-        repository.observeAllDepartments(),
-        repository.observeAllEmployees(),
-        repository.observeJobTitles(),
-        repository.observeLinkableUserAccounts()
-    ) { detail, departments, employees, jobTitles, linkables ->
-        DetailRefs(detail, departments, employees, jobTitles, linkables)
+    private val referenceFlow = sessionManager.currentUser.flatMapLatest { user ->
+        combine(
+            repository.observeEmployeeDetailForActor(user, employeeProfileId),
+            repository.observeDepartmentsForActor(user),
+            repository.observeEmployeesForActor(user),
+            repository.observeJobTitlesForActor(user),
+            repository.observeLinkableUserAccountsForActor(user),
+            flowOf(user)
+        ) { values ->
+            @Suppress("UNCHECKED_CAST")
+            DetailRefs(
+                detail = values[0] as EmployeeDetailRecord?,
+                departments = values[1] as List<DepartmentDirectoryItem>,
+                employees = values[2] as List<EmployeeSummaryRecord>,
+                jobTitles = values[3] as List<JobTitleRecord>,
+                linkables = values[4] as List<LinkableUserAccountSummary>,
+                user = values[5] as AuthenticatedUser?
+            )
+        }
     }
 
     val uiState: StateFlow<EmployeeDetailUiState> = combine(
         referenceFlow,
         maintenanceRepository.observeActiveCategories(),
-        sessionManager.currentUser,
         isSubmitting,
         combine(bannerMessage, errorMessage) { banner, err -> banner to err }
-    ) { refs, categories, user, submitting, (banner, err) ->
+    ) { refs, categories, submitting, (banner, err) ->
+        val user = refs.user
+        val hasAccess = user.isActiveSession() &&
+            (user.canViewHrDirectory() || refs.detail?.summary?.userId == user?.userId)
         EmployeeDetailUiState(
             isLoading = false,
+            hasAccess = hasAccess,
             canManageEmployees = user.canManageEmployees(),
             detail = refs.detail,
             departments = refs.departments,
@@ -473,6 +539,7 @@ class EmployeeDetailViewModel(
         emit(
             EmployeeDetailUiState(
                 isLoading = false,
+                hasAccess = false,
                 errorMessage = err.message ?: "Unable to load employee profile."
             )
         )
@@ -585,7 +652,8 @@ class EmployeeDetailViewModel(
         val departments: List<DepartmentDirectoryItem>,
         val employees: List<EmployeeSummaryRecord>,
         val jobTitles: List<JobTitleRecord>,
-        val linkables: List<LinkableUserAccountSummary>
+        val linkables: List<LinkableUserAccountSummary>,
+        val user: AuthenticatedUser?
     )
 
     companion object {
@@ -610,6 +678,8 @@ class EmployeeDetailViewModel(
 
 data class OrganisationHierarchyUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
+    val canViewHrTransfers: Boolean = false,
     val overview: OrganisationOverviewSummary = OrganisationOverviewSummary(),
     val nodes: List<OrganisationHierarchyNode> = emptyList(),
     val transfers: List<EmployeeTransferRecord> = emptyList(),
@@ -634,32 +704,47 @@ data class OrganisationHierarchyUiState(
         }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class OrganisationHierarchyViewModel(
-    repository: EmployeeDepartmentRepository
+    repository: EmployeeDepartmentRepository,
+    sessionManager: SessionManager
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
     private val showTransfersFeed = MutableStateFlow(false)
 
+    private val hierarchyDataFlow = sessionManager.currentUser.flatMapLatest { user ->
+        combine(
+            repository.observeOverviewSummaryForActor(user),
+            repository.observeOrganisationHierarchyForActor(user),
+            repository.observeTransfersForActor(user),
+            flowOf(user)
+        ) { overview, nodes, transfers, actor ->
+            HierarchySnapshot(overview, nodes, transfers, actor)
+        }
+    }
+
     val uiState: StateFlow<OrganisationHierarchyUiState> = combine(
-        repository.observeOverviewSummary(),
-        repository.observeOrganisationHierarchy(),
-        repository.observeAllTransfers(),
+        hierarchyDataFlow,
         searchQuery,
         showTransfersFeed
-    ) { overview, nodes, transfers, query, showTransfers ->
+    ) { snapshot, query, showTransfers ->
+        val canViewHr = snapshot.user.canViewHrDirectory()
         OrganisationHierarchyUiState(
             isLoading = false,
-            overview = overview,
-            nodes = nodes,
-            transfers = transfers,
+            hasAccess = snapshot.user.canViewOrgStructure(),
+            canViewHrTransfers = canViewHr,
+            overview = snapshot.overview,
+            nodes = snapshot.nodes,
+            transfers = snapshot.transfers,
             searchQuery = query,
-            showTransfersFeed = showTransfers
+            showTransfersFeed = canViewHr && showTransfers
         )
     }.catch { err ->
         emit(
             OrganisationHierarchyUiState(
                 isLoading = false,
+                hasAccess = false,
                 errorMessage = err.message ?: "Unable to load organisational structure."
             )
         )
@@ -677,13 +762,21 @@ class OrganisationHierarchyViewModel(
         showTransfersFeed.value = show
     }
 
+    private data class HierarchySnapshot(
+        val overview: OrganisationOverviewSummary,
+        val nodes: List<OrganisationHierarchyNode>,
+        val transfers: List<EmployeeTransferRecord>,
+        val user: AuthenticatedUser?
+    )
+
     companion object {
         fun provideFactory(
-            repository: EmployeeDepartmentRepository
+            repository: EmployeeDepartmentRepository,
+            sessionManager: SessionManager
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return OrganisationHierarchyViewModel(repository) as T
+                return OrganisationHierarchyViewModel(repository, sessionManager) as T
             }
         }
     }
@@ -691,6 +784,8 @@ class OrganisationHierarchyViewModel(
 
 data class DepartmentManagerDashboardUiState(
     val isLoading: Boolean = true,
+    val hasAccess: Boolean = true,
+    val canViewHrTransfers: Boolean = false,
     val managerName: String = "Department Manager",
     val canManageEmployees: Boolean = false,
     val canManageDepartments: Boolean = false,
@@ -701,40 +796,47 @@ data class DepartmentManagerDashboardUiState(
     val errorMessage: String? = null
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DepartmentManagerDashboardViewModel(
     repository: EmployeeDepartmentRepository,
     sessionManager: SessionManager
 ) : ViewModel() {
 
-    val uiState: StateFlow<DepartmentManagerDashboardUiState> = combine(
-        sessionManager.currentUser,
-        repository.observeOverviewSummary(),
-        repository.observeAllDepartments(),
-        repository.observeOrganisationHierarchy(),
-        repository.observeAllTransfers()
-    ) { user, overview, departments, hierarchy, transfers ->
-        DepartmentManagerDashboardUiState(
-            isLoading = false,
-            managerName = user?.fullName ?: "Department Manager",
-            canManageEmployees = user.canManageEmployees(),
-            canManageDepartments = user.canManageDepartments(),
-            overview = overview,
-            departments = departments.filter { it.isActive },
-            hierarchyNodes = hierarchy.filter { it.department.isActive },
-            recentTransfers = transfers.take(5)
-        )
-    }.catch { err ->
-        emit(
-            DepartmentManagerDashboardUiState(
-                isLoading = false,
-                errorMessage = err.message ?: "Unable to load departmental dashboard."
+    val uiState: StateFlow<DepartmentManagerDashboardUiState> = sessionManager.currentUser
+        .flatMapLatest { user ->
+            combine(
+                flowOf(user),
+                repository.observeOverviewSummaryForActor(user),
+                repository.observeDepartmentsForActor(user),
+                repository.observeOrganisationHierarchyForActor(user),
+                repository.observeTransfersForActor(user)
+            ) { actor, overview, departments, hierarchy, transfers ->
+                DepartmentManagerDashboardUiState(
+                    isLoading = false,
+                    hasAccess = actor.canViewDepartmentDashboard(),
+                    canViewHrTransfers = actor.canViewHrDirectory(),
+                    managerName = actor?.fullName ?: "Department Manager",
+                    canManageEmployees = actor.canManageEmployees(),
+                    canManageDepartments = actor.canManageDepartments(),
+                    overview = overview,
+                    departments = departments.filter { it.isActive },
+                    hierarchyNodes = hierarchy.filter { it.department.isActive },
+                    recentTransfers = transfers.take(5)
+                )
+            }
+        }.catch { err ->
+            emit(
+                DepartmentManagerDashboardUiState(
+                    isLoading = false,
+                    hasAccess = false,
+                    errorMessage = err.message ?: "Unable to load departmental dashboard."
+                )
             )
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = DepartmentManagerDashboardUiState(isLoading = true)
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = DepartmentManagerDashboardUiState(isLoading = true)
-    )
 
     companion object {
         fun provideFactory(

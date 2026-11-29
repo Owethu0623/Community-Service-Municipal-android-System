@@ -144,6 +144,14 @@ fun DepartmentManagerDashboardScreen(
                     ) {
                         CircularProgressIndicator()
                     }
+                } else if (!uiState.hasAccess) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Denied",
+                        message = "Department Management Dashboard is restricted to active Department Managers, HR Officers, Administrators, and Auditors.",
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
+                    )
                 } else {
                     val s = uiState.overview
                     OperationalKpiGrid(

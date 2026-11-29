@@ -37,6 +37,8 @@ import com.municipal.msmp.presentation.theme.AccentBlueSurface
 import com.municipal.msmp.presentation.theme.ErrorContainer
 import com.municipal.msmp.presentation.theme.ErrorRed
 import com.municipal.msmp.presentation.theme.NavyPrimary
+import com.municipal.msmp.presentation.theme.SuccessGreen
+import com.municipal.msmp.presentation.theme.SuccessContainer
 import com.municipal.msmp.presentation.theme.TextSecondary
 import com.municipal.msmp.presentation.theme.WarningAmber
 import com.municipal.msmp.presentation.theme.WarningContainer
@@ -99,6 +101,8 @@ fun VacancyDetailScreen(
                     else -> {
                         val vacancy = uiState.vacancy!!
                         val isOpen = vacancy.isOpenForApplications()
+                        val eligibility = uiState.eligibility
+                        val canApply = eligibility?.isEligibleToApply ?: isOpen
 
                         if (vacancy.isDemonstrationData) {
                             MsmpNoticeBanner(
@@ -155,6 +159,38 @@ fun VacancyDetailScreen(
                             VacancySectionBlock("Required Supporting Documents", vacancy.requiredDocumentsSummary)
                         }
 
+                        eligibility?.let { el ->
+                            MsmpCard {
+                                Text(
+                                    text = "Eligibility Check",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NavyPrimary
+                                )
+                                Text(
+                                    text = el.summaryMessage,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (el.isEligibleToApply) SuccessGreen else ErrorRed,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                el.checks.forEach { item ->
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "${if (item.passed) "✓" else "!"} ${item.label}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (item.passed) SuccessGreen else WarningAmber,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            text = item.detail,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         if (!isOpen) {
                             MsmpNoticeBanner(
                                 icon = Icons.Outlined.WarningAmber,
@@ -166,9 +202,13 @@ fun VacancyDetailScreen(
                         }
 
                         MsmpPrimaryButton(
-                            text = if (isOpen) "Apply for This Position" else "Applications Closed",
+                            text = when {
+                                !isOpen -> "Applications Closed"
+                                !canApply -> "Already Applied / Ineligible"
+                                else -> "Apply for This Position"
+                            },
                             onClick = { onApplyForVacancy(vacancy.vacancyId) },
-                            enabled = isOpen
+                            enabled = isOpen && canApply
                         )
                     }
                 }

@@ -145,33 +145,6 @@ fun DepartmentDirectoryScreen(
                     )
                 }
 
-                MsmpOutlinedButton(
-                    text = "View Organisational Hierarchy & Reporting",
-                    onClick = onOpenHierarchy
-                )
-
-                MsmpTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = viewModel::updateSearchQuery,
-                    label = "Search departments, codes, managers, locations...",
-                    leadingIcon = Icons.Outlined.Search
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    DepartmentActiveFilter.entries.forEach { filter ->
-                        FilterChip(
-                            selected = uiState.activeFilter == filter,
-                            onClick = { viewModel.updateActiveFilter(filter) },
-                            label = { Text(filter.label) }
-                        )
-                    }
-                }
-
                 if (uiState.isLoading) {
                     Box(
                         modifier = Modifier
@@ -181,33 +154,70 @@ fun DepartmentDirectoryScreen(
                     ) {
                         CircularProgressIndicator()
                     }
-                } else if (uiState.filteredDepartments.isEmpty()) {
-                    MsmpCard {
-                        Text(
-                            text = "No municipal departments match the selected filters.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = TextSecondary
-                        )
-                    }
-                } else {
-                    Text(
-                        text = "${uiState.filteredDepartments.size} Municipal Unit(s)",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NavyPrimary
+                } else if (!uiState.hasAccess) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Denied",
+                        message = "Department directory records are restricted to active municipal staff accounts.",
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
                     )
-                    uiState.filteredDepartments.forEach { department ->
-                        DepartmentDirectoryCard(
-                            department = department,
-                            canManageDepartments = uiState.canManageDepartments,
-                            onEdit = { editingDepartment = department },
-                            onToggleActive = {
-                                viewModel.toggleDepartmentActive(
-                                    departmentId = department.departmentId,
-                                    targetActive = !department.isActive
-                                )
-                            }
+                } else {
+                    MsmpOutlinedButton(
+                        text = "View Organisational Hierarchy & Reporting",
+                        onClick = onOpenHierarchy
+                    )
+
+                    MsmpTextField(
+                        value = uiState.searchQuery,
+                        onValueChange = viewModel::updateSearchQuery,
+                        label = "Search departments, codes, managers, locations...",
+                        leadingIcon = Icons.Outlined.Search
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DepartmentActiveFilter.entries.forEach { filter ->
+                            FilterChip(
+                                selected = uiState.activeFilter == filter,
+                                onClick = { viewModel.updateActiveFilter(filter) },
+                                label = { Text(filter.label) }
+                            )
+                        }
+                    }
+
+                    if (uiState.filteredDepartments.isEmpty()) {
+                        MsmpCard {
+                            Text(
+                                text = "No municipal departments match the selected filters.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = TextSecondary
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "${uiState.filteredDepartments.size} Municipal Unit(s)",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavyPrimary
                         )
+                        uiState.filteredDepartments.forEach { department ->
+                            DepartmentDirectoryCard(
+                                department = department,
+                                canManageDepartments = uiState.canManageDepartments,
+                                onEdit = { editingDepartment = department },
+                                onToggleActive = {
+                                    viewModel.toggleDepartmentActive(
+                                        departmentId = department.departmentId,
+                                        targetActive = !department.isActive
+                                    )
+                                }
+                            )
+                        }
                     }
                 }
 

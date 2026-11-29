@@ -70,6 +70,15 @@ data class InterviewEntity(
     @ColumnInfo(name = "internal_prep_notes")
     val internalPrepNotes: String? = null,
 
+    @ColumnInfo(name = "candidate_response_status", defaultValue = "PENDING")
+    val candidateResponseStatus: String = "PENDING",
+
+    @ColumnInfo(name = "candidate_response_notes")
+    val candidateResponseNotes: String? = null,
+
+    @ColumnInfo(name = "candidate_responded_at_epoch_millis")
+    val candidateRespondedAtEpochMillis: Long? = null,
+
     @ColumnInfo(name = "created_at_epoch_millis")
     val createdAtEpochMillis: Long,
 

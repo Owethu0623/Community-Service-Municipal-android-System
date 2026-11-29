@@ -128,7 +128,7 @@ fun BookingOfficerDashboardScreen(
                 MsmpNoticeBanner(
                     icon = Icons.Outlined.Info,
                     title = "Separation of Duties (Local Prototype)",
-                    message = "Booking Officers approve applications and request demo invoices, while payment verification and final booking confirmation remain restricted to the Finance module (Batch 9).",
+                    message = "Booking Officers approve applications and request demo invoices, while payment verification and final booking confirmation remain restricted to Municipal Finance.",
                     containerColor = AccentBlueSurface,
                     contentColor = NavyPrimary
                 )

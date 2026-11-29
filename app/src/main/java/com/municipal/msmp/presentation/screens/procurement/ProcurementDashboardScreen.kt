@@ -123,7 +123,7 @@ fun ProcurementDashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Module 14 · Municipal Supply Chain & Procurement",
+                            text = "Municipal Supply Chain & Procurement",
                             style = MaterialTheme.typography.labelMedium,
                             color = AccentBlueSoft
                         )
@@ -133,7 +133,7 @@ fun ProcurementDashboardScreen(
                             color = MaterialTheme.colorScheme.onPrimary
                         )
                         Text(
-                            text = "Manage supplier compliance, departmental requisitions, weighted quotation evaluation, authorised Purchase Orders, Goods Receipts into Batch 14 Stores, and Batch 9 Finance handoffs.",
+                            text = "Manage supplier compliance, departmental requisitions, weighted quotation evaluation, authorised Purchase Orders, Goods Receipts into Municipal Stores, and Finance handoffs.",
                             style = MaterialTheme.typography.bodySmall,
                             color = AccentBlueSoft
                         )
@@ -203,7 +203,7 @@ fun ProcurementDashboardScreen(
                             ProcurementTagChip(label = "Total Requests: ${s.totalRequests}")
                             ProcurementTagChip(label = "Completed: ${s.completedCount}")
                             ProcurementTagChip(label = "Pending Supplier Verify: ${s.pendingVerificationSuppliers}")
-                            ProcurementTagChip(label = "Low-Stock Alerts (Batch 14): ${s.lowStockReorderAlertsCount}")
+                            ProcurementTagChip(label = "Low-Stock Alerts (Stores): ${s.lowStockReorderAlertsCount}")
                         }
                     }
 

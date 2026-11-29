@@ -216,7 +216,7 @@ fun FieldTaskDetailScreen(
                             WorkforceTagChip(task.category.displayLabel)
                             WorkforceTagChip("${task.latestProgressPercentage}% Complete")
                             task.linkedMaintenanceReference?.let { ref ->
-                                WorkforceTagChip("Batch 5 Ref $ref", AccentBlueSurface, NavyPrimary)
+                                WorkforceTagChip("Maintenance Ref $ref", AccentBlueSurface, NavyPrimary)
                             }
                             if (task.isDemonstrationData) {
                                 WorkforceTagChip("Demo", AccentBlueSurface, NavyPrimary)

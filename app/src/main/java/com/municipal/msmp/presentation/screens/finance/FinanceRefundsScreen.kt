@@ -176,141 +176,151 @@ fun FinanceRefundsScreen(
             ) {
                 FinancePrototypeBanner()
 
-                uiState.actionSuccessMessage?.let { msg ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.CheckCircleOutline,
-                        title = "Refund Action Recorded",
-                        message = msg,
-                        containerColor = SuccessContainer,
-                        contentColor = SuccessGreen
-                    )
-                }
-                uiState.actionErrorMessage?.let { msg ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = "Refund Notice",
-                        message = msg,
-                        containerColor = ErrorContainer,
-                        contentColor = ErrorRed
-                    )
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.selectedStatus == null,
-                        onClick = { viewModel.selectStatusFilter(null) },
-                        label = { Text("All (${uiState.allRefunds.size})") }
-                    )
-                    RefundStatus.entries.forEach { status ->
-                        val count = uiState.allRefunds.count { it.status == status }
-                        FilterChip(
-                            selected = uiState.selectedStatus == status,
-                            onClick = { viewModel.selectStatusFilter(status) },
-                            label = { Text("${status.displayName} ($count)") }
-                        )
-                    }
-                }
-
                 when {
                     uiState.isLoading -> {
                         MsmpCard { CircularProgressIndicator() }
                     }
-                    uiState.filteredRefunds.isEmpty() -> {
-                        MsmpCard {
-                            MsmpNoticeBanner(
-                                icon = Icons.Outlined.ReceiptLong,
-                                title = "No Refund Requests",
-                                message = "No refund requests match the selected status filter.",
-                                containerColor = AccentBlueSurface,
-                                contentColor = NavyPrimary
-                            )
-                        }
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.ErrorOutline,
+                            title = "Access Denied",
+                            message = "Municipal refund records are restricted to active Finance Officers and read-only Auditors.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
                     }
                     else -> {
-                        uiState.filteredRefunds.forEach { refund ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(16.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        uiState.actionSuccessMessage?.let { msg ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.CheckCircleOutline,
+                                title = "Refund Action Recorded",
+                                message = msg,
+                                containerColor = SuccessContainer,
+                                contentColor = SuccessGreen
+                            )
+                        }
+                        uiState.actionErrorMessage?.let { msg ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.ErrorOutline,
+                                title = "Refund Notice",
+                                message = msg,
+                                containerColor = ErrorContainer,
+                                contentColor = ErrorRed
+                            )
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = uiState.selectedStatus == null,
+                                onClick = { viewModel.selectStatusFilter(null) },
+                                label = { Text("All (${uiState.allRefunds.size})") }
+                            )
+                            RefundStatus.entries.forEach { status ->
+                                val count = uiState.allRefunds.count { it.status == status }
+                                FilterChip(
+                                    selected = uiState.selectedStatus == status,
+                                    onClick = { viewModel.selectStatusFilter(status) },
+                                    label = { Text("${status.displayName} ($count)") }
+                                )
+                            }
+                        }
+
+                        if (uiState.filteredRefunds.isEmpty()) {
+                            MsmpCard {
+                                MsmpNoticeBanner(
+                                    icon = Icons.Outlined.ReceiptLong,
+                                    title = "No Refund Requests",
+                                    message = "No refund requests match the selected status filter.",
+                                    containerColor = AccentBlueSurface,
+                                    contentColor = NavyPrimary
+                                )
+                            }
+                        } else {
+                            uiState.filteredRefunds.forEach { refund ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = MaterialTheme.shapes.large,
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text(
-                                            text = refund.refundReference,
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = NavyPrimary
-                                        )
-                                        RefundStatusBadge(status = refund.status)
-                                    }
-                                    FinanceDetailRow("Refund Amount", formatCurrencyCents(refund.amountCents), valueColor = NavyPrimary)
-                                    FinanceDetailRow("Original Payment", "${refund.paymentReference} (${formatCurrencyCents(refund.originalPaymentAmountCents)})")
-                                    FinanceDetailRow("Invoice", refund.invoiceNumber)
-                                    FinanceDetailRow("Reason", refund.reason)
-                                    FinanceDetailRow("Requested", dateFormat.format(Date(refund.requestedAtEpochMillis)))
-                                    refund.reviewNotes?.let { FinanceDetailRow("Review Notes", it) }
-                                    refund.processingReference?.let { procRef ->
-                                        FinanceDetailRow(
-                                            "Simulated Processing Ref",
-                                            "$procRef (No live transfer)",
-                                            valueColor = SuccessGreen
-                                        )
-                                    }
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        MsmpOutlinedButton(
-                                            text = "View Invoice",
-                                            onClick = { onOpenInvoiceDetail(refund.invoiceId) },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        if (refund.status == RefundStatus.APPROVED) {
-                                            MsmpPrimaryButton(
-                                                text = "Process (Sim.)",
-                                                isLoading = uiState.isSubmittingAction,
-                                                onClick = { processTarget = refund },
-                                                modifier = Modifier.weight(1f)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = refund.refundReference,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = NavyPrimary
+                                            )
+                                            RefundStatusBadge(status = refund.status)
+                                        }
+                                        FinanceDetailRow("Refund Amount", formatCurrencyCents(refund.amountCents), valueColor = NavyPrimary)
+                                        FinanceDetailRow("Original Payment", "${refund.paymentReference} (${formatCurrencyCents(refund.originalPaymentAmountCents)})")
+                                        FinanceDetailRow("Invoice", refund.invoiceNumber)
+                                        FinanceDetailRow("Reason", refund.reason)
+                                        FinanceDetailRow("Requested", dateFormat.format(Date(refund.requestedAtEpochMillis)))
+                                        refund.reviewNotes?.let { FinanceDetailRow("Review Notes", it) }
+                                        refund.processingReference?.let { procRef ->
+                                            FinanceDetailRow(
+                                                "Simulated Processing Ref",
+                                                "$procRef (No live transfer)",
+                                                valueColor = SuccessGreen
                                             )
                                         }
-                                    }
-                                    if (refund.status == RefundStatus.REQUESTED) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            MsmpPrimaryButton(
-                                                text = "Approve",
-                                                isLoading = uiState.isSubmittingAction,
-                                                onClick = { reviewTarget = refund to true },
-                                                modifier = Modifier.weight(1f)
-                                            )
                                             MsmpOutlinedButton(
-                                                text = "Reject",
-                                                enabled = !uiState.isSubmittingAction,
-                                                onClick = { reviewTarget = refund to false },
+                                                text = "View Invoice",
+                                                onClick = { onOpenInvoiceDetail(refund.invoiceId) },
                                                 modifier = Modifier.weight(1f)
                                             )
+                                            if (uiState.canMutateFinance && refund.status == RefundStatus.APPROVED) {
+                                                MsmpPrimaryButton(
+                                                    text = "Process (Sim.)",
+                                                    isLoading = uiState.isSubmittingAction,
+                                                    onClick = { processTarget = refund },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
                                         }
+                                        if (uiState.canMutateFinance && refund.status == RefundStatus.REQUESTED) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                MsmpPrimaryButton(
+                                                    text = "Approve",
+                                                    isLoading = uiState.isSubmittingAction,
+                                                    onClick = { reviewTarget = refund to true },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                MsmpOutlinedButton(
+                                                    text = "Reject",
+                                                    enabled = !uiState.isSubmittingAction,
+                                                    onClick = { reviewTarget = refund to false },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
+                                        Text(
+                                            text = "Demonstration prototype: refund workflow records audit history locally without transferring funds.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextMuted
+                                        )
                                     }
-                                    Text(
-                                        text = "Demonstration prototype: refund workflow records audit history locally without transferring funds.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextMuted
-                                    )
                                 }
                             }
                         }

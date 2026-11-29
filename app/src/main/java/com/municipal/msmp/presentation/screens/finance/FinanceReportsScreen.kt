@@ -90,69 +90,80 @@ fun FinanceReportsScreen(
             ) {
                 FinancePrototypeBanner()
 
-                MsmpCard {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.Assessment, contentDescription = null, tint = NavyPrimary)
-                        Text(
-                            text = "Date Range Filter",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NavyPrimary
-                        )
-                    }
-                    Text(
-                        text = "Reporting Period: ${formatEpochDay(uiState.fromEpochDay)} to ${formatEpochDay(uiState.toEpochDay)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        FilterChip(
-                            selected = uiState.fromEpochDay == today && uiState.toEpochDay == today,
-                            onClick = { viewModel.applyRangePresetDays(0L) },
-                            label = { Text("Today") }
-                        )
-                        FilterChip(
-                            selected = daysSpan == 7L,
-                            onClick = { viewModel.applyRangePresetDays(7L) },
-                            label = { Text("Last 7 Days") }
-                        )
-                        FilterChip(
-                            selected = daysSpan == 30L,
-                            onClick = { viewModel.applyRangePresetDays(30L) },
-                            label = { Text("Last 30 Days") }
-                        )
-                        FilterChip(
-                            selected = uiState.fromEpochDay == LocalDate.now().withDayOfYear(1).toEpochDay(),
-                            onClick = viewModel::applyYearToDate,
-                            label = { Text("Year to Date") }
-                        )
-                    }
-                }
-
-                uiState.errorMessage?.let { msg ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = "Report Unavailable",
-                        message = msg,
-                        containerColor = ErrorContainer,
-                        contentColor = ErrorRed
-                    )
-                }
-
                 when {
                     uiState.isLoading -> {
                         MsmpCard { CircularProgressIndicator() }
                     }
 
-                    uiState.report != null -> {
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.ErrorOutline,
+                            title = "Access Denied",
+                            message = uiState.errorMessage ?: "Financial reports are restricted to active Finance Officers and read-only Auditors.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
+                    }
+
+                    else -> {
+                        MsmpCard {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(Icons.Outlined.Assessment, contentDescription = null, tint = NavyPrimary)
+                                Text(
+                                    text = "Date Range Filter",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NavyPrimary
+                                )
+                            }
+                            Text(
+                                text = "Reporting Period: ${formatEpochDay(uiState.fromEpochDay)} to ${formatEpochDay(uiState.toEpochDay)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilterChip(
+                                    selected = uiState.fromEpochDay == today && uiState.toEpochDay == today,
+                                    onClick = { viewModel.applyRangePresetDays(0L) },
+                                    label = { Text("Today") }
+                                )
+                                FilterChip(
+                                    selected = daysSpan == 7L,
+                                    onClick = { viewModel.applyRangePresetDays(7L) },
+                                    label = { Text("Last 7 Days") }
+                                )
+                                FilterChip(
+                                    selected = daysSpan == 30L,
+                                    onClick = { viewModel.applyRangePresetDays(30L) },
+                                    label = { Text("Last 30 Days") }
+                                )
+                                FilterChip(
+                                    selected = uiState.fromEpochDay == LocalDate.now().withDayOfYear(1).toEpochDay(),
+                                    onClick = viewModel::applyYearToDate,
+                                    label = { Text("Year to Date") }
+                                )
+                            }
+                        }
+
+                        uiState.errorMessage?.let { msg ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.ErrorOutline,
+                                title = "Report Unavailable",
+                                message = msg,
+                                containerColor = ErrorContainer,
+                                contentColor = ErrorRed
+                            )
+                        }
+
+                        if (uiState.report != null) {
                         val rep = uiState.report!!
                         val cards = listOf(
                             Triple("Invoiced in Period", formatCurrencyCents(rep.invoicedTotalCents), "${rep.invoicedCount} invoice(s)"),
@@ -277,6 +288,7 @@ fun FinanceReportsScreen(
                                     }
                                 }
                             }
+                        }
                         }
                     }
                 }

@@ -108,6 +108,14 @@ fun OrganisationHierarchyScreen(
                     ) {
                         CircularProgressIndicator()
                     }
+                } else if (!uiState.hasAccess) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Denied",
+                        message = "Organisational structure views are restricted to active municipal staff accounts.",
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
+                    )
                 } else {
                     val s = uiState.overview
                     OperationalKpiGrid(
@@ -127,11 +135,13 @@ fun OrganisationHierarchyScreen(
                             onClick = { viewModel.setShowTransfersFeed(false) },
                             label = { Text("Department Hierarchy") }
                         )
-                        FilterChip(
-                            selected = uiState.showTransfersFeed,
-                            onClick = { viewModel.setShowTransfersFeed(true) },
-                            label = { Text("Transfers & Promotions (${uiState.transfers.size})") }
-                        )
+                        if (uiState.canViewHrTransfers) {
+                            FilterChip(
+                                selected = uiState.showTransfersFeed,
+                                onClick = { viewModel.setShowTransfersFeed(true) },
+                                label = { Text("Transfers & Promotions (${uiState.transfers.size})") }
+                            )
+                        }
                     }
 
                     if (!uiState.showTransfersFeed) {

@@ -15,8 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.EventAvailable
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Refresh
@@ -42,6 +44,7 @@ import com.municipal.msmp.presentation.components.MsmpOutlinedButton
 import com.municipal.msmp.presentation.components.MsmpPrimaryButton
 import com.municipal.msmp.presentation.components.MsmpTopBar
 import com.municipal.msmp.presentation.theme.AccentBlueSoft
+import com.municipal.msmp.presentation.theme.AccentBlueSurface
 import com.municipal.msmp.presentation.theme.ErrorContainer
 import com.municipal.msmp.presentation.theme.ErrorRed
 import com.municipal.msmp.presentation.theme.NavyPrimary
@@ -160,7 +163,24 @@ fun FinanceDashboardScreen(
                             Text("Calculating figures from stored Room records...", color = TextSecondary)
                         }
                     }
+                } else if (!uiState.hasAccess) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Denied",
+                        message = "Municipal Finance records are restricted to active Finance Officers and read-only Auditors.",
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
+                    )
                 } else {
+                    if (!uiState.canMutateFinance) {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.Info,
+                            title = "Read-Only Auditor View",
+                            message = "Inspect financial figures, payment verification queues, and revenue reports without mutation privileges.",
+                            containerColor = AccentBlueSurface,
+                            contentColor = NavyPrimary
+                        )
+                    }
                     val s = uiState.stats
                     val statCards = listOf(
                         Triple("Total Invoices", s.totalInvoices.toString(), "${s.draftInvoices} drafts · ${s.paidInvoices} paid"),
@@ -224,11 +244,13 @@ fun FinanceDashboardScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        MsmpOutlinedButton(
-                            text = "Create Invoice",
-                            onClick = { onOpenCreateInvoice(null) },
-                            modifier = Modifier.weight(1f)
-                        )
+                        if (uiState.canMutateFinance) {
+                            MsmpOutlinedButton(
+                                text = "Create Invoice",
+                                onClick = { onOpenCreateInvoice(null) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
                         MsmpOutlinedButton(
                             text = "Refunds (${uiState.stats.refundRequestsPendingCount})",
                             onClick = onOpenRefunds,
@@ -240,11 +262,11 @@ fun FinanceDashboardScreen(
                         onClick = onOpenReports
                     )
                     MsmpOutlinedButton(
-                        text = "Capital Project Financials (Mod 12)",
+                        text = "Capital Project Financials",
                         onClick = onOpenProjectFinancials
                     )
                     MsmpOutlinedButton(
-                        text = "Procurement Payables Prep (Mod 14)",
+                        text = "Procurement Payables Prep",
                         onClick = onOpenProcurementPayables
                     )
                 }
@@ -269,11 +291,19 @@ fun FinanceDashboardScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
-                    } else {
+                    } else if (uiState.canMutateFinance) {
                         uiState.approvedBookingsAwaitingInvoice.take(5).forEach { (bookingId, label) ->
                             MsmpOutlinedButton(
                                 text = "Invoice: $label",
                                 onClick = { onOpenCreateInvoice(bookingId) }
+                            )
+                        }
+                    } else {
+                        uiState.approvedBookingsAwaitingInvoice.take(5).forEach { (_, label) ->
+                            Text(
+                                text = "• $label",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextSecondary
                             )
                         }
                     }
@@ -339,6 +369,7 @@ fun FinanceDashboardScreen(
                             onClick = onOpenRefunds
                         )
                     }
+                }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

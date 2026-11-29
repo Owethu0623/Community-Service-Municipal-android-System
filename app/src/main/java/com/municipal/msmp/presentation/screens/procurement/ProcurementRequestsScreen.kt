@@ -223,7 +223,7 @@ fun ProcurementRequestsScreen(
         var description by remember {
             mutableStateOf(
                 if (uiState.prefillFromReorderItems.isNotEmpty()) {
-                    "Replenishment requisition prepared from Batch 14 low-stock reorder alert."
+                    "Replenishment requisition prepared from Stores low-stock reorder alert."
                 } else {
                     ""
                 }
@@ -319,7 +319,7 @@ fun ProcurementRequestsScreen(
                                 value = selectedInvItem?.let { "${it.itemCode} · ${it.name}" } ?: "Select Store Item (Optional)",
                                 onValueChange = {},
                                 readOnly = true,
-                                label = { Text("Link Batch 14 Inventory Item (Optional)") },
+                                label = { Text("Link Stores Inventory Item (Optional)") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(invExpanded) },
                                 modifier = Modifier.menuAnchor().fillMaxWidth()
                             )

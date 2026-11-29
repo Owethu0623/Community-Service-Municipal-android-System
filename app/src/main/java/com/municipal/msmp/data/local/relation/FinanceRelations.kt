@@ -3,6 +3,7 @@ package com.municipal.msmp.data.local.relation
 import androidx.room.Embedded
 import androidx.room.Relation
 import com.municipal.msmp.data.local.entity.FinancialTransactionEntity
+import com.municipal.msmp.data.local.entity.InvoiceCreditNoteEntity
 import com.municipal.msmp.data.local.entity.InvoiceEntity
 import com.municipal.msmp.data.local.entity.InvoiceLineItemEntity
 import com.municipal.msmp.data.local.entity.PaymentEntity
@@ -66,7 +67,13 @@ data class InvoiceWithDetails(
         parentColumn = "invoiceId",
         entityColumn = "invoice_id"
     )
-    val transactions: List<FinancialTransactionEntity>
+    val transactions: List<FinancialTransactionEntity>,
+
+    @Relation(
+        parentColumn = "invoiceId",
+        entityColumn = "invoice_id"
+    )
+    val creditNotes: List<InvoiceCreditNoteEntity>
 )
 
 data class RefundRequestWithDetails(

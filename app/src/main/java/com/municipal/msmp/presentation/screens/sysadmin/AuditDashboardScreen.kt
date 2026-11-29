@@ -60,6 +60,7 @@ fun AuditDashboardScreen(
     onOpenAuditAndSecurityLogs: () -> Unit,
     onOpenSecurityReview: () -> Unit,
     onOpenComplianceRiskPerformance: () -> Unit,
+    onOpenFinanceReports: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenDocuments: () -> Unit,
@@ -199,6 +200,10 @@ fun AuditDashboardScreen(
                         MsmpOutlinedButton(
                             text = "Compliance, Risk & Performance Assurance",
                             onClick = onOpenComplianceRiskPerformance
+                        )
+                        MsmpOutlinedButton(
+                            text = "Finance Revenue & Outstanding Reports (Read-Only)",
+                            onClick = onOpenFinanceReports
                         )
                     }
 

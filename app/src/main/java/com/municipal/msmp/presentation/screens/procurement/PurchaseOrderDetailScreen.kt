@@ -234,7 +234,7 @@ fun PurchaseOrderDetailScreen(
                             ProcurementPolicy.canPrepareFinanceHandoff(actor.roleCodes)
                         ) {
                             MsmpOutlinedButton(
-                                text = "Prepare Accepted Invoice for Batch 9 Finance",
+                                text = "Prepare Accepted Invoice for Municipal Finance",
                                 onClick = {
                                     viewModel.clearFeedback()
                                     showFinanceHandoffDialog = true
@@ -244,7 +244,7 @@ fun PurchaseOrderDetailScreen(
                         if (po.financeHandoffStatus == FinanceHandoffStatus.PREPARED_FOR_FINANCE) {
                             MsmpNoticeBanner(
                                 icon = Icons.Outlined.CheckCircle,
-                                title = "Prepared for Batch 9 Finance (${po.supplierInvoiceNumber ?: "Recorded"})",
+                                title = "Prepared for Municipal Finance (${po.supplierInvoiceNumber ?: "Recorded"})",
                                 message = "Amount: ${ProcurementPolicy.formatCurrencyCents(po.supplierInvoiceAmountCents ?: 0L)} · Finance Audit Ref: #FIN-AUD-${po.financeAuditId ?: 0} · ${po.financeNotes ?: ""}",
                                 containerColor = SuccessContainer,
                                 contentColor = SuccessGreen
@@ -287,7 +287,7 @@ fun PurchaseOrderDetailScreen(
                                     ProcurementTagChip(label = "Remaining: ${ProcurementPolicy.formatQuantity(item.remainingQuantity, item.unitOfMeasurement)}")
                                     if (item.inventoryItemId != null) {
                                         ProcurementTagChip(
-                                            label = "Batch 14 Stores Item #${item.inventoryItemId}",
+                                            label = "Stores Item #${item.inventoryItemId}",
                                             backgroundColor = AccentBlueSurface,
                                             textColor = NavyPrimary
                                         )
@@ -391,7 +391,7 @@ fun PurchaseOrderDetailScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Only ACCEPTED quantities are posted into Batch 14 Inventory.",
+                        text = "Only ACCEPTED quantities are posted into Stores Inventory.",
                         style = MaterialTheme.typography.labelSmall,
                         color = NavyPrimary
                     )
@@ -478,7 +478,7 @@ fun PurchaseOrderDetailScreen(
 
         AlertDialog(
             onDismissRequest = { showFinanceHandoffDialog = false },
-            title = { Text("Prepare for Batch 9 Finance", fontWeight = FontWeight.Bold) },
+            title = { Text("Prepare for Municipal Finance", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

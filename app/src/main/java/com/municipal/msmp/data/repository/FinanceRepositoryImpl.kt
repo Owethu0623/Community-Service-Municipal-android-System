@@ -9,6 +9,7 @@ import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.BookingStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.FinanceAuditEntity
 import com.municipal.msmp.data.local.entity.FinancialTransactionEntity
+import com.municipal.msmp.data.local.entity.InvoiceCreditNoteEntity
 import com.municipal.msmp.data.local.entity.InvoiceEntity
 import com.municipal.msmp.data.local.entity.InvoiceLineItemEntity
 import com.municipal.msmp.data.local.entity.PaymentEntity
@@ -20,17 +21,21 @@ import com.municipal.msmp.data.local.relation.PaymentWithDetails
 import com.municipal.msmp.data.local.relation.RefundRequestWithDetails
 import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AuditActionType
+import com.municipal.msmp.domain.model.AuthenticatedUser
 import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.BookingConfirmationStatus
 import com.municipal.msmp.domain.model.BookingPaymentStatus
 import com.municipal.msmp.domain.model.CreateInvoiceInput
 import com.municipal.msmp.domain.model.FinanceActionResult
+import com.municipal.msmp.domain.model.FinanceCrossModuleSummary
 import com.municipal.msmp.domain.model.FinanceCustomerOption
 import com.municipal.msmp.domain.model.FinanceDashboardStats
+import com.municipal.msmp.domain.model.FinanceHandoffStatus
 import com.municipal.msmp.domain.model.FinanceInvoiceResult
 import com.municipal.msmp.domain.model.FinancePaymentResult
 import com.municipal.msmp.domain.model.FinanceReportSnapshot
 import com.municipal.msmp.domain.model.FinancialTransactionItem
+import com.municipal.msmp.domain.model.InvoiceCreditNoteItem
 import com.municipal.msmp.domain.model.InvoiceDetail
 import com.municipal.msmp.domain.model.InvoiceLineItem
 import com.municipal.msmp.domain.model.InvoiceLineItemType
@@ -41,10 +46,14 @@ import com.municipal.msmp.domain.model.PaymentMethod
 import com.municipal.msmp.domain.model.PaymentProofItem
 import com.municipal.msmp.domain.model.PaymentVerificationRecord
 import com.municipal.msmp.domain.model.PaymentVerificationStatus
+import com.municipal.msmp.domain.model.PreparedProcurementPayableItem
+import com.municipal.msmp.domain.model.ProjectExpenditureFinanceItem
 import com.municipal.msmp.domain.model.RecordPaymentInput
 import com.municipal.msmp.domain.model.RefundRequestDetail
 import com.municipal.msmp.domain.model.RefundRequestSummary
 import com.municipal.msmp.domain.model.RefundStatus
+import com.municipal.msmp.domain.model.SecurityEventType
+import com.municipal.msmp.domain.model.SecuritySeverity
 import com.municipal.msmp.domain.model.UserRoleType
 import com.municipal.msmp.domain.model.calculateInvoiceTotals
 import com.municipal.msmp.domain.model.formatCurrencyCents
@@ -56,6 +65,8 @@ import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -70,8 +81,10 @@ class FinanceRepositoryImpl(
         return combine(
             dao.observeAllInvoicesWithDetails(),
             dao.observeAllPaymentsWithDetails(),
-            dao.observeAllRefundRequestsWithDetails()
-        ) { invoices, payments, refunds ->
+            dao.observeAllRefundRequestsWithDetails(),
+            database.procurementDao().observeAllPurchaseOrdersWithDetails(),
+            database.projectDao().observeAllProjectsWithDetails()
+        ) { invoices, payments, refunds, purchaseOrders, projects ->
             val domainInvoices = invoices.map { it.toDomain() }
             val domainPayments = payments.map { it.toDomain() }
             val domainRefunds = refunds.map { it.toDomain() }
@@ -91,6 +104,12 @@ class FinanceRepositoryImpl(
 
             val verifiedTotal = verifiedPayments.sumOf { it.amountCents }
             val refundedTotal = processedRefunds.sumOf { it.amountCents }
+            val allCreditNotes = domainInvoices.flatMap { it.creditNotes }
+
+            val preparedPos = purchaseOrders.filter {
+                it.purchaseOrder.financeHandoffStatus == FinanceHandoffStatus.PREPARED_FOR_FINANCE.code
+            }
+            val allProjectExpenditures = projects.flatMap { it.expenditures }
 
             FinanceDashboardStats(
                 totalInvoices = domainInvoices.size,
@@ -109,7 +128,15 @@ class FinanceRepositoryImpl(
                 refundRequestsPendingCount = pendingRefunds.size,
                 processedRefundsCount = processedRefunds.size,
                 processedRefundsTotalCents = refundedTotal,
-                netRecordedRevenueCents = verifiedTotal - refundedTotal
+                netRecordedRevenueCents = verifiedTotal - refundedTotal,
+                creditNotesIssuedCount = allCreditNotes.size,
+                creditNotesTotalCents = allCreditNotes.sumOf { it.amountCents },
+                preparedProcurementPayablesCount = preparedPos.size,
+                preparedProcurementPayablesTotalCents = preparedPos.sumOf {
+                    it.purchaseOrder.supplierInvoiceAmountCents ?: it.purchaseOrder.totalAmountCents
+                },
+                projectExpendituresCount = allProjectExpenditures.size,
+                projectExpendituresTotalCents = allProjectExpenditures.sumOf { it.amountCents }
             )
         }.flowOn(Dispatchers.IO)
     }
@@ -195,6 +222,79 @@ class FinanceRepositoryImpl(
                 it.booking.bookingId to
                     "${it.booking.bookingReference} · ${it.booking.facilityNameSnapshot} (${it.booking.applicantName})"
             }
+    }
+
+    override fun observeDashboardStatsForActor(
+        actor: AuthenticatedUser?,
+        todayEpochDay: Long
+    ): Flow<FinanceDashboardStats> = flow {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) {
+            emit(FinanceDashboardStats())
+            return@flow
+        }
+        emitAll(observeDashboardStats(todayEpochDay))
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeAllInvoicesForActor(actor: AuthenticatedUser?): Flow<List<InvoiceDetail>> = flow {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeAllInvoices())
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeInvoiceDetailForActor(
+        actor: AuthenticatedUser?,
+        invoiceId: Long
+    ): Flow<InvoiceDetail?> = flow {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) {
+            emit(null)
+            return@flow
+        }
+        emitAll(observeInvoiceDetail(invoiceId))
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeAllPaymentsForActor(actor: AuthenticatedUser?): Flow<List<PaymentDetail>> = flow {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeAllPayments())
+    }.flowOn(Dispatchers.IO)
+
+    override fun observePaymentDetailForActor(
+        actor: AuthenticatedUser?,
+        paymentId: Long
+    ): Flow<PaymentDetail?> = flow {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) {
+            emit(null)
+            return@flow
+        }
+        emitAll(observePaymentDetail(paymentId))
+    }.flowOn(Dispatchers.IO)
+
+    override fun observeAllRefundRequestsForActor(
+        actor: AuthenticatedUser?
+    ): Flow<List<RefundRequestDetail>> = flow {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) {
+            emit(emptyList())
+            return@flow
+        }
+        emitAll(observeAllRefundRequests())
+    }.flowOn(Dispatchers.IO)
+
+    override suspend fun listCustomerOptionsForActor(
+        actor: AuthenticatedUser?
+    ): List<FinanceCustomerOption> = withContext(Dispatchers.IO) {
+        if (actor == null || !hasFinanceOfficerRole(actor.userId)) return@withContext emptyList()
+        listCustomerOptions()
+    }
+
+    override suspend fun getApprovedBookingsAwaitingInvoiceForActor(
+        actor: AuthenticatedUser?
+    ): List<Pair<Long, String>> = withContext(Dispatchers.IO) {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) return@withContext emptyList()
+        getApprovedBookingsAwaitingInvoice()
     }
 
     override suspend fun createOrUpdateInvoice(
@@ -569,6 +669,195 @@ class FinanceRepositoryImpl(
         }
         FinanceActionResult.Success("Invoice ${invoice.invoiceNumber} cancelled.")
     }
+
+    override suspend fun issueCreditNoteOrReversal(
+        invoiceId: Long,
+        actingUserId: Long,
+        amountCents: Long,
+        reason: String
+    ): FinanceActionResult = withContext(Dispatchers.IO) {
+        if (!hasFinanceOfficerRole(actingUserId)) {
+            recordRbacDenial(
+                actingUserId,
+                "ISSUE_CREDIT_NOTE",
+                "Blocked unauthorized user #$actingUserId from issuing credit note on invoice #$invoiceId."
+            )
+            return@withContext FinanceActionResult.Failure(
+                "Only authorized Finance Officers may issue credit notes or invoice reversals."
+            )
+        }
+        ValidationUtils.validateFinanceReason(reason, "Credit note reason")?.let {
+            return@withContext FinanceActionResult.Failure(it)
+        }
+        if (amountCents <= 0L) {
+            return@withContext FinanceActionResult.Failure("Credit note amount must be greater than zero.")
+        }
+
+        val dao = database.financeDao()
+        val invoice = dao.getInvoiceById(invoiceId)
+            ?: return@withContext FinanceActionResult.Failure("Invoice not found.")
+        val storedStatus = InvoiceStatus.fromCode(invoice.status)
+        if (storedStatus == InvoiceStatus.DRAFT || storedStatus == InvoiceStatus.CANCELLED) {
+            return@withContext FinanceActionResult.Failure(
+                "Credit notes cannot be issued on an invoice in ${storedStatus.displayName} status."
+            )
+        }
+        val existingCredits = dao.getCreditNotesForInvoice(invoiceId)
+        val alreadyCredited = existingCredits.sumOf { it.amountCents }
+        val maxCreditable = (invoice.totalCents - alreadyCredited).coerceAtLeast(0L)
+        if (amountCents > maxCreditable) {
+            return@withContext FinanceActionResult.Failure(
+                "Credit note amount (${formatCurrencyCents(amountCents)}) exceeds remaining uncredited total (${formatCurrencyCents(maxCreditable)})."
+            )
+        }
+
+        val payments = dao.getPaymentsForInvoice(invoiceId)
+        val paidVerifiedCents = payments
+            .filter { it.verificationStatus == PaymentVerificationStatus.VERIFIED.code }
+            .sumOf { it.amountCents }
+
+        val newCreditedTotal = alreadyCredited + amountCents
+        val collectibleTotal = (invoice.totalCents - newCreditedTotal).coerceAtLeast(0L)
+        val newOutstanding = (collectibleTotal - paidVerifiedCents).coerceAtLeast(0L)
+        val newOverpayment = (paidVerifiedCents - collectibleTotal).coerceAtLeast(0L)
+        val isFullReversal = collectibleTotal == 0L
+        val nextStatus = when {
+            isFullReversal && paidVerifiedCents == 0L -> InvoiceStatus.CANCELLED
+            newOutstanding == 0L && paidVerifiedCents > 0L -> InvoiceStatus.PAID
+            paidVerifiedCents > 0L -> InvoiceStatus.PARTIALLY_PAID
+            else -> InvoiceStatus.ISSUED
+        }
+
+        val now = System.currentTimeMillis()
+        val today = LocalDate.now()
+        val cleanReason = reason.trim()
+        var creditNoteNo = ""
+
+        database.withTransaction {
+            val cnSeq = (dao.getMaxCreditNoteId() ?: 0L) + 1L
+            creditNoteNo = String.format(Locale.US, "CN-%04d-%05d", today.year, cnSeq)
+            val cnId = dao.insertCreditNote(
+                InvoiceCreditNoteEntity(
+                    creditNoteNumber = creditNoteNo,
+                    invoiceId = invoice.invoiceId,
+                    amountCents = amountCents,
+                    reason = cleanReason,
+                    isFullReversal = isFullReversal,
+                    createdByUserId = actingUserId,
+                    isDemonstrationData = false,
+                    createdAtEpochMillis = now
+                )
+            )
+            dao.updateInvoice(
+                invoice.copy(
+                    outstandingBalanceCents = newOutstanding,
+                    overpaymentCents = newOverpayment,
+                    status = nextStatus.code,
+                    cancellationReason = if (nextStatus == InvoiceStatus.CANCELLED) {
+                        "Full reversal via $creditNoteNo: $cleanReason"
+                    } else {
+                        invoice.cancellationReason
+                    },
+                    cancelledByUserId = if (nextStatus == InvoiceStatus.CANCELLED) actingUserId else invoice.cancelledByUserId,
+                    cancelledAtEpochMillis = if (nextStatus == InvoiceStatus.CANCELLED) now else invoice.cancelledAtEpochMillis,
+                    updatedAtEpochMillis = now
+                )
+            )
+            val txnSeq = (dao.getMaxTransactionId() ?: 0L) + 1L
+            dao.insertFinancialTransaction(
+                FinancialTransactionEntity(
+                    transactionReference = generateUniqueTransactionReference(today.year, txnSeq),
+                    invoiceId = invoice.invoiceId,
+                    entryType = if (isFullReversal) "CREDIT_NOTE_FULL_REVERSAL" else "CREDIT_NOTE_PARTIAL",
+                    debitCredit = "CREDIT",
+                    amountCents = amountCents,
+                    description = "Credit note $creditNoteNo against ${invoice.invoiceNumber}: $cleanReason",
+                    recordedByUserId = actingUserId,
+                    occurredAtEpochDay = today.toEpochDay(),
+                    occurredAtEpochMillis = now
+                )
+            )
+            dao.insertAuditLog(
+                FinanceAuditEntity(
+                    entityType = "CREDIT_NOTE",
+                    entityId = cnId,
+                    action = "CREDIT_NOTE_ISSUED",
+                    actorUserId = actingUserId,
+                    actorRoleCode = UserRoleType.FINANCE_OFFICER.roleCode,
+                    summary = "Issued credit note $creditNoteNo (${formatCurrencyCents(amountCents)}) for ${invoice.invoiceNumber}",
+                    details = "FullReversal=$isFullReversal; NewOutstanding=${formatCurrencyCents(newOutstanding)}; Reason=$cleanReason",
+                    createdAtEpochMillis = now
+                )
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = actingUserId,
+                actionType = AuditActionType.RECORD_CREATED,
+                moduleCode = "MOD_07_FINANCE",
+                recordReference = creditNoteNo,
+                summary = "Issued formal credit note $creditNoteNo for ${invoice.invoiceNumber}",
+                details = "Amount=${formatCurrencyCents(amountCents)}; Reason=$cleanReason",
+                targetUserId = invoice.citizenUserId,
+                timestampEpochMillis = now
+            )
+        }
+
+        FinanceActionResult.Success(
+            "Credit note $creditNoteNo issued for ${formatCurrencyCents(amountCents)}. Original invoice ledger history preserved."
+        )
+    }
+
+    override fun observeCrossModuleFinanceSummaryForActor(
+        actor: AuthenticatedUser?
+    ): Flow<FinanceCrossModuleSummary> = flow {
+        if (actor == null || !hasFinanceReadAccess(actor.userId)) {
+            emit(FinanceCrossModuleSummary())
+            return@flow
+        }
+        emitAll(
+            combine(
+                database.procurementDao().observeAllPurchaseOrdersWithDetails(),
+                database.projectDao().observeAllProjectsWithDetails()
+            ) { purchaseOrders, projects ->
+                val preparedPos = purchaseOrders.filter {
+                    it.purchaseOrder.financeHandoffStatus == FinanceHandoffStatus.PREPARED_FOR_FINANCE.code
+                }.map { poRel ->
+                    PreparedProcurementPayableItem(
+                        purchaseOrderId = poRel.purchaseOrder.purchaseOrderId,
+                        poNumber = poRel.purchaseOrder.poNumber,
+                        supplierName = poRel.supplier?.name ?: "Supplier #${poRel.purchaseOrder.supplierId}",
+                        supplierInvoiceNumber = poRel.purchaseOrder.supplierInvoiceNumber,
+                        totalAmountCents = poRel.purchaseOrder.supplierInvoiceAmountCents
+                            ?: poRel.purchaseOrder.totalAmountCents,
+                        financeHandoffNotes = poRel.purchaseOrder.financeNotes,
+                        linkedInvoiceNumber = null
+                    )
+                }
+                val projectExpenditures = projects.flatMap { proj ->
+                    proj.expenditures.map { exp ->
+                        ProjectExpenditureFinanceItem(
+                            expenditureId = exp.expenditureId,
+                            expenditureReference = exp.expenditureReference,
+                            projectId = exp.projectId,
+                            description = exp.description,
+                            amountCents = exp.amountCents,
+                            categoryCode = exp.categoryCode,
+                            approvalReference = exp.approvalReference,
+                            incurredEpochDay = exp.incurredEpochDay
+                        )
+                    }
+                }.sortedByDescending { it.incurredEpochDay }
+                FinanceCrossModuleSummary(
+                    preparedPurchaseOrdersCount = preparedPos.size,
+                    preparedPurchaseOrdersTotalCents = preparedPos.sumOf { it.totalAmountCents },
+                    preparedPoItems = preparedPos,
+                    projectExpendituresCount = projectExpenditures.size,
+                    projectExpendituresTotalCents = projectExpenditures.sumOf { it.amountCents },
+                    recentProjectExpenditures = projectExpenditures.take(10)
+                )
+            }
+        )
+    }.flowOn(Dispatchers.IO)
 
     override suspend fun generateInvoiceForApprovedBooking(
         bookingId: Long,
@@ -1001,8 +1290,10 @@ class FinanceRepositoryImpl(
                 val newPaidVerified = allPayments
                     .filter { it.verificationStatus == PaymentVerificationStatus.VERIFIED.code }
                     .sumOf { it.amountCents }
-                val newOutstanding = (invoice.totalCents - newPaidVerified).coerceAtLeast(0L)
-                val newTotalOverpayment = (newPaidVerified - invoice.totalCents).coerceAtLeast(0L)
+                val totalCredited = dao.getCreditNotesForInvoice(invoice.invoiceId).sumOf { it.amountCents }
+                val collectibleTotal = (invoice.totalCents - totalCredited).coerceAtLeast(0L)
+                val newOutstanding = (collectibleTotal - newPaidVerified).coerceAtLeast(0L)
+                val newTotalOverpayment = (newPaidVerified - collectibleTotal).coerceAtLeast(0L)
                 val newInvoiceStatus = if (newOutstanding == 0L) InvoiceStatus.PAID else InvoiceStatus.PARTIALLY_PAID
 
                 dao.updateInvoice(
@@ -1312,6 +1603,27 @@ class FinanceRepositoryImpl(
         val dao = database.financeDao()
         val refund = dao.getRefundRequestById(refundRequestId)
             ?: return@withContext FinanceActionResult.Failure("Refund request not found.")
+        if (refund.requestedByUserId == actingUserId) {
+            recordRbacDenial(
+                actingUserId,
+                "SELF_APPROVE_REFUND_BLOCKED",
+                "Blocked segregation-of-duties violation: requester #$actingUserId attempted to review own refund ${refund.refundReference}."
+            )
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.PRIVILEGE_ESCALATION_BLOCKED,
+                severity = SecuritySeverity.HIGH,
+                actorUserId = actingUserId,
+                actorIdentifier = "User #$actingUserId",
+                actorRoleCode = primaryRoleCode(actingUserId) ?: UserRoleType.FINANCE_OFFICER.roleCode,
+                moduleCode = "MOD_07_FINANCE",
+                recordReference = refund.refundReference,
+                description = "Blocked self-review / self-approval attempt on refund ${refund.refundReference}."
+            )
+            return@withContext FinanceActionResult.Failure(
+                "Segregation of duties: You cannot approve or reject a refund request that you submitted yourself."
+            )
+        }
         if (refund.refundStatus != RefundStatus.REQUESTED.code) {
             return@withContext FinanceActionResult.Failure(
                 "Refund ${refund.refundReference} has already been reviewed (${refund.refundStatus})."
@@ -1444,11 +1756,11 @@ class FinanceRepositoryImpl(
         toEpochDay: Long,
         todayEpochDay: Long
     ): FinanceReportSnapshot? = withContext(Dispatchers.IO) {
-        if (!hasFinanceOfficerRole(actingUserId)) {
+        if (!hasFinanceReadAccess(actingUserId)) {
             recordRbacDenial(
                 actingUserId,
                 "VIEW_FINANCE_REPORTS",
-                "Blocked non-Finance user #$actingUserId from generating Finance report."
+                "Blocked unauthorized user #$actingUserId from generating Finance report."
             )
             return@withContext null
         }
@@ -1604,6 +1916,17 @@ class FinanceRepositoryImpl(
         return userWithRoles.roles.any { UserRoleType.fromCode(it.roleCode) == UserRoleType.FINANCE_OFFICER }
     }
 
+    private suspend fun hasFinanceReadAccess(userId: Long): Boolean {
+        val userWithRoles = database.userDao().getUserWithRolesById(userId) ?: return false
+        if (!userWithRoles.user.isActive || userWithRoles.user.accountStatus != AccountStatus.ACTIVE.code) {
+            return false
+        }
+        return userWithRoles.roles.any {
+            val role = UserRoleType.fromCode(it.roleCode)
+            role == UserRoleType.FINANCE_OFFICER || role == UserRoleType.AUDITOR
+        }
+    }
+
     private suspend fun canGenerateBookingInvoice(userId: Long): Boolean {
         val userWithRoles = database.userDao().getUserWithRolesById(userId) ?: return false
         if (!userWithRoles.user.isActive || userWithRoles.user.accountStatus != AccountStatus.ACTIVE.code) {
@@ -1696,7 +2019,21 @@ class FinanceRepositoryImpl(
                 occurredAtEpochDay = txn.occurredAtEpochDay,
                 occurredAtEpochMillis = txn.occurredAtEpochMillis
             )
-        }
+        },
+        creditNotes = creditNotes.sortedByDescending { it.createdAtEpochMillis }.map { cn ->
+            InvoiceCreditNoteItem(
+                creditNoteId = cn.creditNoteId,
+                creditNoteNumber = cn.creditNoteNumber,
+                invoiceId = cn.invoiceId,
+                amountCents = cn.amountCents,
+                reason = cn.reason,
+                isFullReversal = cn.isFullReversal,
+                createdByUserId = cn.createdByUserId,
+                isDemonstrationData = cn.isDemonstrationData,
+                createdAtEpochMillis = cn.createdAtEpochMillis
+            )
+        },
+        creditedTotalCents = creditNotes.sumOf { it.amountCents }
     )
 
     private fun PaymentWithDetails.toDomain(): PaymentDetail = PaymentDetail(

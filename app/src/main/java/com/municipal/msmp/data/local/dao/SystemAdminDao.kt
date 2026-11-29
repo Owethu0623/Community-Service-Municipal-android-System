@@ -232,6 +232,19 @@ interface SystemAdminDao {
     @Query("SELECT COUNT(*) FROM user_sessions WHERE is_active = 1")
     suspend fun countActiveSessions(): Int
 
+    @Query("SELECT COUNT(*) FROM user_sessions WHERE userId = :userId AND is_active = 1")
+    suspend fun countActiveSessionsForUser(userId: Long): Int
+
+    @Query(
+        """
+        SELECT COUNT(*)
+        FROM user_sessions us
+        INNER JOIN users u ON u.userId = us.userId
+        WHERE us.is_active = 1 AND (u.is_active = 0 OR u.account_status != 'ACTIVE')
+        """
+    )
+    suspend fun countInactiveUsersWithActiveSessions(): Int
+
     @Query("SELECT COUNT(*) FROM user_roles WHERE userId = :userId")
     suspend fun countRolesForUser(userId: Long): Int
 

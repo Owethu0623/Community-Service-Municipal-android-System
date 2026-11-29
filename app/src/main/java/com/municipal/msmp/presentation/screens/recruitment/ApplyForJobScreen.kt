@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material3.AlertDialog
@@ -59,12 +60,15 @@ import com.municipal.msmp.presentation.components.MsmpOutlinedButton
 import com.municipal.msmp.presentation.components.MsmpPrimaryButton
 import com.municipal.msmp.presentation.components.MsmpTextField
 import com.municipal.msmp.presentation.components.MsmpTopBar
+import com.municipal.msmp.presentation.theme.AccentBlueSurface
 import com.municipal.msmp.presentation.theme.ErrorContainer
 import com.municipal.msmp.presentation.theme.ErrorRed
 import com.municipal.msmp.presentation.theme.NavyPrimary
 import com.municipal.msmp.presentation.theme.SuccessContainer
 import com.municipal.msmp.presentation.theme.SuccessGreen
 import com.municipal.msmp.presentation.theme.TextSecondary
+import com.municipal.msmp.presentation.theme.WarningAmber
+import com.municipal.msmp.presentation.theme.WarningContainer
 
 @Composable
 fun ApplyForJobScreen(
@@ -190,6 +194,25 @@ fun ApplyForJobScreen(
 
                     else -> {
                         val vacancy = uiState.vacancy!!
+
+                        if (uiState.isCorrectionMode) {
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.Info,
+                                title = "HR Requested Corrections",
+                                message = uiState.correctionRequestReason
+                                    ?: "Update your details or supporting files and submit your corrected application.",
+                                containerColor = WarningContainer,
+                                contentColor = WarningAmber
+                            )
+                        } else if (uiState.preFilledFromProfile) {
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.Info,
+                                title = "Pre-Filled from Your Candidate Profile",
+                                message = "Your saved contact details, qualifications, work history, and skills have been loaded. Review and attach your CV before submitting.",
+                                containerColor = AccentBlueSurface,
+                                contentColor = NavyPrimary
+                            )
+                        }
 
                         MsmpCard {
                             Text(
@@ -516,15 +539,17 @@ fun ApplyForJobScreen(
                         }
 
                         MsmpPrimaryButton(
-                            text = "Submit Job Application",
+                            text = if (uiState.isCorrectionMode) "Submit Corrected Application" else "Submit Job Application",
                             onClick = { viewModel.submit(saveAsDraft = false) },
                             isLoading = uiState.isSubmitting
                         )
-                        MsmpOutlinedButton(
-                            text = "Save as Draft Locally",
-                            onClick = { viewModel.submit(saveAsDraft = true) },
-                            enabled = !uiState.isSubmitting
-                        )
+                        if (!uiState.isCorrectionMode) {
+                            MsmpOutlinedButton(
+                                text = "Save as Draft Locally",
+                                onClick = { viewModel.submit(saveAsDraft = true) },
+                                enabled = !uiState.isSubmitting
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(16.dp))

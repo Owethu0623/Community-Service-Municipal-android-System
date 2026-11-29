@@ -81,8 +81,8 @@ fun InventoryProcurementPrepScreen(
             ) {
                 MsmpNoticeBanner(
                     icon = Icons.Outlined.Info,
-                    title = "Batch 16 Procurement Handoff Readiness (No Auto-PO)",
-                    message = "This screen highlights low-stock and out-of-stock municipal stores items with recommended replenishment quantities and preferred supplier quotes for Batch 16 Procurement. Purchase orders are NOT automatically generated.",
+                    title = "Procurement Handoff Readiness (No Auto-PO)",
+                    message = "This screen highlights low-stock and out-of-stock municipal stores items with recommended replenishment quantities and preferred supplier quotes for Municipal Procurement. Purchase orders are NOT automatically generated.",
                     containerColor = AccentBlueSurface,
                     contentColor = NavyPrimary
                 )
@@ -221,7 +221,7 @@ fun InventoryProcurementPrepScreen(
                                     color = TextMuted
                                 )
                                 MsmpOutlinedButton(
-                                    text = "Raise Procurement Request (Batch 16)",
+                                    text = "Raise Procurement Request",
                                     onClick = { onCreateProcurementRequest(rec.itemId) }
                                 )
                             }

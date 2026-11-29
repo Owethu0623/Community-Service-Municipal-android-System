@@ -1,13 +1,18 @@
 package com.municipal.msmp.domain.repository
 
+import com.municipal.msmp.domain.model.CandidateProfile
+import com.municipal.msmp.domain.model.ConvertCandidateToEmployeeInput
 import com.municipal.msmp.domain.model.DepartmentSummary
+import com.municipal.msmp.domain.model.ExtendAppointmentOfferInput
 import com.municipal.msmp.domain.model.HrDashboardSummary
+import com.municipal.msmp.domain.model.InterviewCandidateResponseStatus
 import com.municipal.msmp.domain.model.InterviewRecord
 import com.municipal.msmp.domain.model.JobApplicationDetail
 import com.municipal.msmp.domain.model.JobApplicationSubmissionResult
 import com.municipal.msmp.domain.model.JobVacancy
 import com.municipal.msmp.domain.model.RecordInterviewEvaluationInput
 import com.municipal.msmp.domain.model.RecruitmentActionResult
+import com.municipal.msmp.domain.model.SaveCandidateProfileInput
 import com.municipal.msmp.domain.model.ScheduleInterviewInput
 import com.municipal.msmp.domain.model.ShortlistDecisionInput
 import com.municipal.msmp.domain.model.StagedRecruitmentDocumentDraft
@@ -31,7 +36,14 @@ interface RecruitmentRepository {
 
     fun observeHrVacancyById(vacancyId: Long, hrUserId: Long): Flow<JobVacancy?>
 
-    // Applicant portal (strictly scoped by applicantUserId; private HR notes/evaluations stripped)
+    // Candidate Profile & Applicant portal (strictly scoped by userId; private HR notes/evaluations stripped)
+    fun observeCandidateProfile(userId: Long): Flow<CandidateProfile?>
+
+    suspend fun saveCandidateProfile(
+        userId: Long,
+        input: SaveCandidateProfileInput
+    ): RecruitmentActionResult
+
     fun observeApplicantApplications(applicantUserId: Long): Flow<List<JobApplicationDetail>>
 
     fun observeApplicantApplicationDetail(
@@ -59,6 +71,20 @@ interface RecruitmentRepository {
         applicationId: Long,
         applicantUserId: Long,
         reason: String
+    ): RecruitmentActionResult
+
+    suspend fun respondToInterviewInvitation(
+        interviewId: Long,
+        applicantUserId: Long,
+        responseStatus: InterviewCandidateResponseStatus,
+        notes: String?
+    ): RecruitmentActionResult
+
+    suspend fun respondToAppointmentOffer(
+        applicationId: Long,
+        applicantUserId: Long,
+        accept: Boolean,
+        notes: String?
     ): RecruitmentActionResult
 
     // HR Officer workspace (role-enforced inside repository business logic)
@@ -117,5 +143,21 @@ interface RecruitmentRepository {
     suspend fun recordInterviewEvaluationAndOutcome(
         hrUserId: Long,
         input: RecordInterviewEvaluationInput
+    ): RecruitmentActionResult
+
+    suspend fun requestApplicationCorrection(
+        hrUserId: Long,
+        applicationId: Long,
+        reason: String
+    ): RecruitmentActionResult
+
+    suspend fun extendAppointmentOffer(
+        hrUserId: Long,
+        input: ExtendAppointmentOfferInput
+    ): RecruitmentActionResult
+
+    suspend fun convertSelectedCandidateToEmployee(
+        hrUserId: Long,
+        input: ConvertCandidateToEmployeeInput
     ): RecruitmentActionResult
 }

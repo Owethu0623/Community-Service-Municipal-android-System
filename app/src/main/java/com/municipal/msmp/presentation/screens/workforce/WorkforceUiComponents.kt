@@ -58,7 +58,7 @@ fun WorkforcePrototypeBanner() {
     MsmpNoticeBanner(
         icon = Icons.Outlined.Info,
         title = "Local Prototype · Single-Device Workforce Persistence",
-        message = "Shifts, attendance logs, absences, and field task updates are saved in local Room/SQLite on this phone and do not synchronise between separate devices. Sample records are labelled (Demo); Batch 5 maintenance jobs link directly without duplication.",
+        message = "Shifts, attendance logs, absences, and field task updates are saved in local Room/SQLite on this phone and do not synchronise between separate devices. Sample records are labelled (Demo); Maintenance jobs link directly without duplication.",
         containerColor = AccentBlueSurface,
         contentColor = NavyPrimary
     )
@@ -375,7 +375,7 @@ fun IntegratedMaintenanceJobCard(
                 fontWeight = FontWeight.Bold,
                 color = NavyPrimary
             )
-            WorkforceTagChip("Batch 5 Maintenance", AccentBlueSurface, NavyPrimary)
+            WorkforceTagChip("Maintenance", AccentBlueSurface, NavyPrimary)
         }
         Text(
             text = job.title,

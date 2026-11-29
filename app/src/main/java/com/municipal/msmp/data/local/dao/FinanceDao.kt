@@ -8,6 +8,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.municipal.msmp.data.local.entity.FinanceAuditEntity
 import com.municipal.msmp.data.local.entity.FinancialTransactionEntity
+import com.municipal.msmp.data.local.entity.InvoiceCreditNoteEntity
 import com.municipal.msmp.data.local.entity.InvoiceEntity
 import com.municipal.msmp.data.local.entity.InvoiceLineItemEntity
 import com.municipal.msmp.data.local.entity.PaymentEntity
@@ -156,6 +157,15 @@ interface FinanceDao {
 
     @Query("SELECT * FROM financial_transactions ORDER BY occurred_at_epoch_millis DESC, transactionId DESC")
     suspend fun getAllFinancialTransactions(): List<FinancialTransactionEntity>
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertCreditNote(creditNote: InvoiceCreditNoteEntity): Long
+
+    @Query("SELECT MAX(creditNoteId) FROM invoice_credit_notes")
+    suspend fun getMaxCreditNoteId(): Long?
+
+    @Query("SELECT * FROM invoice_credit_notes WHERE invoice_id = :invoiceId ORDER BY created_at_epoch_millis DESC, creditNoteId DESC")
+    suspend fun getCreditNotesForInvoice(invoiceId: Long): List<InvoiceCreditNoteEntity>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAuditLog(audit: FinanceAuditEntity): Long

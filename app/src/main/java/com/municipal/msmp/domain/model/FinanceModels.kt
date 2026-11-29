@@ -1,11 +1,15 @@
 package com.municipal.msmp.domain.model
 
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.time.LocalDate
 
 enum class InvoiceServiceType(val code: String, val displayName: String) {
     FACILITY_BOOKING("FACILITY_BOOKING", "Facility Booking"),
     MUNICIPAL_HIRE("MUNICIPAL_HIRE", "Municipal Equipment / Space Hire"),
     PERMIT_FEE("PERMIT_FEE", "Municipal Permit & Event Fee"),
+    PROCUREMENT_PAYABLE("PROCUREMENT_PAYABLE", "Procurement Supplier Payable"),
+    PROJECT_EXPENDITURE("PROJECT_EXPENDITURE", "Capital Project Expenditure"),
     OTHER_MUNICIPAL_SERVICE("OTHER_MUNICIPAL_SERVICE", "Other Municipal Service");
 
     companion object {
@@ -198,6 +202,48 @@ data class FinancialTransactionItem(
     val occurredAtEpochMillis: Long
 )
 
+data class InvoiceCreditNoteItem(
+    val creditNoteId: Long,
+    val creditNoteNumber: String,
+    val invoiceId: Long,
+    val amountCents: Long,
+    val reason: String,
+    val isFullReversal: Boolean,
+    val createdByUserId: Long,
+    val isDemonstrationData: Boolean,
+    val createdAtEpochMillis: Long
+)
+
+data class FinanceCrossModuleSummary(
+    val preparedPurchaseOrdersCount: Int = 0,
+    val preparedPurchaseOrdersTotalCents: Long = 0L,
+    val preparedPoItems: List<PreparedProcurementPayableItem> = emptyList(),
+    val projectExpendituresCount: Int = 0,
+    val projectExpendituresTotalCents: Long = 0L,
+    val recentProjectExpenditures: List<ProjectExpenditureFinanceItem> = emptyList()
+)
+
+data class PreparedProcurementPayableItem(
+    val purchaseOrderId: Long,
+    val poNumber: String,
+    val supplierName: String,
+    val supplierInvoiceNumber: String?,
+    val totalAmountCents: Long,
+    val financeHandoffNotes: String?,
+    val linkedInvoiceNumber: String?
+)
+
+data class ProjectExpenditureFinanceItem(
+    val expenditureId: Long,
+    val expenditureReference: String,
+    val projectId: Long,
+    val description: String,
+    val amountCents: Long,
+    val categoryCode: String,
+    val approvalReference: String?,
+    val incurredEpochDay: Long
+)
+
 data class InvoiceDetail(
     val invoiceId: Long,
     val invoiceNumber: String,
@@ -232,7 +278,9 @@ data class InvoiceDetail(
     val lineItems: List<InvoiceLineItem>,
     val payments: List<PaymentDetail>,
     val refundRequests: List<RefundRequestSummary>,
-    val transactions: List<FinancialTransactionItem>
+    val transactions: List<FinancialTransactionItem>,
+    val creditNotes: List<InvoiceCreditNoteItem> = emptyList(),
+    val creditedTotalCents: Long = creditNotes.sumOf { it.amountCents }
 ) {
     fun effectiveStatus(todayEpochDay: Long = LocalDate.now().toEpochDay()): InvoiceStatus {
         return computeEffectiveInvoiceStatus(
@@ -269,7 +317,13 @@ data class FinanceDashboardStats(
     val refundRequestsPendingCount: Int = 0,
     val processedRefundsCount: Int = 0,
     val processedRefundsTotalCents: Long = 0L,
-    val netRecordedRevenueCents: Long = 0L
+    val netRecordedRevenueCents: Long = 0L,
+    val creditNotesIssuedCount: Int = 0,
+    val creditNotesTotalCents: Long = 0L,
+    val preparedProcurementPayablesCount: Int = 0,
+    val preparedProcurementPayablesTotalCents: Long = 0L,
+    val projectExpendituresCount: Int = 0,
+    val projectExpendituresTotalCents: Long = 0L
 )
 
 data class FinanceReportSnapshot(
@@ -376,16 +430,19 @@ sealed class FinanceActionResult {
 fun calculateInvoiceTotals(
     lineItems: List<InvoiceLineItemInput>,
     additionalChargesCents: Long,
-    paidVerifiedCents: Long = 0L
+    paidVerifiedCents: Long = 0L,
+    creditedCents: Long = 0L
 ): InvoiceTotalsCalculation {
     val safeCharges = additionalChargesCents.coerceAtLeast(0L)
     val subtotal = lineItems.sumOf { item ->
         item.quantity.coerceAtLeast(0).toLong() * item.unitPriceCents.coerceAtLeast(0L)
     }
     val total = subtotal + safeCharges
+    val safeCredited = creditedCents.coerceIn(0L, total)
+    val collectibleTotal = (total - safeCredited).coerceAtLeast(0L)
     val safePaid = paidVerifiedCents.coerceAtLeast(0L)
-    val outstanding = (total - safePaid).coerceAtLeast(0L)
-    val overpayment = (safePaid - total).coerceAtLeast(0L)
+    val outstanding = (collectibleTotal - safePaid).coerceAtLeast(0L)
+    val overpayment = (safePaid - collectibleTotal).coerceAtLeast(0L)
     return InvoiceTotalsCalculation(
         subtotalCents = subtotal,
         chargesCents = safeCharges,
@@ -393,6 +450,24 @@ fun calculateInvoiceTotals(
         outstandingBalanceCents = outstanding,
         overpaymentCents = overpayment
     )
+}
+
+fun formatCentsAsDecimalInput(cents: Long): String {
+    if (cents <= 0L) return "0.00"
+    return BigDecimal.valueOf(cents, 2).setScale(2, RoundingMode.UNNECESSARY).toPlainString()
+}
+
+fun parseExactRandsToCents(raw: String): Long? {
+    val trimmed = raw.trim().replace(",", ".")
+    if (trimmed.isEmpty()) return null
+    val parsed = trimmed.toBigDecimalOrNull() ?: return null
+    if (parsed < BigDecimal.ZERO) return null
+    if (parsed.stripTrailingZeros().scale() > 2) return null
+    return try {
+        parsed.movePointRight(2).longValueExact()
+    } catch (_: ArithmeticException) {
+        null
+    }
 }
 
 fun computeEffectiveInvoiceStatus(

@@ -63,8 +63,10 @@ fun FinanceInvoicesScreen(
                 title = "Municipal Invoices",
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    IconButton(onClick = { onCreateInvoice(null) }) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Create invoice")
+                    if (uiState.canMutateFinance) {
+                        IconButton(onClick = { onCreateInvoice(null) }) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Create invoice")
+                        }
                     }
                 }
             )
@@ -87,110 +89,122 @@ fun FinanceInvoicesScreen(
             ) {
                 FinancePrototypeBanner()
 
-                uiState.actionSuccessMessage?.let { msg ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.CheckCircleOutline,
-                        title = "Invoice Action Complete",
-                        message = msg,
-                        containerColor = SuccessContainer,
-                        contentColor = SuccessGreen
-                    )
-                }
-                uiState.actionErrorMessage?.let { msg ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = "Unable to Complete Action",
-                        message = msg,
-                        containerColor = ErrorContainer,
-                        contentColor = ErrorRed
-                    )
-                }
-
-                MsmpPrimaryButton(
-                    text = "Create New Invoice / Draft",
-                    onClick = { onCreateInvoice(null) }
-                )
-
-                if (uiState.approvedBookingsAwaitingInvoice.isNotEmpty()) {
-                    MsmpCard {
-                        Text(
-                            text = "Generate Invoice from Approved Booking",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NavyPrimary
-                        )
-                        uiState.approvedBookingsAwaitingInvoice.forEach { (bookingId, label) ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                MsmpOutlinedButton(
-                                    text = "Issue",
-                                    enabled = !uiState.isSubmittingAction,
-                                    onClick = { viewModel.generateInvoiceForBooking(bookingId) },
-                                    modifier = Modifier.weight(0.55f)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                MsmpTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = viewModel::onSearchQueryChanged,
-                    label = "Search Invoices",
-                    placeholder = "Invoice #, customer name, or booking ref...",
-                    leadingIcon = Icons.Outlined.Search
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.selectedStatusFilter == null,
-                        onClick = { viewModel.onStatusFilterSelected(null) },
-                        label = { Text("All (${uiState.allInvoices.size})") }
-                    )
-                    InvoiceStatus.entries.forEach { status ->
-                        FilterChip(
-                            selected = uiState.selectedStatusFilter == status,
-                            onClick = { viewModel.onStatusFilterSelected(status) },
-                            label = { Text(status.displayName) }
-                        )
-                    }
-                }
-
                 when {
                     uiState.isLoading -> {
                         MsmpCard { CircularProgressIndicator() }
                     }
-                    uiState.filteredInvoices.isEmpty() -> {
-                        MsmpCard {
-                            MsmpNoticeBanner(
-                                icon = Icons.Outlined.ReceiptLong,
-                                title = "No Matching Invoices",
-                                message = "No invoices match your selected filter or search criteria.",
-                                containerColor = AccentBlueSurface,
-                                contentColor = NavyPrimary
-                            )
-                        }
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.ErrorOutline,
+                            title = "Access Denied",
+                            message = "Municipal invoice registers are restricted to active Finance Officers and read-only Auditors.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
                     }
                     else -> {
-                        uiState.filteredInvoices.forEach { invoice ->
-                            InvoiceSummaryCard(
-                                invoice = invoice,
-                                onClick = { onInvoiceSelected(invoice.invoiceId) }
+                        uiState.actionSuccessMessage?.let { msg ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.CheckCircleOutline,
+                                title = "Invoice Action Complete",
+                                message = msg,
+                                containerColor = SuccessContainer,
+                                contentColor = SuccessGreen
                             )
+                        }
+                        uiState.actionErrorMessage?.let { msg ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.ErrorOutline,
+                                title = "Unable to Complete Action",
+                                message = msg,
+                                containerColor = ErrorContainer,
+                                contentColor = ErrorRed
+                            )
+                        }
+
+                        if (uiState.canMutateFinance) {
+                            MsmpPrimaryButton(
+                                text = "Create New Invoice / Draft",
+                                onClick = { onCreateInvoice(null) }
+                            )
+
+                            if (uiState.approvedBookingsAwaitingInvoice.isNotEmpty()) {
+                                MsmpCard {
+                                    Text(
+                                        text = "Generate Invoice from Approved Booking",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NavyPrimary
+                                    )
+                                    uiState.approvedBookingsAwaitingInvoice.forEach { (bookingId, label) ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextSecondary,
+                                                modifier = Modifier.weight(1f)
+                                            )
+                                            MsmpOutlinedButton(
+                                                text = "Issue",
+                                                enabled = !uiState.isSubmittingAction,
+                                                onClick = { viewModel.generateInvoiceForBooking(bookingId) },
+                                                modifier = Modifier.weight(0.55f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        MsmpTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = viewModel::onSearchQueryChanged,
+                            label = "Search Invoices",
+                            placeholder = "Invoice #, customer name, or booking ref...",
+                            leadingIcon = Icons.Outlined.Search
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = uiState.selectedStatusFilter == null,
+                                onClick = { viewModel.onStatusFilterSelected(null) },
+                                label = { Text("All (${uiState.allInvoices.size})") }
+                            )
+                            InvoiceStatus.entries.forEach { status ->
+                                FilterChip(
+                                    selected = uiState.selectedStatusFilter == status,
+                                    onClick = { viewModel.onStatusFilterSelected(status) },
+                                    label = { Text(status.displayName) }
+                                )
+                            }
+                        }
+
+                        if (uiState.filteredInvoices.isEmpty()) {
+                            MsmpCard {
+                                MsmpNoticeBanner(
+                                    icon = Icons.Outlined.ReceiptLong,
+                                    title = "No Matching Invoices",
+                                    message = "No invoices match your selected filter or search criteria.",
+                                    containerColor = AccentBlueSurface,
+                                    contentColor = NavyPrimary
+                                )
+                            }
+                        } else {
+                            uiState.filteredInvoices.forEach { invoice ->
+                                InvoiceSummaryCard(
+                                    invoice = invoice,
+                                    onClick = { onInvoiceSelected(invoice.invoiceId) }
+                                )
+                            }
                         }
                     }
                 }

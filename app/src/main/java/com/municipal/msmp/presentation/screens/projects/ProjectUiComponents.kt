@@ -207,7 +207,7 @@ fun LocalProjectPrototypeNotice(modifier: Modifier = Modifier) {
     MsmpNoticeBanner(
         icon = Icons.Outlined.Info,
         title = "Local Single-Device Infrastructure Prototype",
-        message = "Entries marked (Demo) are demonstration municipal projects. Budgets, recorded expenditures linked to Batch 9 finance audit logs, progress evidence, and citizen disclosures are stored locally in Room on this device and do not synchronise between separate phones.",
+        message = "Entries marked (Demo) are demonstration municipal projects. Budgets, recorded expenditures linked to Municipal Finance audit logs, progress evidence, and citizen disclosures are stored locally in Room on this device and do not synchronise between separate phones.",
         containerColor = AccentBlueSurface,
         contentColor = NavyPrimary,
         modifier = modifier
@@ -1090,7 +1090,7 @@ fun RecordExpenditureDialog(
             ) {
                 localError?.let { Text(it, color = ErrorRed, style = MaterialTheme.typography.bodySmall) }
                 Text(
-                    text = "Records actual capital spend once and logs a traceable entry in Batch 9 Finance Audit without duplicating citizen billing transactions.",
+                    text = "Records actual capital spend once and logs a traceable entry in Municipal Finance Audit without duplicating citizen billing transactions.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted
                 )

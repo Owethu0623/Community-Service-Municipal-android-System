@@ -30,6 +30,7 @@ import com.municipal.msmp.data.local.entity.PaymentVerificationEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
 import com.municipal.msmp.data.local.relation.FacilityBookingWithDetails
 import com.municipal.msmp.data.local.relation.FacilityWithDetails
+import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.BookingAvailabilityHold
@@ -1848,6 +1849,11 @@ class FacilityBookingRepositoryImpl(
 
     private suspend fun hasBookingOfficerOrAdminRole(userId: Long): Boolean {
         val userWithRoles = database.userDao().getUserWithRolesById(userId) ?: return false
+        if (!userWithRoles.user.isActive ||
+            AccountStatus.fromCode(userWithRoles.user.accountStatus) != AccountStatus.ACTIVE
+        ) {
+            return false
+        }
         return userWithRoles.roles.any {
             val role = UserRoleType.fromCode(it.roleCode)
             role == UserRoleType.BOOKING_OFFICER ||
@@ -1858,6 +1864,11 @@ class FacilityBookingRepositoryImpl(
 
     private suspend fun hasFinanceOfficerRole(userId: Long): Boolean {
         val userWithRoles = database.userDao().getUserWithRolesById(userId) ?: return false
+        if (!userWithRoles.user.isActive ||
+            AccountStatus.fromCode(userWithRoles.user.accountStatus) != AccountStatus.ACTIVE
+        ) {
+            return false
+        }
         return userWithRoles.roles.any {
             UserRoleType.fromCode(it.roleCode) == UserRoleType.FINANCE_OFFICER
         }
