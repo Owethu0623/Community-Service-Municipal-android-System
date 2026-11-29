@@ -57,6 +57,12 @@ class AttachmentStorageManager(
     private val baseFleetDocsDir: File = File(appContext.filesDir, FLEET_DOCS_DIRECTORY_NAME).apply {
         mkdirs()
     }
+    private val baseProjectAttachmentsDir: File = File(appContext.filesDir, PROJECT_ATTACHMENTS_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
+    private val baseProcurementDocsDir: File = File(appContext.filesDir, PROCUREMENT_DOCS_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
 
     fun copyPickedImageToManagedStorage(uri: Uri): StoredAttachmentResult {
         val resolver = appContext.contentResolver
@@ -242,6 +248,52 @@ class AttachmentStorageManager(
         )
     }
 
+    fun copyPickedProjectAttachmentToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "project_evidence_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported project attachment format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "prj_${UUID.randomUUID()}.$extension"
+        val relativePath = "$PROJECT_ATTACHMENTS_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_PROJECT_ATTACHMENT_SIZE_BYTES,
+            limitLabel = "10 MB project attachment limit"
+        )
+    }
+
+    fun copyPickedProcurementDocumentToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "procurement_doc_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported procurement document format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "prc_${UUID.randomUUID()}.$extension"
+        val relativePath = "$PROCUREMENT_DOCS_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_PROCUREMENT_DOC_SIZE_BYTES,
+            limitLabel = "10 MB procurement document limit"
+        )
+    }
+
     private fun copyStreamToRelativePath(
         uri: Uri,
         originalName: String,
@@ -309,6 +361,8 @@ class AttachmentStorageManager(
             cleanRelative.startsWith("$COMPLAINT_EVIDENCE_DIRECTORY_NAME/") -> baseComplaintEvidenceDir
             cleanRelative.startsWith("$APPEAL_EVIDENCE_DIRECTORY_NAME/") -> baseAppealEvidenceDir
             cleanRelative.startsWith("$FLEET_DOCS_DIRECTORY_NAME/") -> baseFleetDocsDir
+            cleanRelative.startsWith("$PROJECT_ATTACHMENTS_DIRECTORY_NAME/") -> baseProjectAttachmentsDir
+            cleanRelative.startsWith("$PROCUREMENT_DOCS_DIRECTORY_NAME/") -> baseProcurementDocsDir
             else -> return null
         }
         val candidate = File(appContext.filesDir, cleanRelative)
@@ -345,6 +399,8 @@ class AttachmentStorageManager(
         const val COMPLAINT_EVIDENCE_DIRECTORY_NAME = "complaint_evidence"
         const val APPEAL_EVIDENCE_DIRECTORY_NAME = "appeal_evidence"
         const val FLEET_DOCS_DIRECTORY_NAME = "fleet_documents"
+        const val PROJECT_ATTACHMENTS_DIRECTORY_NAME = "project_attachments"
+        const val PROCUREMENT_DOCS_DIRECTORY_NAME = "procurement_documents"
         const val MAX_ATTACHMENT_SIZE_BYTES = 5L * 1024L * 1024L
         const val MAX_BOOKING_DOC_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_RECRUITMENT_DOC_SIZE_BYTES = 10L * 1024L * 1024L
@@ -353,6 +409,8 @@ class AttachmentStorageManager(
         const val MAX_COMPLAINT_EVIDENCE_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_APPEAL_EVIDENCE_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_FLEET_DOC_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_PROJECT_ATTACHMENT_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_PROCUREMENT_DOC_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_ATTACHMENTS_PER_REQUEST = 5
 
         private val SUPPORTED_MIMES = setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
@@ -422,6 +480,16 @@ class AttachmentStorageManager(
         fun isValidFleetDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
             return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
                 fileSizeBytes in 1L..MAX_FLEET_DOC_SIZE_BYTES
+        }
+
+        fun isValidProjectAttachmentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_PROJECT_ATTACHMENT_SIZE_BYTES
+        }
+
+        fun isValidProcurementDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_PROCUREMENT_DOC_SIZE_BYTES
         }
 
         private fun extensionForMime(mimeType: String): String = when (mimeType) {

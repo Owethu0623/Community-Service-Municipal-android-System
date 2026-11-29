@@ -184,4 +184,71 @@ class MsmpDestinationTest {
         assertEquals("gis_asset_detail/12", MsmpDestination.assetDetailRoute(12L))
         assertEquals("gis_asset_reports", MsmpDestination.GisAssetReports.route)
     }
+
+    @Test
+    fun batch13FleetRoutes_generateExpectedPathsAndDashboard() {
+        assertEquals(
+            MsmpDestination.FleetDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.FLEET_OFFICER)
+        )
+        assertEquals("fleet_dashboard", MsmpDestination.FleetDashboard.route)
+        assertEquals("fleet_vehicles", MsmpDestination.FleetVehicles.route)
+        assertEquals("fleet_vehicle_editor?vehicleId=-1", MsmpDestination.registerOrEditVehicleRoute())
+        assertEquals("fleet_vehicle_editor?vehicleId=18", MsmpDestination.registerOrEditVehicleRoute(18L))
+        assertEquals("fleet_vehicle_detail/18", MsmpDestination.vehicleDetailRoute(18L))
+        assertEquals("fleet_assignments_trips", MsmpDestination.FleetAssignmentsTrips.route)
+        assertEquals("fleet_reports", MsmpDestination.FleetReports.route)
+    }
+
+    @Test
+    fun batch14InventoryRoutes_generateExpectedPathsAndDashboard() {
+        assertEquals(
+            MsmpDestination.StoresAndInventoryDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.STORES_OFFICER)
+        )
+        assertEquals("stores_inventory_dashboard", MsmpDestination.StoresAndInventoryDashboard.route)
+        assertEquals("inventory_register", MsmpDestination.InventoryRegister.route)
+        assertEquals("inventory_item_editor?itemId=-1", MsmpDestination.registerOrEditInventoryItemRoute())
+        assertEquals("inventory_item_editor?itemId=24", MsmpDestination.registerOrEditInventoryItemRoute(24L))
+        assertEquals("inventory_item_detail/24", MsmpDestination.inventoryItemDetailRoute(24L))
+        assertEquals("inventory_movements", MsmpDestination.InventoryMovements.route)
+        assertEquals("inventory_stock_requests", MsmpDestination.InventoryStockRequests.route)
+        assertEquals("inventory_procurement_prep", MsmpDestination.InventoryProcurementPrep.route)
+    }
+
+    @Test
+    fun batch15ProjectRoutes_generateExpectedPathsDashboardAndShortcut() {
+        assertEquals(
+            MsmpDestination.ProjectsDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.PROJECT_MANAGER)
+        )
+        assertEquals("projects_dashboard", MsmpDestination.ProjectsDashboard.route)
+        assertEquals("project_register", MsmpDestination.ProjectRegister.route)
+        assertEquals("project_editor?projectId=-1", MsmpDestination.registerOrEditProjectRoute())
+        assertEquals("project_editor?projectId=19", MsmpDestination.registerOrEditProjectRoute(19L))
+        assertEquals("project_detail/19", MsmpDestination.projectDetailRoute(19L))
+        assertEquals("project_financials", MsmpDestination.ProjectFinancials.route)
+        assertEquals("citizen_public_projects", MsmpDestination.PublicProjects.route)
+        assertEquals(
+            MsmpDestination.PublicProjects.route,
+            MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.VIEW_MUNICIPAL_PROJECTS).route
+        )
+    }
+
+    @Test
+    fun batch16ProcurementRoutes_generateExpectedPathsAndDashboard() {
+        assertEquals(
+            MsmpDestination.ProcurementDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.PROCUREMENT_OFFICER)
+        )
+        assertEquals("procurement_dashboard", MsmpDestination.ProcurementDashboard.route)
+        assertEquals("procurement_suppliers", MsmpDestination.SupplierDirectory.route)
+        assertEquals("procurement_supplier_detail/14", MsmpDestination.supplierDetailRoute(14L))
+        assertEquals("procurement_requests?fromReorderItemId=-1", MsmpDestination.procurementRequestsRoute())
+        assertEquals("procurement_requests?fromReorderItemId=9", MsmpDestination.procurementRequestsRoute(9L))
+        assertEquals("procurement_request_detail/22", MsmpDestination.procurementRequestDetailRoute(22L))
+        assertEquals("procurement_purchase_orders?financeOnly=false", MsmpDestination.purchaseOrdersRoute())
+        assertEquals("procurement_purchase_orders?financeOnly=true", MsmpDestination.purchaseOrdersRoute(financeOnly = true))
+        assertEquals("procurement_po_detail/31", MsmpDestination.purchaseOrderDetailRoute(31L))
+    }
 }

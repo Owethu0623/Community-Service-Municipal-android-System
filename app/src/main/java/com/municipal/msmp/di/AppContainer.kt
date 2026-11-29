@@ -16,10 +16,13 @@ import com.municipal.msmp.data.repository.FinanceRepositoryImpl
 import com.municipal.msmp.data.repository.FleetRepositoryImpl
 import com.municipal.msmp.data.repository.GisAssetRepositoryImpl
 import com.municipal.msmp.data.repository.IdentityRepositoryImpl
+import com.municipal.msmp.data.repository.InventoryRepositoryImpl
 import com.municipal.msmp.data.repository.LocalDemoAuthRepository
 import com.municipal.msmp.data.repository.MaintenanceRepositoryImpl
 import com.municipal.msmp.data.repository.MaintenanceWorkflowRepositoryImpl
 import com.municipal.msmp.data.repository.NotificationRepositoryImpl
+import com.municipal.msmp.data.repository.ProcurementRepositoryImpl
+import com.municipal.msmp.data.repository.ProjectRepositoryImpl
 import com.municipal.msmp.data.repository.RecruitmentRepositoryImpl
 import com.municipal.msmp.domain.repository.AuthRepository
 import com.municipal.msmp.domain.repository.CitizenDashboardRepository
@@ -31,9 +34,12 @@ import com.municipal.msmp.domain.repository.FinanceRepository
 import com.municipal.msmp.domain.repository.FleetRepository
 import com.municipal.msmp.domain.repository.GisAssetRepository
 import com.municipal.msmp.domain.repository.IdentityRepository
+import com.municipal.msmp.domain.repository.InventoryRepository
 import com.municipal.msmp.domain.repository.MaintenanceRepository
 import com.municipal.msmp.domain.repository.MaintenanceWorkflowRepository
 import com.municipal.msmp.domain.repository.NotificationRepository
+import com.municipal.msmp.domain.repository.ProcurementRepository
+import com.municipal.msmp.domain.repository.ProjectRepository
 import com.municipal.msmp.domain.repository.RecruitmentRepository
 
 /**
@@ -177,6 +183,27 @@ class AppContainer(context: Context) {
             database = database,
             seeder = databaseSeeder,
             attachmentStorageManager = attachmentStorageManager
+        )
+    }
+
+    val inventoryRepository: InventoryRepository by lazy {
+        InventoryRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder
+        )
+    }
+
+    val projectRepository: ProjectRepository by lazy {
+        ProjectRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder
+        )
+    }
+
+    val procurementRepository: ProcurementRepository by lazy {
+        ProcurementRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder
         )
     }
 }

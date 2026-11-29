@@ -260,8 +260,8 @@ class CitizenDashboardRepositoryImpl(
             id = CitizenServiceShortcutId.VIEW_MUNICIPAL_PROJECTS,
             title = "View Municipal Projects",
             shortDescription = "Inspect ward infrastructure upgrades and public works timelines.",
-            moduleReference = "Module 12 · Upcoming Batch",
-            isModuleImplemented = false,
+            moduleReference = "Module 12 · Active",
+            isModuleImplemented = true,
             categoryLabel = "Civic & Careers"
         ),
         CitizenServiceShortcut(

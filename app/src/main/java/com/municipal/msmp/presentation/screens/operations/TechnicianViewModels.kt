@@ -19,8 +19,11 @@ import com.municipal.msmp.domain.model.ReassignmentReason
 import com.municipal.msmp.domain.model.StagedPhotoDraft
 import com.municipal.msmp.domain.model.TechnicianDashboardStats
 import com.municipal.msmp.domain.model.TechnicianJobFilter
+import com.municipal.msmp.domain.model.InventoryItemStatus
+import com.municipal.msmp.domain.model.InventoryItemSummary
 import com.municipal.msmp.domain.model.WorkNoteCategory
 import com.municipal.msmp.domain.model.WorkflowActionResult
+import com.municipal.msmp.domain.repository.InventoryRepository
 import com.municipal.msmp.domain.repository.MaintenanceWorkflowRepository
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -221,6 +225,7 @@ data class TechnicianJobDetailUiState(
     val stagedEvidenceType: EvidenceType = EvidenceType.BEFORE_WORK,
     val stagedEvidencePhotos: List<StagedPhotoDraft> = emptyList(),
     val stagedCompletionPhotos: List<StagedPhotoDraft> = emptyList(),
+    val inventoryItems: List<InventoryItemSummary> = emptyList(),
     val isSubmittingAction: Boolean = false,
     val actionSuccessMessage: String? = null,
     val actionErrorMessage: String? = null
@@ -230,7 +235,8 @@ class TechnicianJobDetailViewModel(
     private val requestId: Long,
     private val workflowRepository: MaintenanceWorkflowRepository,
     private val attachmentStorageManager: AttachmentStorageManager,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val inventoryRepository: InventoryRepository? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TechnicianJobDetailUiState())
@@ -240,8 +246,9 @@ class TechnicianJobDetailViewModel(
         viewModelScope.launch {
             combine(
                 workflowRepository.observeOperationalRequestById(requestId),
-                workflowRepository.observeCompletionChecklist()
-            ) { detail, checklist ->
+                workflowRepository.observeCompletionChecklist(),
+                inventoryRepository?.observeAllItems() ?: flowOf(emptyList())
+            ) { detail, checklist, catalogItems ->
                 val currentChecked = _uiState.value.checklistCheckedState.toMutableMap()
                 checklist.forEach { item ->
                     if (!currentChecked.containsKey(item.checklistItemId)) {
@@ -252,7 +259,8 @@ class TechnicianJobDetailViewModel(
                     isLoading = false,
                     detail = detail,
                     checklistItems = checklist,
-                    checklistCheckedState = currentChecked
+                    checklistCheckedState = currentChecked,
+                    inventoryItems = catalogItems.filter { it.status != InventoryItemStatus.DISCONTINUED }
                 )
             }.collect { _uiState.value = it }
         }
@@ -511,7 +519,8 @@ class TechnicianJobDetailViewModel(
             requestId: Long,
             workflowRepository: MaintenanceWorkflowRepository,
             attachmentStorageManager: AttachmentStorageManager,
-            sessionManager: SessionManager
+            sessionManager: SessionManager,
+            inventoryRepository: InventoryRepository? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -519,7 +528,8 @@ class TechnicianJobDetailViewModel(
                     requestId = requestId,
                     workflowRepository = workflowRepository,
                     attachmentStorageManager = attachmentStorageManager,
-                    sessionManager = sessionManager
+                    sessionManager = sessionManager,
+                    inventoryRepository = inventoryRepository
                 ) as T
         }
     }

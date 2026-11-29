@@ -15,6 +15,7 @@ import androidx.navigation.navArgument
 import com.municipal.msmp.di.AppContainer
 import com.municipal.msmp.domain.model.AppealSourceModule
 import com.municipal.msmp.domain.model.DocumentCategoryCode
+import com.municipal.msmp.domain.model.UserRoleType
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementScreen
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementViewModel
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationReviewScreen
@@ -129,6 +130,20 @@ import com.municipal.msmp.presentation.screens.hr.HrVacancyEditorScreen
 import com.municipal.msmp.presentation.screens.hr.HrVacancyEditorViewModel
 import com.municipal.msmp.presentation.screens.hr.HrVacancyManagementScreen
 import com.municipal.msmp.presentation.screens.hr.HrVacancyManagementViewModel
+import com.municipal.msmp.presentation.screens.inventory.InventoryDashboardScreen
+import com.municipal.msmp.presentation.screens.inventory.InventoryDashboardViewModel
+import com.municipal.msmp.presentation.screens.inventory.InventoryItemDetailScreen
+import com.municipal.msmp.presentation.screens.inventory.InventoryItemDetailViewModel
+import com.municipal.msmp.presentation.screens.inventory.InventoryMovementsScreen
+import com.municipal.msmp.presentation.screens.inventory.InventoryMovementsViewModel
+import com.municipal.msmp.presentation.screens.inventory.InventoryProcurementPrepScreen
+import com.municipal.msmp.presentation.screens.inventory.InventoryProcurementPrepViewModel
+import com.municipal.msmp.presentation.screens.inventory.InventoryRegisterScreen
+import com.municipal.msmp.presentation.screens.inventory.InventoryRegisterViewModel
+import com.municipal.msmp.presentation.screens.inventory.InventoryStockRequestsScreen
+import com.municipal.msmp.presentation.screens.inventory.InventoryStockRequestsViewModel
+import com.municipal.msmp.presentation.screens.inventory.RegisterOrEditInventoryItemScreen
+import com.municipal.msmp.presentation.screens.inventory.RegisterOrEditInventoryItemViewModel
 import com.municipal.msmp.presentation.screens.login.LoginScreen
 import com.municipal.msmp.presentation.screens.login.LoginViewModel
 import com.municipal.msmp.presentation.screens.maintenance.MaintenanceCategoriesScreen
@@ -174,8 +189,34 @@ import com.municipal.msmp.presentation.screens.organisation.EmployeeDirectoryVie
 import com.municipal.msmp.presentation.screens.organisation.OrganisationHierarchyScreen
 import com.municipal.msmp.presentation.screens.organisation.OrganisationHierarchyViewModel
 import com.municipal.msmp.presentation.screens.placeholder.PlaceholderScreen
+import com.municipal.msmp.presentation.screens.procurement.ProcurementDashboardScreen
+import com.municipal.msmp.presentation.screens.procurement.ProcurementDashboardViewModel
+import com.municipal.msmp.presentation.screens.procurement.ProcurementRequestDetailScreen
+import com.municipal.msmp.presentation.screens.procurement.ProcurementRequestDetailViewModel
+import com.municipal.msmp.presentation.screens.procurement.ProcurementRequestsScreen
+import com.municipal.msmp.presentation.screens.procurement.ProcurementRequestsViewModel
+import com.municipal.msmp.presentation.screens.procurement.PurchaseOrderDetailScreen
+import com.municipal.msmp.presentation.screens.procurement.PurchaseOrderDetailViewModel
+import com.municipal.msmp.presentation.screens.procurement.PurchaseOrdersScreen
+import com.municipal.msmp.presentation.screens.procurement.PurchaseOrdersViewModel
+import com.municipal.msmp.presentation.screens.procurement.SupplierDetailScreen
+import com.municipal.msmp.presentation.screens.procurement.SupplierDetailViewModel
+import com.municipal.msmp.presentation.screens.procurement.SupplierDirectoryScreen
+import com.municipal.msmp.presentation.screens.procurement.SupplierDirectoryViewModel
 import com.municipal.msmp.presentation.screens.profile.ProfileScreen
 import com.municipal.msmp.presentation.screens.profile.ProfileViewModel
+import com.municipal.msmp.presentation.screens.projects.ProjectDetailScreen
+import com.municipal.msmp.presentation.screens.projects.ProjectDetailViewModel
+import com.municipal.msmp.presentation.screens.projects.ProjectFinancialsScreen
+import com.municipal.msmp.presentation.screens.projects.ProjectFinancialsViewModel
+import com.municipal.msmp.presentation.screens.projects.ProjectRegisterScreen
+import com.municipal.msmp.presentation.screens.projects.ProjectRegisterViewModel
+import com.municipal.msmp.presentation.screens.projects.ProjectsDashboardScreen
+import com.municipal.msmp.presentation.screens.projects.ProjectsDashboardViewModel
+import com.municipal.msmp.presentation.screens.projects.PublicProjectsScreen
+import com.municipal.msmp.presentation.screens.projects.PublicProjectsViewModel
+import com.municipal.msmp.presentation.screens.projects.RegisterOrEditProjectScreen
+import com.municipal.msmp.presentation.screens.projects.RegisterOrEditProjectViewModel
 import com.municipal.msmp.presentation.screens.recruitment.ApplyForJobScreen
 import com.municipal.msmp.presentation.screens.recruitment.ApplyForJobViewModel
 import com.municipal.msmp.presentation.screens.recruitment.CandidatePortalScreen
@@ -203,49 +244,7 @@ private data class RoleDashboardConfig(
     val plannedCapabilities: List<String>
 )
 
-private data class CitizenModulePlaceholderConfig(
-    val destination: MsmpDestination,
-    val title: String,
-    val subtitle: String,
-    val summary: String,
-    val plannedCapabilities: List<String>
-)
-
-private val CITIZEN_MODULE_PLACEHOLDERS = listOf(
-    CitizenModulePlaceholderConfig(
-        destination = MsmpDestination.MunicipalProjectsPlaceholder,
-        title = "View Municipal Projects",
-        subtitle = "Module 12 · Municipal Projects & Infrastructure Development",
-        summary = "Public transparency tracker for ward infrastructure upgrades, capital works budgets, and project completion milestones.",
-        plannedCapabilities = listOf(
-            "Inspect ward infrastructure initiatives",
-            "View project timelines and delivery phases",
-            "Connect to Module 10 GIS infrastructure maps"
-        )
-    )
-)
-
 private val OTHER_ROLE_DASHBOARDS = listOf(
-    RoleDashboardConfig(
-        destination = MsmpDestination.ProcurementDashboard,
-        title = "Procurement Dashboard",
-        subtitle = "Supply Chain, Tenders & Supplier Management",
-        summary = "Procurement officer workspace for managing supplier onboarding, tender evaluations, purchase orders, and contract compliance.",
-        plannedCapabilities = listOf(
-            "Module 13: Municipal Procurement & Supplier Management",
-            "Module 14: Procurement Compliance & Risk Checks"
-        )
-    ),
-    RoleDashboardConfig(
-        destination = MsmpDestination.ProjectsDashboard,
-        title = "Projects Dashboard",
-        subtitle = "Capital Projects & Infrastructure Development",
-        summary = "Project manager workspace for monitoring municipal infrastructure timelines, milestones, and capital expenditure progress.",
-        plannedCapabilities = listOf(
-            "Module 12: Municipal Projects & Infrastructure Development",
-            "Module 10: GIS Infrastructure Project Mapping"
-        )
-    ),
     RoleDashboardConfig(
         destination = MsmpDestination.ComplianceDashboard,
         title = "Compliance Dashboard",
@@ -263,16 +262,6 @@ private val OTHER_ROLE_DASHBOARDS = listOf(
         plannedCapabilities = listOf(
             "Module 8: Audit Log Inspection & Security Verification",
             "Module 14: Assurance & Risk Findings"
-        )
-    ),
-    RoleDashboardConfig(
-        destination = MsmpDestination.StoresAndInventoryDashboard,
-        title = "Stores and Inventory Dashboard",
-        subtitle = "Warehouse Stock & Material Issuance",
-        summary = "Stores officer workspace for municipal spare parts, stock levels, reorder thresholds, and field material issuance.",
-        plannedCapabilities = listOf(
-            "Module 11: Equipment & Stores Inventory Control",
-            "Module 13: Supply Replenishment Requisitions"
         )
     ),
     RoleDashboardConfig(
@@ -318,6 +307,26 @@ fun MsmpNavHost(
     }
     val handleOpenFleet: () -> Unit = {
         navController.navigate(MsmpDestination.FleetDashboard.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenInventory: () -> Unit = {
+        navController.navigate(MsmpDestination.StoresAndInventoryDashboard.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenProjects: () -> Unit = {
+        navController.navigate(MsmpDestination.ProjectsDashboard.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenProcurement: () -> Unit = {
+        navController.navigate(MsmpDestination.ProcurementDashboard.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenProcurementPayables: () -> Unit = {
+        navController.navigate(MsmpDestination.purchaseOrdersRoute(financeOnly = true)) {
             launchSingleTop = true
         }
     }
@@ -719,19 +728,24 @@ fun MsmpNavHost(
             )
         }
 
-        CITIZEN_MODULE_PLACEHOLDERS.forEach { placeholder ->
-            composable(route = placeholder.destination.route) {
-                PlaceholderScreen(
-                    title = placeholder.title,
-                    subtitle = placeholder.subtitle,
-                    moduleSummary = placeholder.summary,
-                    plannedItems = placeholder.plannedCapabilities,
-                    onNavigateBack = { navController.popBackStack() },
-                    authenticatedUser = currentUser,
-                    primaryActionLabel = "Return to Citizen Dashboard",
-                    onPrimaryAction = { navController.popBackStack() }
-                )
-            }
+        composable(route = MsmpDestination.PublicProjects.route) {
+            val publicProjectsVm: PublicProjectsViewModel = viewModel(
+                factory = PublicProjectsViewModel.provideFactory(appContainer.projectRepository)
+            )
+            PublicProjectsScreen(
+                viewModel = publicProjectsVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.MunicipalProjectsPlaceholder.route) {
+            val publicProjectsVm: PublicProjectsViewModel = viewModel(
+                factory = PublicProjectsViewModel.provideFactory(appContainer.projectRepository)
+            )
+            PublicProjectsScreen(
+                viewModel = publicProjectsVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
 
         composable(route = MsmpDestination.AdministratorDashboard.route) {
@@ -797,6 +811,9 @@ fun MsmpNavHost(
                 onOpenGisMap = handleOpenGisMap,
                 onOpenAssetRegister = handleOpenAssetRegister,
                 onOpenFleet = handleOpenFleet,
+                onOpenInventory = handleOpenInventory,
+                onOpenProjects = handleOpenProjects,
+                onOpenProcurement = handleOpenProcurement,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -890,6 +907,7 @@ fun MsmpNavHost(
                 onSignOut = handleSignOut,
                 onOpenGisMap = handleOpenGisMap,
                 onOpenAssetRegister = handleOpenAssetRegister,
+                onOpenInventory = handleOpenInventory,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -923,7 +941,8 @@ fun MsmpNavHost(
                     requestId = requestId,
                     workflowRepository = appContainer.maintenanceWorkflowRepository,
                     attachmentStorageManager = appContainer.attachmentStorageManager,
-                    sessionManager = appContainer.sessionManager
+                    sessionManager = appContainer.sessionManager,
+                    inventoryRepository = appContainer.inventoryRepository
                 )
             )
             TechnicianJobDetailScreen(
@@ -961,6 +980,7 @@ fun MsmpNavHost(
                 onOpenGisMap = handleOpenGisMap,
                 onOpenAssetRegister = handleOpenAssetRegister,
                 onOpenFleet = handleOpenFleet,
+                onOpenInventory = handleOpenInventory,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -1718,6 +1738,9 @@ fun MsmpNavHost(
                 onOpenGisMap = handleOpenGisMap,
                 onOpenAssetRegister = handleOpenAssetRegister,
                 onOpenFleet = handleOpenFleet,
+                onOpenInventory = handleOpenInventory,
+                onOpenProjects = handleOpenProjects,
+                onOpenProcurement = handleOpenProcurement,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -1865,6 +1888,12 @@ fun MsmpNavHost(
                     }
                 },
                 onSignOut = handleSignOut,
+                onOpenProjectFinancials = {
+                    navController.navigate(MsmpDestination.ProjectFinancials.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProcurementPayables = handleOpenProcurementPayables,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -2786,11 +2815,547 @@ fun MsmpNavHost(
             )
         }
 
+        composable(route = MsmpDestination.StoresAndInventoryDashboard.route) {
+            val inventoryDashboardVm: InventoryDashboardViewModel = viewModel(
+                factory = InventoryDashboardViewModel.provideFactory(
+                    repository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            val isPrimaryStoresDashboard = currentUser?.primaryRoleCode ==
+                UserRoleType.STORES_OFFICER.roleCode
+            InventoryDashboardScreen(
+                viewModel = inventoryDashboardVm,
+                onOpenRegister = {
+                    navController.navigate(MsmpDestination.InventoryRegister.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAddItem = {
+                    navController.navigate(MsmpDestination.registerOrEditInventoryItemRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenItemDetail = { itemId ->
+                    navController.navigate(MsmpDestination.inventoryItemDetailRoute(itemId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMovements = {
+                    navController.navigate(MsmpDestination.InventoryMovements.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenStockRequests = {
+                    navController.navigate(MsmpDestination.InventoryStockRequests.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProcurementPrep = {
+                    navController.navigate(MsmpDestination.InventoryProcurementPrep.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = if (isPrimaryStoresDashboard) handleSignOut else null,
+                onNavigateBack = if (!isPrimaryStoresDashboard) {
+                    { navController.popBackStack() }
+                } else {
+                    null
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.InventoryRegister.route) {
+            val registerVm: InventoryRegisterViewModel = viewModel(
+                factory = InventoryRegisterViewModel.provideFactory(
+                    repository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            InventoryRegisterScreen(
+                viewModel = registerVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenItemDetail = { itemId ->
+                    navController.navigate(MsmpDestination.inventoryItemDetailRoute(itemId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAddItem = {
+                    navController.navigate(MsmpDestination.registerOrEditInventoryItemRoute()) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.RegisterOrEditInventoryItem.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_INVENTORY_ITEM_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawItemId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_INVENTORY_ITEM_ID) ?: -1L
+            val editItemId = rawItemId.takeIf { it > 0L }
+            val editorVm: RegisterOrEditInventoryItemViewModel = viewModel(
+                factory = RegisterOrEditInventoryItemViewModel.provideFactory(
+                    itemId = editItemId,
+                    repository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            RegisterOrEditInventoryItemScreen(
+                viewModel = editorVm,
+                onNavigateBack = { navController.popBackStack() },
+                onItemSaved = { savedId ->
+                    navController.navigate(MsmpDestination.inventoryItemDetailRoute(savedId)) {
+                        popUpTo(MsmpDestination.RegisterOrEditInventoryItem.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.InventoryItemDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_INVENTORY_ITEM_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val itemId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_INVENTORY_ITEM_ID) ?: -1L
+            val detailVm: InventoryItemDetailViewModel = viewModel(
+                factory = InventoryItemDetailViewModel.provideFactory(
+                    itemId = itemId,
+                    repository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            InventoryItemDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEditItem = { id ->
+                    navController.navigate(MsmpDestination.registerOrEditInventoryItemRoute(id)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.InventoryMovements.route) {
+            val movementsVm: InventoryMovementsViewModel = viewModel(
+                factory = InventoryMovementsViewModel.provideFactory(
+                    repository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            InventoryMovementsScreen(
+                viewModel = movementsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenItemDetail = { itemId ->
+                    navController.navigate(MsmpDestination.inventoryItemDetailRoute(itemId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.InventoryStockRequests.route) {
+            val requestsVm: InventoryStockRequestsViewModel = viewModel(
+                factory = InventoryStockRequestsViewModel.provideFactory(
+                    repository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            InventoryStockRequestsScreen(
+                viewModel = requestsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenItemDetail = { itemId ->
+                    navController.navigate(MsmpDestination.inventoryItemDetailRoute(itemId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.InventoryProcurementPrep.route) {
+            val prepVm: InventoryProcurementPrepViewModel = viewModel(
+                factory = InventoryProcurementPrepViewModel.provideFactory(
+                    repository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            InventoryProcurementPrepScreen(
+                viewModel = prepVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenItemDetail = { itemId ->
+                    navController.navigate(MsmpDestination.inventoryItemDetailRoute(itemId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onCreateProcurementRequest = { itemId ->
+                    navController.navigate(MsmpDestination.procurementRequestsRoute(itemId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // Batch 15: Municipal Projects & Infrastructure Development
+        composable(route = MsmpDestination.ProjectsDashboard.route) {
+            val projectsDashboardVm: ProjectsDashboardViewModel = viewModel(
+                factory = ProjectsDashboardViewModel.provideFactory(
+                    repository = appContainer.projectRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            val isPrimaryProjectsDashboard = currentUser?.primaryRoleCode ==
+                UserRoleType.PROJECT_MANAGER.roleCode
+            ProjectsDashboardScreen(
+                viewModel = projectsDashboardVm,
+                onOpenRegister = {
+                    navController.navigate(MsmpDestination.ProjectRegister.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenCreateProject = {
+                    navController.navigate(MsmpDestination.registerOrEditProjectRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProjectDetail = { projectId ->
+                    navController.navigate(MsmpDestination.projectDetailRoute(projectId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFinancials = {
+                    navController.navigate(MsmpDestination.ProjectFinancials.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPublicView = {
+                    navController.navigate(MsmpDestination.PublicProjects.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = if (isPrimaryProjectsDashboard) handleSignOut else null,
+                onNavigateBack = if (!isPrimaryProjectsDashboard) {
+                    { navController.popBackStack() }
+                } else {
+                    null
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.ProjectRegister.route) {
+            val registerVm: ProjectRegisterViewModel = viewModel(
+                factory = ProjectRegisterViewModel.provideFactory(
+                    repository = appContainer.projectRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ProjectRegisterScreen(
+                viewModel = registerVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenCreateProject = {
+                    navController.navigate(MsmpDestination.registerOrEditProjectRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProjectDetail = { projectId ->
+                    navController.navigate(MsmpDestination.projectDetailRoute(projectId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.RegisterOrEditProject.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_PROJECT_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawProjectId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_PROJECT_ID) ?: -1L
+            val editProjectId = rawProjectId.takeIf { it > 0L }
+            val editorVm: RegisterOrEditProjectViewModel = viewModel(
+                factory = RegisterOrEditProjectViewModel.provideFactory(
+                    projectId = editProjectId,
+                    repository = appContainer.projectRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            RegisterOrEditProjectScreen(
+                viewModel = editorVm,
+                onNavigateBack = { navController.popBackStack() },
+                onSavedProject = { savedId ->
+                    navController.navigate(MsmpDestination.projectDetailRoute(savedId)) {
+                        popUpTo(MsmpDestination.RegisterOrEditProject.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ProjectDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_PROJECT_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val projectId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_PROJECT_ID) ?: -1L
+            val detailVm: ProjectDetailViewModel = viewModel(
+                factory = ProjectDetailViewModel.provideFactory(
+                    projectId = projectId,
+                    repository = appContainer.projectRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            ProjectDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onEditProject = { id ->
+                    navController.navigate(MsmpDestination.registerOrEditProjectRoute(id)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.ProjectFinancials.route) {
+            val financialsVm: ProjectFinancialsViewModel = viewModel(
+                factory = ProjectFinancialsViewModel.provideFactory(
+                    repository = appContainer.projectRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ProjectFinancialsScreen(
+                viewModel = financialsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenProjectDetail = { projectId ->
+                    navController.navigate(MsmpDestination.projectDetailRoute(projectId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        // Batch 16: Procurement & Supplier Management
+        composable(route = MsmpDestination.ProcurementDashboard.route) {
+            val procurementDashboardVm: ProcurementDashboardViewModel = viewModel(
+                factory = ProcurementDashboardViewModel.provideFactory(
+                    repository = appContainer.procurementRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            val isPrimaryProcurementDashboard = currentUser?.primaryRoleCode ==
+                UserRoleType.PROCUREMENT_OFFICER.roleCode
+            ProcurementDashboardScreen(
+                viewModel = procurementDashboardVm,
+                onOpenSuppliers = {
+                    navController.navigate(MsmpDestination.SupplierDirectory.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRequests = {
+                    navController.navigate(MsmpDestination.procurementRequestsRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRequestDetail = { requestId ->
+                    navController.navigate(MsmpDestination.procurementRequestDetailRoute(requestId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPurchaseOrders = {
+                    navController.navigate(MsmpDestination.purchaseOrdersRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPurchaseOrderDetail = { poId ->
+                    navController.navigate(MsmpDestination.purchaseOrderDetailRoute(poId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenInventoryReorderAlerts = {
+                    navController.navigate(MsmpDestination.InventoryProcurementPrep.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = if (isPrimaryProcurementDashboard) handleSignOut else null,
+                onNavigateBack = if (!isPrimaryProcurementDashboard) {
+                    { navController.popBackStack() }
+                } else {
+                    null
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.SupplierDirectory.route) {
+            val supplierDirVm: SupplierDirectoryViewModel = viewModel(
+                factory = SupplierDirectoryViewModel.provideFactory(
+                    repository = appContainer.procurementRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            SupplierDirectoryScreen(
+                viewModel = supplierDirVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenSupplierDetail = { supplierId ->
+                    navController.navigate(MsmpDestination.supplierDetailRoute(supplierId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.SupplierDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_SUPPLIER_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val supplierId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_SUPPLIER_ID) ?: -1L
+            val supplierDetailVm: SupplierDetailViewModel = viewModel(
+                factory = SupplierDetailViewModel.provideFactory(
+                    supplierId = supplierId,
+                    repository = appContainer.procurementRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            SupplierDetailScreen(
+                viewModel = supplierDetailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ProcurementRequests.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_FROM_REORDER_ITEM_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawReorderId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_FROM_REORDER_ITEM_ID) ?: -1L
+            val fromReorderItemId = rawReorderId.takeIf { it > 0L }
+            val requestsVm: ProcurementRequestsViewModel = viewModel(
+                factory = ProcurementRequestsViewModel.provideFactory(
+                    fromReorderItemId = fromReorderItemId,
+                    repository = appContainer.procurementRepository,
+                    inventoryRepository = appContainer.inventoryRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            ProcurementRequestsScreen(
+                viewModel = requestsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenRequestDetail = { requestId ->
+                    navController.navigate(MsmpDestination.procurementRequestDetailRoute(requestId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ProcurementRequestDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_PROCUREMENT_REQUEST_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val requestId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_PROCUREMENT_REQUEST_ID) ?: -1L
+            val reqDetailVm: ProcurementRequestDetailViewModel = viewModel(
+                factory = ProcurementRequestDetailViewModel.provideFactory(
+                    requestId = requestId,
+                    repository = appContainer.procurementRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            ProcurementRequestDetailScreen(
+                viewModel = reqDetailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPurchaseOrder = { poId ->
+                    navController.navigate(MsmpDestination.purchaseOrderDetailRoute(poId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.PurchaseOrders.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_FINANCE_ONLY) {
+                    type = NavType.BoolType
+                    defaultValue = false
+                }
+            )
+        ) { backStackEntry ->
+            val financeOnly = backStackEntry.arguments?.getBoolean(MsmpDestination.ARG_FINANCE_ONLY) ?: false
+            val ordersVm: PurchaseOrdersViewModel = viewModel(
+                factory = PurchaseOrdersViewModel.provideFactory(
+                    initialFinanceOnly = financeOnly,
+                    repository = appContainer.procurementRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            PurchaseOrdersScreen(
+                viewModel = ordersVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenOrderDetail = { poId ->
+                    navController.navigate(MsmpDestination.purchaseOrderDetailRoute(poId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.PurchaseOrderDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_PURCHASE_ORDER_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val poId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_PURCHASE_ORDER_ID) ?: -1L
+            val poDetailVm: PurchaseOrderDetailViewModel = viewModel(
+                factory = PurchaseOrderDetailViewModel.provideFactory(
+                    purchaseOrderId = poId,
+                    repository = appContainer.procurementRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            PurchaseOrderDetailScreen(
+                viewModel = poDetailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
         OTHER_ROLE_DASHBOARDS.forEach { config ->
             composable(route = config.destination.route) {
                 val showGovernanceShortcut = config.destination == MsmpDestination.ComplianceDashboard ||
                     config.destination == MsmpDestination.AuditDashboard
-                val showGisShortcut = config.destination == MsmpDestination.ProjectsDashboard
                 PlaceholderScreen(
                     title = config.title,
                     subtitle = config.subtitle,
@@ -2806,21 +3371,19 @@ fun MsmpNavHost(
                     onOpenDocuments = handleOpenDocuments,
                     primaryActionLabel = "Sign Out",
                     onPrimaryAction = handleSignOut,
-                    secondaryActionLabel = when {
-                        showGovernanceShortcut -> "Open Complaints & Appeals Queue"
-                        showGisShortcut -> "Open GIS Map & Asset Register"
-                        else -> null
+                    secondaryActionLabel = if (showGovernanceShortcut) {
+                        "Open Complaints & Appeals Queue"
+                    } else {
+                        null
                     },
-                    onSecondaryAction = when {
-                        showGovernanceShortcut -> {
-                            {
-                                navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
-                                    launchSingleTop = true
-                                }
+                    onSecondaryAction = if (showGovernanceShortcut) {
+                        {
+                            navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
+                                launchSingleTop = true
                             }
                         }
-                        showGisShortcut -> handleOpenAssetRegister
-                        else -> null
+                    } else {
+                        null
                     }
                 )
             }

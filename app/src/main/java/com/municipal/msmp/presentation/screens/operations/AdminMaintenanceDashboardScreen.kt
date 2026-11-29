@@ -65,6 +65,9 @@ fun AdminMaintenanceDashboardScreen(
     onOpenGisMap: () -> Unit = {},
     onOpenAssetRegister: () -> Unit = {},
     onOpenFleet: () -> Unit = {},
+    onOpenInventory: () -> Unit = {},
+    onOpenProjects: () -> Unit = {},
+    onOpenProcurement: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -262,10 +265,37 @@ fun AdminMaintenanceDashboardScreen(
                         )
                     }
 
-                    MsmpOutlinedButton(
-                        text = "Fleet & Vehicle Management (Mod 11)",
-                        onClick = onOpenFleet
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Fleet (Mod 11)",
+                            onClick = onOpenFleet,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Stores & Inventory",
+                            onClick = onOpenInventory,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Projects (Mod 12)",
+                            onClick = onOpenProjects,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Procurement (Mod 14)",
+                            onClick = onOpenProcurement,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     MsmpCard {
                         Row(

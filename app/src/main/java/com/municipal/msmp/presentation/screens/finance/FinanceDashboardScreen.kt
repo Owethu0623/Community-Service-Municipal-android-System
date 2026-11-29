@@ -62,6 +62,8 @@ fun FinanceDashboardScreen(
     onOpenReports: () -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenProjectFinancials: () -> Unit = {},
+    onOpenProcurementPayables: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -236,6 +238,14 @@ fun FinanceDashboardScreen(
                     MsmpOutlinedButton(
                         text = "Revenue & Outstanding Reports",
                         onClick = onOpenReports
+                    )
+                    MsmpOutlinedButton(
+                        text = "Capital Project Financials (Mod 12)",
+                        onClick = onOpenProjectFinancials
+                    )
+                    MsmpOutlinedButton(
+                        text = "Procurement Payables Prep (Mod 14)",
+                        onClick = onOpenProcurementPayables
                     )
                 }
 

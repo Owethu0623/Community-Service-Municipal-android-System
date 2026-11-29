@@ -6,6 +6,7 @@ import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.AssignmentReassignmentRequestEntity
 import com.municipal.msmp.data.local.entity.EmployeeSkillEntity
+import com.municipal.msmp.data.local.entity.InventoryAuditEntity
 import com.municipal.msmp.data.local.entity.MaintenanceChecklistResponseEntity
 import com.municipal.msmp.data.local.entity.MaintenanceEvidenceEntity
 import com.municipal.msmp.data.local.entity.MaintenanceMaterialEntity
@@ -18,6 +19,7 @@ import com.municipal.msmp.data.local.entity.RequestPriorityHistoryEntity
 import com.municipal.msmp.data.local.entity.RequestReviewEntity
 import com.municipal.msmp.data.local.entity.RequestStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.CompletionVerificationEntity
+import com.municipal.msmp.data.local.entity.StockMovementEntity
 import com.municipal.msmp.data.local.relation.EmployeeProfileWithSkills
 import com.municipal.msmp.data.local.relation.MaintenanceOperationalRequestWithDetails
 import com.municipal.msmp.domain.model.AccountStatus
@@ -30,6 +32,9 @@ import com.municipal.msmp.domain.model.EmployeeEmploymentStatus
 import com.municipal.msmp.domain.model.EmployeeSkillSummary
 import com.municipal.msmp.domain.model.EvidenceType
 import com.municipal.msmp.domain.model.HoldReason
+import com.municipal.msmp.domain.model.InventoryItemStatus
+import com.municipal.msmp.domain.model.InventoryPolicy
+import com.municipal.msmp.domain.model.StockMovementType
 import com.municipal.msmp.domain.model.MaintenanceAttachment
 import com.municipal.msmp.domain.model.MaintenanceCategory
 import com.municipal.msmp.domain.model.MaintenanceEvidenceRecord
@@ -56,6 +61,8 @@ import com.municipal.msmp.domain.model.VerificationDecision
 import com.municipal.msmp.domain.model.WorkNoteCategory
 import com.municipal.msmp.domain.model.WorkflowActionResult
 import com.municipal.msmp.domain.repository.MaintenanceWorkflowRepository
+import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -1149,6 +1156,7 @@ class MaintenanceWorkflowRepositoryImpl(
         notes: String?,
         inventoryItemCode: String?
     ): WorkflowActionResult = withContext(Dispatchers.IO) {
+        seeder.seedFoundationIfNeeded()
         val authError = verifyAuthorizedRole(technicianUserId, setOf(UserRoleType.TECHNICIAN))
         if (authError != null) return@withContext WorkflowActionResult.Failure(authError)
 
@@ -1157,7 +1165,7 @@ class MaintenanceWorkflowRepositoryImpl(
         if (cleanDesc.length < 2) {
             return@withContext WorkflowActionResult.Failure("Material description is required.")
         }
-        if (quantity <= 0.0) {
+        if (quantity <= 0.0 || quantity.isNaN() || quantity.isInfinite()) {
             return@withContext WorkflowActionResult.Failure("Quantity must be greater than zero.")
         }
         if (cleanUnit.isEmpty()) {
@@ -1171,21 +1179,132 @@ class MaintenanceWorkflowRepositoryImpl(
             )
         }
 
-        database.maintenanceMaterialDao().insertMaterial(
-            MaintenanceMaterialEntity(
-                maintenanceRequestId = requestId,
-                assignmentId = activeAssignment.assignmentId,
-                recordedByUserId = technicianUserId,
-                materialDescription = cleanDesc,
-                quantity = quantity,
-                unitOfMeasurement = cleanUnit,
-                notes = notes?.trim()?.takeIf { it.isNotEmpty() },
-                inventoryItemCode = inventoryItemCode?.trim()?.takeIf { it.isNotEmpty() },
-                recordedAtEpochMillis = System.currentTimeMillis()
-            )
-        )
+        val cleanCode = inventoryItemCode?.trim()?.takeIf { it.isNotEmpty() }?.uppercase(Locale.US)
+        val cleanNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
+        val now = System.currentTimeMillis()
 
-        WorkflowActionResult.Success("Material entry recorded ($quantity $cleanUnit · $cleanDesc).")
+        if (cleanCode == null) {
+            database.maintenanceMaterialDao().insertMaterial(
+                MaintenanceMaterialEntity(
+                    maintenanceRequestId = requestId,
+                    assignmentId = activeAssignment.assignmentId,
+                    recordedByUserId = technicianUserId,
+                    materialDescription = cleanDesc,
+                    quantity = quantity,
+                    unitOfMeasurement = cleanUnit,
+                    notes = cleanNotes,
+                    inventoryItemCode = null,
+                    recordedAtEpochMillis = now
+                )
+            )
+            return@withContext WorkflowActionResult.Success(
+                "Material entry recorded ($quantity $cleanUnit · $cleanDesc)."
+            )
+        }
+
+        val inventoryDao = database.inventoryDao()
+        val request = database.maintenanceRequestDao().getRequestById(requestId)
+        val today = LocalDate.now().toEpochDay()
+
+        database.withTransaction {
+            val invItem = inventoryDao.getItemByCode(cleanCode)
+                ?: return@withTransaction WorkflowActionResult.Failure(
+                    "Inventory item '$cleanCode' was not found in municipal stores. Select a valid store item or leave code blank for non-catalog sundries."
+                )
+
+            if (invItem.itemStatus == InventoryItemStatus.DISCONTINUED.code) {
+                return@withTransaction WorkflowActionResult.Failure(
+                    "Inventory item '${invItem.itemCode}' (${invItem.name}) is discontinued and cannot be issued."
+                )
+            }
+
+            if (!invItem.unitOfMeasurement.equals(cleanUnit, ignoreCase = true)) {
+                return@withTransaction WorkflowActionResult.Failure(
+                    "Unit mismatch for ${invItem.itemCode}: stores tracks '${invItem.unitOfMeasurement}', got '$cleanUnit'. Quantities are never silently changed."
+                )
+            }
+
+            val nextBalance = InventoryPolicy.computeNextBalance(
+                currentQuantity = invItem.quantityOnHand,
+                movementType = StockMovementType.ISSUE,
+                movementQuantity = quantity
+            ) ?: return@withTransaction WorkflowActionResult.Failure(
+                "Insufficient store stock for ${invItem.itemCode} (${invItem.name}): requested ${InventoryPolicy.formatQuantity(quantity, invItem.unitOfMeasurement)}, available ${InventoryPolicy.formatQuantity(invItem.quantityOnHand, invItem.unitOfMeasurement)}."
+            )
+
+            val materialUsageId = database.maintenanceMaterialDao().insertMaterial(
+                MaintenanceMaterialEntity(
+                    maintenanceRequestId = requestId,
+                    assignmentId = activeAssignment.assignmentId,
+                    recordedByUserId = technicianUserId,
+                    materialDescription = cleanDesc,
+                    quantity = quantity,
+                    unitOfMeasurement = invItem.unitOfMeasurement,
+                    notes = cleanNotes,
+                    inventoryItemCode = invItem.itemCode,
+                    recordedAtEpochMillis = now
+                )
+            )
+
+            val reorderCfg = inventoryDao.getReorderLevelForItem(invItem.itemId)
+            val effectiveReorder = reorderCfg?.reorderPoint ?: invItem.reorderLevel
+            val nextStatus = InventoryPolicy.deriveItemStatus(
+                isDiscontinued = false,
+                quantityOnHand = nextBalance,
+                reorderLevel = effectiveReorder
+            )
+
+            inventoryDao.updateItem(
+                invItem.copy(
+                    quantityOnHand = nextBalance,
+                    itemStatus = nextStatus.code,
+                    updatedAtEpochMillis = now
+                )
+            )
+
+            var movRef = "MOV-MAINT-$requestId-$materialUsageId"
+            if (inventoryDao.getMovementByReference(movRef) != null) {
+                movRef = "$movRef-$now"
+            }
+
+            val movementId = inventoryDao.insertMovementStrict(
+                StockMovementEntity(
+                    movementReference = movRef,
+                    itemId = invItem.itemId,
+                    movementType = StockMovementType.ISSUE.code,
+                    quantity = quantity,
+                    quantityBefore = invItem.quantityOnHand,
+                    quantityAfter = nextBalance,
+                    unitCostCents = invItem.unitCostCents,
+                    movementDateEpochDay = today,
+                    recordedAtEpochMillis = now,
+                    responsibleEmployeeUserId = technicianUserId,
+                    sourceLocationId = invItem.storageLocationId,
+                    linkedMaintenanceRequestId = requestId,
+                    linkedMaterialUsageId = materialUsageId,
+                    reason = "Maintenance material issue for ${request?.requestReference ?: "REQ-$requestId"}: $cleanDesc",
+                    notes = cleanNotes
+                )
+            )
+
+            inventoryDao.insertAuditStrict(
+                InventoryAuditEntity(
+                    itemId = invItem.itemId,
+                    movementId = movementId,
+                    actionType = "MAINTENANCE_MATERIAL_ISSUE",
+                    previousQuantity = invItem.quantityOnHand,
+                    newQuantity = nextBalance,
+                    actorUserId = technicianUserId,
+                    actorRoleCode = UserRoleType.TECHNICIAN.roleCode,
+                    summary = "Maintenance job ${request?.requestReference ?: requestId} issued ${InventoryPolicy.formatQuantity(quantity, invItem.unitOfMeasurement)} of ${invItem.itemCode}. Balance: ${invItem.quantityOnHand} -> $nextBalance.",
+                    createdAtEpochMillis = now
+                )
+            )
+
+            WorkflowActionResult.Success(
+                "Material recorded & issued from inventory (${invItem.itemCode}: ${InventoryPolicy.formatQuantity(quantity, invItem.unitOfMeasurement)} deducted, ${InventoryPolicy.formatQuantity(nextBalance, invItem.unitOfMeasurement)} left)."
+            )
+        }
     }
 
     override suspend fun uploadEvidencePhotos(

@@ -103,7 +103,18 @@ sealed class MsmpDestination(val route: String) {
     data object FacilityClosures : MsmpDestination("facility_closures/{facilityId}")
     data object BookingHistory : MsmpDestination("booking_history")
     data object ProcurementDashboard : MsmpDestination("procurement_dashboard")
+    data object SupplierDirectory : MsmpDestination("procurement_suppliers")
+    data object SupplierDetail : MsmpDestination("procurement_supplier_detail/{supplierId}")
+    data object ProcurementRequests : MsmpDestination("procurement_requests?fromReorderItemId={fromReorderItemId}")
+    data object ProcurementRequestDetail : MsmpDestination("procurement_request_detail/{procurementRequestId}")
+    data object PurchaseOrders : MsmpDestination("procurement_purchase_orders?financeOnly={financeOnly}")
+    data object PurchaseOrderDetail : MsmpDestination("procurement_po_detail/{purchaseOrderId}")
     data object ProjectsDashboard : MsmpDestination("projects_dashboard")
+    data object ProjectRegister : MsmpDestination("project_register")
+    data object RegisterOrEditProject : MsmpDestination("project_editor?projectId={projectId}")
+    data object ProjectDetail : MsmpDestination("project_detail/{projectId}")
+    data object ProjectFinancials : MsmpDestination("project_financials")
+    data object PublicProjects : MsmpDestination("citizen_public_projects")
     data object ComplianceDashboard : MsmpDestination("compliance_dashboard")
     data object AuditDashboard : MsmpDestination("audit_dashboard")
     data object DepartmentManagementDashboard : MsmpDestination("department_management_dashboard")
@@ -114,6 +125,12 @@ sealed class MsmpDestination(val route: String) {
     data object FleetAssignmentsTrips : MsmpDestination("fleet_assignments_trips")
     data object FleetReports : MsmpDestination("fleet_reports")
     data object StoresAndInventoryDashboard : MsmpDestination("stores_inventory_dashboard")
+    data object InventoryRegister : MsmpDestination("inventory_register")
+    data object RegisterOrEditInventoryItem : MsmpDestination("inventory_item_editor?itemId={itemId}")
+    data object InventoryItemDetail : MsmpDestination("inventory_item_detail/{itemId}")
+    data object InventoryMovements : MsmpDestination("inventory_movements")
+    data object InventoryStockRequests : MsmpDestination("inventory_stock_requests")
+    data object InventoryProcurementPrep : MsmpDestination("inventory_procurement_prep")
     data object SystemAdministrationDashboard : MsmpDestination("system_administration_dashboard")
 
     companion object {
@@ -142,6 +159,13 @@ sealed class MsmpDestination(val route: String) {
         const val ARG_CONSULTATION_ID = "consultationId"
         const val ARG_ASSET_ID = "assetId"
         const val ARG_VEHICLE_ID = "vehicleId"
+        const val ARG_INVENTORY_ITEM_ID = "itemId"
+        const val ARG_PROJECT_ID = "projectId"
+        const val ARG_SUPPLIER_ID = "supplierId"
+        const val ARG_FROM_REORDER_ITEM_ID = "fromReorderItemId"
+        const val ARG_PROCUREMENT_REQUEST_ID = "procurementRequestId"
+        const val ARG_FINANCE_ONLY = "financeOnly"
+        const val ARG_PURCHASE_ORDER_ID = "purchaseOrderId"
 
         fun submitMaintenanceRequestRoute(
             categoryId: Long? = null,
@@ -286,6 +310,39 @@ sealed class MsmpDestination(val route: String) {
         fun vehicleDetailRoute(vehicleId: Long): String =
             "fleet_vehicle_detail/$vehicleId"
 
+        fun registerOrEditInventoryItemRoute(itemId: Long? = null): String {
+            val iArg = itemId ?: -1L
+            return "inventory_item_editor?itemId=$iArg"
+        }
+
+        fun inventoryItemDetailRoute(itemId: Long): String =
+            "inventory_item_detail/$itemId"
+
+        fun registerOrEditProjectRoute(projectId: Long? = null): String {
+            val pArg = projectId ?: -1L
+            return "project_editor?projectId=$pArg"
+        }
+
+        fun projectDetailRoute(projectId: Long): String =
+            "project_detail/$projectId"
+
+        fun supplierDetailRoute(supplierId: Long): String =
+            "procurement_supplier_detail/$supplierId"
+
+        fun procurementRequestsRoute(fromReorderItemId: Long? = null): String {
+            val itemArg = fromReorderItemId ?: -1L
+            return "procurement_requests?fromReorderItemId=$itemArg"
+        }
+
+        fun procurementRequestDetailRoute(requestId: Long): String =
+            "procurement_request_detail/$requestId"
+
+        fun purchaseOrdersRoute(financeOnly: Boolean = false): String =
+            "procurement_purchase_orders?financeOnly=$financeOnly"
+
+        fun purchaseOrderDetailRoute(purchaseOrderId: Long): String =
+            "procurement_po_detail/$purchaseOrderId"
+
         fun dashboardForRole(role: UserRoleType): MsmpDestination = when (role) {
             UserRoleType.CITIZEN -> CitizenDashboard
             UserRoleType.CANDIDATE -> CandidateDashboard
@@ -311,7 +368,7 @@ sealed class MsmpDestination(val route: String) {
             CitizenServiceShortcutId.BOOK_FACILITY -> FacilityDirectory
             CitizenServiceShortcutId.SUBMIT_COMPLAINT -> ComplaintsPortal
             CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB -> VacancyDirectory
-            CitizenServiceShortcutId.VIEW_MUNICIPAL_PROJECTS -> MunicipalProjectsPlaceholder
+            CitizenServiceShortcutId.VIEW_MUNICIPAL_PROJECTS -> PublicProjects
             CitizenServiceShortcutId.VIEW_PUBLIC_ANNOUNCEMENTS -> PublicAnnouncements
             CitizenServiceShortcutId.VIEW_MY_DOCUMENTS -> DocumentCentre
         }

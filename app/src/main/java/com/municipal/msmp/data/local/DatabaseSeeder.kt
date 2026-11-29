@@ -19,20 +19,38 @@ import com.municipal.msmp.data.local.entity.FacilityEntity
 import com.municipal.msmp.data.local.entity.FacilityImageEntity
 import com.municipal.msmp.data.local.entity.FacilityOperatingHoursEntity
 import com.municipal.msmp.data.local.entity.FacilityRateEntity
+import com.municipal.msmp.data.local.entity.FinanceAuditEntity
 import com.municipal.msmp.data.local.entity.FuelTransactionEntity
 import com.municipal.msmp.data.local.entity.GeographicReferenceEntity
+import com.municipal.msmp.data.local.entity.InventoryAuditEntity
+import com.municipal.msmp.data.local.entity.InventoryCategoryEntity
+import com.municipal.msmp.data.local.entity.InventoryItemEntity
+import com.municipal.msmp.data.local.entity.InventoryLocationEntity
 import com.municipal.msmp.data.local.entity.JobTitleEntity
 import com.municipal.msmp.data.local.entity.JobVacancyEntity
 import com.municipal.msmp.data.local.entity.MaintenanceCategoryEntity
 import com.municipal.msmp.data.local.entity.MaintenanceCompletionChecklistEntity
 import com.municipal.msmp.data.local.entity.MunicipalAssetEntity
+import com.municipal.msmp.data.local.entity.MunicipalProjectEntity
 import com.municipal.msmp.data.local.entity.MunicipalSuburbEntity
 import com.municipal.msmp.data.local.entity.MunicipalWardEntity
 import com.municipal.msmp.data.local.entity.PermissionEntity
+import com.municipal.msmp.data.local.entity.ProjectActivityEntity
+import com.municipal.msmp.data.local.entity.ProjectAssignmentEntity
+import com.municipal.msmp.data.local.entity.ProjectAttachmentEntity
+import com.municipal.msmp.data.local.entity.ProjectBudgetEntity
+import com.municipal.msmp.data.local.entity.ProjectExpenditureEntity
+import com.municipal.msmp.data.local.entity.ProjectMilestoneEntity
+import com.municipal.msmp.data.local.entity.ProjectPhaseEntity
+import com.municipal.msmp.data.local.entity.ProjectProgressUpdateEntity
+import com.municipal.msmp.data.local.entity.ProjectRiskEntity
 import com.municipal.msmp.data.local.entity.PublicAnnouncementEntity
 import com.municipal.msmp.data.local.entity.PublicConsultationEntity
 import com.municipal.msmp.data.local.entity.ReportingRelationshipEntity
 import com.municipal.msmp.data.local.entity.RoleEntity
+import com.municipal.msmp.data.local.entity.StockMovementEntity
+import com.municipal.msmp.data.local.entity.StockReorderLevelEntity
+import com.municipal.msmp.data.local.entity.StockSupplierLinkEntity
 import com.municipal.msmp.data.local.entity.VehicleAssignmentEntity
 import com.municipal.msmp.data.local.entity.VehicleDriverEntity
 import com.municipal.msmp.data.local.entity.VehicleEntity
@@ -40,6 +58,19 @@ import com.municipal.msmp.data.local.entity.VehicleMaintenanceEntity
 import com.municipal.msmp.data.local.entity.VehicleServiceEntity
 import com.municipal.msmp.data.local.entity.VehicleStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.VehicleTripEntity
+import com.municipal.msmp.data.local.entity.GoodsReceiptEntity
+import com.municipal.msmp.data.local.entity.GoodsReceiptItemEntity
+import com.municipal.msmp.data.local.entity.ProcurementApprovalEntity
+import com.municipal.msmp.data.local.entity.ProcurementRequestEntity
+import com.municipal.msmp.data.local.entity.ProcurementRequestItemEntity
+import com.municipal.msmp.data.local.entity.ProcurementStatusHistoryEntity
+import com.municipal.msmp.data.local.entity.PurchaseOrderEntity
+import com.municipal.msmp.data.local.entity.PurchaseOrderItemEntity
+import com.municipal.msmp.data.local.entity.QuotationEvaluationEntity
+import com.municipal.msmp.data.local.entity.QuotationItemEntity
+import com.municipal.msmp.data.local.entity.SupplierDocumentEntity
+import com.municipal.msmp.data.local.entity.SupplierEntity
+import com.municipal.msmp.data.local.entity.SupplierQuotationEntity
 import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AssetCategoryCode
 import com.municipal.msmp.domain.model.AssetConditionRating
@@ -79,6 +110,9 @@ class DatabaseSeeder(
             seedComplaintsAppealsAndParticipationIfNeeded(now)
             seedGisAndAssetsFoundationIfNeeded(now)
             seedFleetFoundationIfNeeded(now)
+            seedInventoryFoundationIfNeeded(now)
+            seedProjectsFoundationIfNeeded(now)
+            seedProcurementFoundationIfNeeded(now)
         }
     }
 
@@ -514,6 +548,108 @@ class DatabaseSeeder(
             permissionName = "View Fleet Utilisation & Cost Reports",
             moduleCode = MODULE_FLEET,
             description = "Authorizes Fleet Officers, managers, finance, and auditors to inspect fleet availability, fuel, maintenance, and expiry reports."
+        ),
+        PermissionEntity(
+            permissionCode = "INVENTORY_VIEW",
+            permissionName = "View Municipal Stores & Inventory Register",
+            moduleCode = MODULE_INVENTORY,
+            description = "Allows municipal staff to inspect stores catalogue items, stock balances, and movement logs."
+        ),
+        PermissionEntity(
+            permissionCode = "INVENTORY_REGISTER_MANAGE",
+            permissionName = "Manage Inventory Item Register",
+            moduleCode = MODULE_INVENTORY,
+            description = "Authorizes Stores Officers, Administrators, and Department Managers to register and update inventory items."
+        ),
+        PermissionEntity(
+            permissionCode = "INVENTORY_MOVEMENTS_MANAGE",
+            permissionName = "Record Stock Receipts, Issues, Returns, Adjustments & Transfers",
+            moduleCode = MODULE_INVENTORY,
+            description = "Authorizes Stores Officers and Administrators to record stock ledger movements with transactional balance updates."
+        ),
+        PermissionEntity(
+            permissionCode = "INVENTORY_STOCK_REQUEST_SUBMIT",
+            permissionName = "Submit Departmental Stock Requests",
+            moduleCode = MODULE_INVENTORY,
+            description = "Allows field and departmental staff to submit stock requisitions without deducting stock at submission."
+        ),
+        PermissionEntity(
+            permissionCode = "INVENTORY_STOCK_REQUEST_APPROVE",
+            permissionName = "Review Stock Requests (Supervisor)",
+            moduleCode = MODULE_INVENTORY,
+            description = "Authorizes Supervisors, Department Managers, and Administrators to review departmental stock requests."
+        ),
+        PermissionEntity(
+            permissionCode = "INVENTORY_STOCK_ISSUE",
+            permissionName = "Approve Availability & Issue Stock Requests",
+            moduleCode = MODULE_INVENTORY,
+            description = "Authorizes Stores Officers and Administrators to check store availability, approve or reject requests, and issue stock."
+        ),
+        PermissionEntity(
+            permissionCode = "INVENTORY_PROCUREMENT_PREP_VIEW",
+            permissionName = "View Low-Stock Alerts & Procurement Preparation",
+            moduleCode = MODULE_INVENTORY,
+            description = "Authorizes Stores, Procurement, Finance, Audit, and management roles to inspect reorder recommendations prepared for Batch 16."
+        ),
+        PermissionEntity(
+            permissionCode = "PROJECT_REGISTER_MANAGE",
+            permissionName = "Create & Manage Municipal Infrastructure Projects",
+            moduleCode = MODULE_PROJECTS,
+            description = "Authorizes Project Managers, Administrators, and Department Managers to register projects, manage phases/activities/milestones, and control citizen publishing."
+        ),
+        PermissionEntity(
+            permissionCode = "PROJECT_PROGRESS_RECORD",
+            permissionName = "Record Project Progress & Site Evidence",
+            moduleCode = MODULE_PROJECTS,
+            description = "Authorizes Project Managers, Supervisors, and assigned Engineers/Technicians to record verified project progress updates with explanations and site photographs."
+        ),
+        PermissionEntity(
+            permissionCode = "PROJECT_RISK_MONITOR",
+            permissionName = "Monitor Project Delays, Risks & Corrective Actions",
+            moduleCode = MODULE_PROJECTS,
+            description = "Authorizes Project Managers, Compliance Officers, Administrators, and Department Managers to manage project risks and corrective measures."
+        ),
+        PermissionEntity(
+            permissionCode = "PROJECT_FINANCE_MANAGE",
+            permissionName = "Manage Project Budgets & Record Project Expenditure",
+            moduleCode = MODULE_PROJECTS,
+            description = "Authorizes Project Managers, Finance Officers, Administrators, and Department Managers to allocate budgets and record expenditure linked to Batch 9 finance audit controls."
+        ),
+        PermissionEntity(
+            permissionCode = "PROCUREMENT_SUPPLIER_MANAGE",
+            permissionName = "Manage Supplier Master & Compliance Records",
+            moduleCode = MODULE_PROCUREMENT,
+            description = "Authorizes Procurement Officers, Administrators, and Department Managers to onboard suppliers, verify compliance docs, and update supplier operational status."
+        ),
+        PermissionEntity(
+            permissionCode = "PROCUREMENT_SENSITIVE_VIEW",
+            permissionName = "View Confidential Supplier Compliance & Tax Records",
+            moduleCode = MODULE_PROCUREMENT,
+            description = "Restricts supplier tax/VAT, registration, CSD, bank reference, and compliance documents to authorized Procurement, Finance, Compliance, Audit, and Management roles."
+        ),
+        PermissionEntity(
+            permissionCode = "PROCUREMENT_REQUEST_SUBMIT",
+            permissionName = "Submit Departmental Procurement Requests",
+            moduleCode = MODULE_PROCUREMENT,
+            description = "Authorizes operational municipal departments and Stores Officers to draft and submit procurement requisitions."
+        ),
+        PermissionEntity(
+            permissionCode = "PROCUREMENT_APPROVE_AND_AWARD",
+            permissionName = "Review, Evaluate Quotations & Authorise Procurement Awards",
+            moduleCode = MODULE_PROCUREMENT,
+            description = "Authorizes independent reviewers, Finance Officers, Department Managers, and Procurement Officers to approve requisitions, evaluate quotations, and authorise awards/POs without self-approval."
+        ),
+        PermissionEntity(
+            permissionCode = "PROCUREMENT_GOODS_RECEIPT",
+            permissionName = "Receive Goods & Integrate Accepted Stock into Inventory",
+            moduleCode = MODULE_PROCUREMENT,
+            description = "Authorizes Stores Officers, Procurement Officers, Supervisors, and Administrators to record partial/full deliveries and post accepted items into Batch 14 Inventory."
+        ),
+        PermissionEntity(
+            permissionCode = "PROCUREMENT_FINANCE_HANDOFF",
+            permissionName = "Prepare Accepted Supplier Invoices for Finance Processing",
+            moduleCode = MODULE_PROCUREMENT,
+            description = "Authorizes Finance Officers and Procurement Officers to hand off verified goods receipts and supplier invoices into Batch 9 finance controls."
         )
     )
 
@@ -2869,6 +3005,1648 @@ class DatabaseSeeder(
         }
     }
 
+    private suspend fun seedInventoryFoundationIfNeeded(now: Long) {
+        val inventoryDao = database.inventoryDao()
+        val departmentsByCode = database.departmentDao().getAllDepartments().associateBy { it.departmentCode }
+        val roadsDept = departmentsByCode["ROADS_TRANSPORT"] ?: departmentsByCode.values.firstOrNull() ?: return
+        val waterDept = departmentsByCode["WATER_SANITATION"] ?: roadsDept
+        val elecDept = departmentsByCode["ELECTRICITY"] ?: roadsDept
+        val adminDept = departmentsByCode["ADMINISTRATION"] ?: roadsDept
+
+        val categories = listOf(
+            InventoryCategoryEntity(
+                categoryCode = "ROAD_MATERIALS",
+                name = "Road Surfacing & Civil Materials",
+                description = "Cold-mix asphalt, bitumen tack coat, aggregate, kerbs, and traffic signage.",
+                displayOrder = 1,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            ),
+            InventoryCategoryEntity(
+                categoryCode = "WATER_PLUMBING",
+                name = "Water & Sanitation Fittings",
+                description = "uPVC pipes, repair couplings, brass gate valves, meters, and manhole seals.",
+                displayOrder = 2,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            ),
+            InventoryCategoryEntity(
+                categoryCode = "ELECTRICAL_SPARES",
+                name = "Electrical & Streetlight Spares",
+                description = "LED luminaires, armoured cable joints, MCB breakers, and photocell relays.",
+                displayOrder = 3,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            ),
+            InventoryCategoryEntity(
+                categoryCode = "SAFETY_PPE",
+                name = "Safety & Field PPE",
+                description = "Traffic cones, reflective bibs, waterproof gloves, and worksite barriers.",
+                displayOrder = 4,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            ),
+            InventoryCategoryEntity(
+                categoryCode = "GENERAL_CONSUMABLES",
+                name = "General Workshop Consumables",
+                description = "Fasteners, lubricants, sealants, and general depot maintenance supplies.",
+                displayOrder = 5,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            )
+        )
+        inventoryDao.insertCategoriesIgnore(categories)
+
+        val locations = listOf(
+            InventoryLocationEntity(
+                locationCode = "STR-MAIN-01",
+                name = "Central Municipal Warehouse (Demo)",
+                depotOrBuilding = "Civic Works Complex · Main Stores",
+                aisleOrBin = "Aisle A1–A4",
+                departmentId = adminDept.departmentId,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            ),
+            InventoryLocationEntity(
+                locationCode = "STR-ROADS-02",
+                name = "Works Yard East Depot Store (Demo)",
+                depotOrBuilding = "Works Yard East · Bay 2",
+                aisleOrBin = "Bulk Pallet Rack R1",
+                departmentId = roadsDept.departmentId,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            ),
+            InventoryLocationEntity(
+                locationCode = "STR-WATER-03",
+                name = "Waterworks Pipe & Valve Yard (Demo)",
+                depotOrBuilding = "Waterworks Depot · Sector 2",
+                aisleOrBin = "Pipe Rack W3 / Bin 09",
+                departmentId = waterDept.departmentId,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            ),
+            InventoryLocationEntity(
+                locationCode = "STR-ELEC-04",
+                name = "Electrical Control Store (Demo)",
+                depotOrBuilding = "Northgate Electrical Yard",
+                aisleOrBin = "Secure Cage E2",
+                departmentId = elecDept.departmentId,
+                isActive = true,
+                isDemonstrationData = true,
+                createdAtEpochMillis = now
+            )
+        )
+        inventoryDao.insertLocationsIgnore(locations)
+
+        if (inventoryDao.countItems() > 0) return
+
+        val catsByCode = inventoryDao.getAllCategories().associateBy { it.categoryCode }
+        val locsByCode = inventoryDao.getAllLocations().associateBy { it.locationCode }
+        val mainLoc = locsByCode["STR-MAIN-01"] ?: locsByCode.values.first()
+        val roadsLoc = locsByCode["STR-ROADS-02"] ?: mainLoc
+        val waterLoc = locsByCode["STR-WATER-03"] ?: mainLoc
+        val elecLoc = locsByCode["STR-ELEC-04"] ?: mainLoc
+
+        val todayEpochDay = LocalDate.now().toEpochDay()
+
+        data class SeedItemSpec(
+            val code: String,
+            val name: String,
+            val description: String,
+            val catCode: String,
+            val unit: String,
+            val qty: Double,
+            val minLevel: Double,
+            val reorder: Double,
+            val targetMax: Double,
+            val recOrderQty: Double,
+            val unitCostCents: Long,
+            val locId: Long,
+            val deptId: Long,
+            val status: String,
+            val supplierCode: String,
+            val supplierName: String,
+            val supplierPhone: String,
+            val leadDays: Int
+        )
+
+        val specs = listOf(
+            SeedItemSpec(
+                code = "MAT-ASP-25",
+                name = "Cold-Mix Asphalt 25kg Bag (Demo)",
+                description = "All-weather bitumen cold-mix pothole repair bags stocked for Roads & Transport patching crews.",
+                catCode = "ROAD_MATERIALS",
+                unit = "bags",
+                qty = 48.0,
+                minLevel = 10.0,
+                reorder = 20.0,
+                targetMax = 100.0,
+                recOrderQty = 60.0,
+                unitCostCents = 18_500L,
+                locId = roadsLoc.locationId,
+                deptId = roadsDept.departmentId,
+                status = "ACTIVE",
+                supplierCode = "SUP-CIV-01",
+                supplierName = "Highveld Road Surfacing Supplies (Demo)",
+                supplierPhone = "011-555-0141",
+                leadDays = 5
+            ),
+            SeedItemSpec(
+                code = "INV-WTR-110",
+                name = "110mm uPVC Pipe Repair Coupling (Demo)",
+                description = "Heavy-duty Class 9 slip coupling for burst municipal water mains and reticulation leaks.",
+                catCode = "WATER_PLUMBING",
+                unit = "units",
+                qty = 12.0,
+                minLevel = 6.0,
+                reorder = 15.0,
+                targetMax = 60.0,
+                recOrderQty = 48.0,
+                unitCostCents = 14_200L,
+                locId = waterLoc.locationId,
+                deptId = waterDept.departmentId,
+                status = "LOW_STOCK",
+                supplierCode = "SUP-WTR-02",
+                supplierName = "AquaFlow Municipal Piping (Demo)",
+                supplierPhone = "011-555-0188",
+                leadDays = 4
+            ),
+            SeedItemSpec(
+                code = "INV-ELC-LED",
+                name = "75W Municipal Streetlight LED Luminaire (Demo)",
+                description = "IP66 surge-protected municipal roadway LED luminaire assembly with NEMA photocell socket.",
+                catCode = "ELECTRICAL_SPARES",
+                unit = "units",
+                qty = 0.0,
+                minLevel = 4.0,
+                reorder = 8.0,
+                targetMax = 30.0,
+                recOrderQty = 30.0,
+                unitCostCents = 125_000L,
+                locId = elecLoc.locationId,
+                deptId = elecDept.departmentId,
+                status = "OUT_OF_STOCK",
+                supplierCode = "SUP-ELC-03",
+                supplierName = "GridLite Public Lighting Co. (Demo)",
+                supplierPhone = "011-555-0193",
+                leadDays = 10
+            ),
+            SeedItemSpec(
+                code = "INV-WTR-VALVE",
+                name = "50mm Brass Gate Valve (Demo)",
+                description = "PN16 isolation brass gate valve for municipal water meter chambers and service standpipes.",
+                catCode = "WATER_PLUMBING",
+                unit = "units",
+                qty = 6.0,
+                minLevel = 4.0,
+                reorder = 10.0,
+                targetMax = 35.0,
+                recOrderQty = 29.0,
+                unitCostCents = 38_500L,
+                locId = waterLoc.locationId,
+                deptId = waterDept.departmentId,
+                status = "LOW_STOCK",
+                supplierCode = "SUP-WTR-02",
+                supplierName = "AquaFlow Municipal Piping (Demo)",
+                supplierPhone = "011-555-0188",
+                leadDays = 6
+            ),
+            SeedItemSpec(
+                code = "INV-SFT-CONE",
+                name = "750mm Reflective Traffic Safety Cone (Demo)",
+                description = "High-visibility PVC road safety cone with dual reflective sleeves for field maintenance perimeters.",
+                catCode = "SAFETY_PPE",
+                unit = "units",
+                qty = 65.0,
+                minLevel = 15.0,
+                reorder = 25.0,
+                targetMax = 120.0,
+                recOrderQty = 55.0,
+                unitCostCents = 16_000L,
+                locId = mainLoc.locationId,
+                deptId = adminDept.departmentId,
+                status = "ACTIVE",
+                supplierCode = "SUP-SFT-04",
+                supplierName = "CivicSafe Workzone Gear (Demo)",
+                supplierPhone = "011-555-0162",
+                leadDays = 3
+            ),
+            SeedItemSpec(
+                code = "INV-GEN-GLOVES",
+                name = "Heavy-Duty Waterproof Work Gloves (Demo)",
+                description = "Reinforced nitrile-coated field safety gloves for sanitation, waste, and civil crews.",
+                catCode = "SAFETY_PPE",
+                unit = "pairs",
+                qty = 40.0,
+                minLevel = 12.0,
+                reorder = 20.0,
+                targetMax = 100.0,
+                recOrderQty = 60.0,
+                unitCostCents = 6_500L,
+                locId = mainLoc.locationId,
+                deptId = adminDept.departmentId,
+                status = "ACTIVE",
+                supplierCode = "SUP-SFT-04",
+                supplierName = "CivicSafe Workzone Gear (Demo)",
+                supplierPhone = "011-555-0162",
+                leadDays = 3
+            )
+        )
+
+        val defaultCat = catsByCode.values.first()
+        specs.forEachIndexed { idx, spec ->
+            val catId = catsByCode[spec.catCode]?.categoryId ?: defaultCat.categoryId
+            val itemId = inventoryDao.insertItemIgnore(
+                InventoryItemEntity(
+                    itemCode = spec.code,
+                    name = spec.name,
+                    description = spec.description,
+                    categoryId = catId,
+                    unitOfMeasurement = spec.unit,
+                    quantityOnHand = spec.qty,
+                    reorderLevel = spec.reorder,
+                    unitCostCents = spec.unitCostCents,
+                    storageLocationId = spec.locId,
+                    departmentId = spec.deptId,
+                    itemStatus = spec.status,
+                    isDemonstrationData = true,
+                    createdAtEpochMillis = now - 30L * 86_400_000L,
+                    updatedAtEpochMillis = now - 86_400_000L
+                )
+            )
+            if (itemId > 0L) {
+                inventoryDao.insertReorderLevelIgnore(
+                    StockReorderLevelEntity(
+                        itemId = itemId,
+                        minimumLevel = spec.minLevel,
+                        reorderPoint = spec.reorder,
+                        targetMaxLevel = spec.targetMax,
+                        recommendedReorderQty = spec.recOrderQty,
+                        leadTimeDays = spec.leadDays,
+                        autoFlagForProcurement = true,
+                        updatedAtEpochMillis = now - 15L * 86_400_000L
+                    )
+                )
+                inventoryDao.insertSupplierLinkIgnore(
+                    StockSupplierLinkEntity(
+                        itemId = itemId,
+                        supplierCode = spec.supplierCode,
+                        supplierName = spec.supplierName,
+                        supplierSku = "${spec.supplierCode}-${spec.code}",
+                        contactPhone = spec.supplierPhone,
+                        contactEmail = "orders@${spec.supplierCode.lowercase(Locale.US)}.demo",
+                        quotedUnitCostCents = spec.unitCostCents,
+                        leadTimeDays = spec.leadDays,
+                        isPreferred = true,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 30L * 86_400_000L
+                    )
+                )
+                if (spec.qty > 0.0) {
+                    val movId = inventoryDao.insertMovementIgnore(
+                        StockMovementEntity(
+                            movementReference = String.format(Locale.US, "MOV-DEMO-OPEN-%03d", idx + 1),
+                            itemId = itemId,
+                            movementType = "RECEIPT",
+                            quantity = spec.qty,
+                            quantityBefore = 0.0,
+                            quantityAfter = spec.qty,
+                            unitCostCents = spec.unitCostCents,
+                            movementDateEpochDay = todayEpochDay - 14L,
+                            recordedAtEpochMillis = now - 14L * 86_400_000L,
+                            destinationLocationId = spec.locId,
+                            reason = "Opening demonstration municipal store balance.",
+                            notes = "Seeded local prototype baseline."
+                        )
+                    )
+                    inventoryDao.insertAuditIgnore(
+                        InventoryAuditEntity(
+                            itemId = itemId,
+                            movementId = movId.takeIf { it > 0L },
+                            actionType = "OPENING_BALANCE",
+                            previousQuantity = 0.0,
+                            newQuantity = spec.qty,
+                            actorRoleCode = "SYSTEM_SEED",
+                            summary = "Seeded ${spec.code} (${spec.name}) with opening balance ${spec.qty} ${spec.unit} (Demo).",
+                            createdAtEpochMillis = now - 14L * 86_400_000L
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun seedProjectsFoundationIfNeeded(now: Long) {
+        val projectDao = database.projectDao()
+        if (projectDao.countProjects() > 0) return
+
+        val allUsers = database.userDao().getAllUsersWithRoles()
+        if (allUsers.isEmpty()) return
+
+        val departments = database.departmentDao().getActiveDepartments()
+        if (departments.isEmpty()) return
+
+        val managerUser = allUsers.firstOrNull { user ->
+            user.roles.any { it.roleCode == UserRoleType.PROJECT_MANAGER.roleCode }
+        } ?: allUsers.firstOrNull { user ->
+            user.roles.any {
+                it.roleCode == UserRoleType.DEPARTMENT_MANAGER.roleCode ||
+                    it.roleCode == UserRoleType.ADMINISTRATOR.roleCode
+            }
+        } ?: allUsers.first()
+
+        val supervisorUser = allUsers.firstOrNull { user ->
+            user.roles.any {
+                it.roleCode == UserRoleType.SUPERVISOR.roleCode ||
+                    it.roleCode == UserRoleType.TECHNICIAN.roleCode
+            }
+        } ?: managerUser
+
+        val financeUser = allUsers.firstOrNull { user ->
+            user.roles.any { it.roleCode == UserRoleType.FINANCE_OFFICER.roleCode }
+        } ?: managerUser
+
+        val roadsDept = departments.firstOrNull { it.departmentCode == "ROADS_TRANSPORT" } ?: departments.first()
+        val waterDept = departments.firstOrNull { it.departmentCode == "WATER_SANITATION" } ?: departments.first()
+        val elecDept = departments.firstOrNull { it.departmentCode == "ELECTRICITY_ENERGY" } ?: departments.first()
+        val facilitiesDept = departments.firstOrNull { it.departmentCode == "PUBLIC_FACILITIES" } ?: departments.first()
+
+        val wards = database.gisAssetDao().getActiveWards()
+        val suburbs = database.gisAssetDao().getActiveSuburbsWithWard()
+        val ward1 = wards.firstOrNull()
+        val suburb1 = suburbs.firstOrNull { it.suburb.wardId == ward1?.wardId }?.suburb ?: suburbs.firstOrNull()?.suburb
+        val ward2 = wards.getOrNull(1) ?: ward1
+        val suburb2 = suburbs.firstOrNull { it.suburb.wardId == ward2?.wardId }?.suburb ?: suburb1
+
+        val todayEpochDay = LocalDate.now().toEpochDay()
+        val financeDao = database.financeDao()
+
+        // 1. Active & Published Roads Rehabilitation Project
+        val p1Id = projectDao.insertProjectIgnore(
+            MunicipalProjectEntity(
+                projectReference = "PRJ-DEMO-001",
+                title = "Elm Street & Civic Corridor Resurfacing (Demo)",
+                description = "Full asphalt overlay, stormwater kerb inlet upgrades, and pedestrian crosswalk markings along the Civic Precinct arterial road.",
+                objectives = "Eliminate chronic pothole corridors, improve stormwater runoff capacity by 35%, and restore safe bus lane markings.",
+                departmentId = roadsDept.departmentId,
+                projectManagerUserId = managerUser.user.userId,
+                locationSummary = "Elm Street between Civic Boulevard and Market Square",
+                wardId = ward1?.wardId,
+                suburbId = suburb1?.suburbId,
+                startDateEpochDay = todayEpochDay - 60L,
+                plannedCompletionEpochDay = todayEpochDay + 60L,
+                approvedBudgetCents = 420_000_000L, // R 4,200,000.00
+                allocatedBudgetCents = 380_000_000L, // R 3,800,000.00
+                status = "ACTIVE",
+                progressPercentage = 55,
+                isPublishedToCitizens = true,
+                publicSummary = "Resurfacing 2.8 km of Elm Street with new stormwater inlets and pedestrian crossings.",
+                publicLocationLabel = "Elm Street Corridor · ${ward1?.wardName ?: "Central Ward"}",
+                isDemonstrationData = true,
+                createdByUserId = managerUser.user.userId,
+                createdAtEpochMillis = now - 60L * 86_400_000L,
+                updatedAtEpochMillis = now - 2L * 86_400_000L
+            )
+        )
+        if (p1Id > 0L) {
+            val ph1 = projectDao.insertPhaseIgnore(
+                ProjectPhaseEntity(
+                    projectId = p1Id,
+                    phaseOrder = 1,
+                    phaseName = "Phase 1: Milling & Stormwater Kerb Prep",
+                    objectives = "Mill worn surface and replace damaged stormwater inlets.",
+                    deliverables = "Milled base layer & 14 new kerb inlets.",
+                    startDateEpochDay = todayEpochDay - 60L,
+                    plannedEndEpochDay = todayEpochDay - 20L,
+                    actualEndEpochDay = todayEpochDay - 18L,
+                    status = "COMPLETED",
+                    dependencyNote = "Initial mobilization complete",
+                    createdAtEpochMillis = now - 60L * 86_400_000L,
+                    updatedAtEpochMillis = now - 18L * 86_400_000L
+                )
+            )
+            val ph2 = projectDao.insertPhaseIgnore(
+                ProjectPhaseEntity(
+                    projectId = p1Id,
+                    phaseOrder = 2,
+                    phaseName = "Phase 2: Hot-Mix Asphalt Overlay & Markings",
+                    objectives = "Apply 50mm asphalt wearing course and thermoplastic road markings.",
+                    deliverables = "Compacted 2.8 km carriageway and signage.",
+                    startDateEpochDay = todayEpochDay - 17L,
+                    plannedEndEpochDay = todayEpochDay + 60L,
+                    status = "IN_PROGRESS",
+                    dependencyNote = "Depends on Phase 1 kerb inlet sign-off",
+                    createdAtEpochMillis = now - 17L * 86_400_000L,
+                    updatedAtEpochMillis = now - 2L * 86_400_000L
+                )
+            )
+            val act1Id = projectDao.insertActivityIgnore(
+                ProjectActivityEntity(
+                    projectId = p1Id,
+                    phaseId = ph1,
+                    activityCode = "ACT-101",
+                    title = "Kerb Inlet Excavation & Concrete Pour",
+                    deliverable = "14 precast kerb inlet chambers cured",
+                    responsibleUserId = supervisorUser.user.userId,
+                    startDateEpochDay = todayEpochDay - 55L,
+                    dueDateEpochDay = todayEpochDay - 22L,
+                    completedDateEpochDay = todayEpochDay - 20L,
+                    status = "COMPLETED",
+                    createdAtEpochMillis = now - 55L * 86_400_000L,
+                    updatedAtEpochMillis = now - 20L * 86_400_000L
+                )
+            )
+            projectDao.insertActivityIgnore(
+                ProjectActivityEntity(
+                    projectId = p1Id,
+                    phaseId = ph2,
+                    activityCode = "ACT-201",
+                    title = "Asphalt Wearing Course Laying (Eastbound)",
+                    deliverable = "1.4 km compacted asphalt layer passing density tests",
+                    responsibleUserId = supervisorUser.user.userId,
+                    dependsOnActivityId = act1Id.takeIf { it > 0L },
+                    startDateEpochDay = todayEpochDay - 15L,
+                    dueDateEpochDay = todayEpochDay + 20L,
+                    status = "IN_PROGRESS",
+                    createdAtEpochMillis = now - 15L * 86_400_000L,
+                    updatedAtEpochMillis = now - 2L * 86_400_000L
+                )
+            )
+            projectDao.insertMilestoneIgnore(
+                ProjectMilestoneEntity(
+                    projectId = p1Id,
+                    phaseId = ph1,
+                    title = "Stormwater Kerb Upgrades Signed Off",
+                    deliverable = "Civil inspector certificate for all 14 inlets",
+                    targetDateEpochDay = todayEpochDay - 20L,
+                    completedDateEpochDay = todayEpochDay - 18L,
+                    responsibleUserId = managerUser.user.userId,
+                    status = "ACHIEVED",
+                    isPublicVisible = true,
+                    verificationNotes = "Passed pressure & flow clearance check.",
+                    createdAtEpochMillis = now - 55L * 86_400_000L,
+                    updatedAtEpochMillis = now - 18L * 86_400_000L
+                )
+            )
+            projectDao.insertMilestoneIgnore(
+                ProjectMilestoneEntity(
+                    projectId = p1Id,
+                    phaseId = ph2,
+                    title = "Full Eastbound Lane Reopened",
+                    deliverable = "Safety signage & reflective lane studs certified",
+                    targetDateEpochDay = todayEpochDay + 25L,
+                    responsibleUserId = supervisorUser.user.userId,
+                    status = "IN_PROGRESS",
+                    isPublicVisible = true,
+                    createdAtEpochMillis = now - 15L * 86_400_000L,
+                    updatedAtEpochMillis = now - 2L * 86_400_000L
+                )
+            )
+            projectDao.insertProgressUpdateIgnore(
+                ProjectProgressUpdateEntity(
+                    projectId = p1Id,
+                    recordedByUserId = supervisorUser.user.userId,
+                    previousProgressPercentage = 35,
+                    newProgressPercentage = 55,
+                    summary = "Completed stormwater kerb inlet tying-in and laid first 1.2 km of eastbound binder course (Demo).",
+                    challengesOrDelays = "Morning school-zone traffic required staggered stop-and-go control.",
+                    correctiveAction = "Shifted haulage deliveries outside 07:00–08:30 peak window.",
+                    delayDaysReported = 0,
+                    isSignificantUpdate = true,
+                    hasEvidenceAttached = false,
+                    isPublicVisible = true,
+                    recordedAtEpochMillis = now - 2L * 86_400_000L
+                )
+            )
+            projectDao.insertRiskIgnore(
+                ProjectRiskEntity(
+                    projectId = p1Id,
+                    title = "Rainy-day Asphalt Paving Window",
+                    description = "Heavy afternoon thunderstorms can halt hot-mix laying if sub-base moisture exceeds spec.",
+                    severity = "MEDIUM",
+                    likelihood = "MEDIUM",
+                    mitigationPlan = "Stage tack-coat spraying in 300m segments with tarpaulin standby.",
+                    ownerUserId = supervisorUser.user.userId,
+                    status = "MITIGATING",
+                    identifiedEpochDay = todayEpochDay - 25L,
+                    createdAtEpochMillis = now - 25L * 86_400_000L,
+                    updatedAtEpochMillis = now - 2L * 86_400_000L
+                )
+            )
+            val b1Id = projectDao.insertBudgetIgnore(
+                ProjectBudgetEntity(
+                    projectId = p1Id,
+                    fiscalYear = "2025/2026",
+                    fundingSource = "Municipal Infrastructure Grant (MIG)",
+                    costCentreCode = "CC-RDS-4410",
+                    approvedAmountCents = 420_000_000L,
+                    allocatedAmountCents = 380_000_000L,
+                    notes = "Approved council capex allocation for Elm Street arterial upgrade (Demo).",
+                    approvedByUserId = financeUser.user.userId,
+                    approvedAtEpochMillis = now - 60L * 86_400_000L,
+                    updatedAtEpochMillis = now - 60L * 86_400_000L
+                )
+            )
+            val audit1 = financeDao.insertAuditLog(
+                FinanceAuditEntity(
+                    entityType = "PROJECT_EXPENDITURE",
+                    entityId = p1Id,
+                    action = "RECORD_PROJECT_EXPENDITURE",
+                    actorUserId = financeUser.user.userId,
+                    actorRoleCode = UserRoleType.FINANCE_OFFICER.roleCode,
+                    summary = "Recorded PRJ-EXP-DEMO-101 (R 1,450,000.00) on PRJ-DEMO-001",
+                    details = "Contractor claim #1 for milling & kerb inlets (Demo)",
+                    createdAtEpochMillis = now - 16L * 86_400_000L
+                )
+            )
+            projectDao.insertExpenditureIgnore(
+                ProjectExpenditureEntity(
+                    projectId = p1Id,
+                    budgetId = b1Id.takeIf { it > 0L },
+                    expenditureReference = "PRJ-EXP-DEMO-101",
+                    category = "CONTRACTOR_CLAIM",
+                    description = "Progress Certificate #1: Road milling and 14 kerb inlets (Demo)",
+                    vendorOrPayee = "CivicTar Civil Engineering (Demo)",
+                    amountCents = 145_000_000L,
+                    incurredEpochDay = todayEpochDay - 16L,
+                    recordedByUserId = financeUser.user.userId,
+                    financeAuditId = audit1.takeIf { it > 0L },
+                    linkedFinanceReference = "FIN-AUD-$audit1",
+                    approvalNotes = "Verified by municipal roads engineer.",
+                    recordedAtEpochMillis = now - 16L * 86_400_000L
+                )
+            )
+            projectDao.insertAttachmentIgnore(
+                ProjectAttachmentEntity(
+                    projectId = p1Id,
+                    attachmentCategory = "CONTRACT_CONFIDENTIAL",
+                    title = "Signed Tender SLA & Pricing Schedule (Confidential Demo)",
+                    fileName = "PRJ-DEMO-001-Tender-SLA.pdf",
+                    relativeStoragePath = "project_attachments/demo_confidential_sla_001.pdf",
+                    mimeType = "application/pdf",
+                    fileSizeBytes = 248_000L,
+                    isConfidential = true,
+                    isPublicVisible = false,
+                    uploadedByUserId = managerUser.user.userId,
+                    uploadedAtEpochMillis = now - 58L * 86_400_000L
+                )
+            )
+            projectDao.insertAssignmentIgnore(
+                ProjectAssignmentEntity(
+                    projectId = p1Id,
+                    employeeUserId = managerUser.user.userId,
+                    projectRole = "PROJECT_MANAGER",
+                    responsibilities = "Overall schedule, contractor certificates, and ward liaison.",
+                    isActive = true,
+                    assignedByUserId = managerUser.user.userId,
+                    assignedEpochDay = todayEpochDay - 60L,
+                    createdAtEpochMillis = now - 60L * 86_400_000L
+                )
+            )
+        }
+
+        // 2. Delayed & Published Water Main Replacement (Needs Attention + High Open Risk + Missed Milestone)
+        val p2Id = projectDao.insertProjectIgnore(
+            MunicipalProjectEntity(
+                projectReference = "PRJ-DEMO-002",
+                title = "Northgate High-Pressure Water Main Replacement (Demo)",
+                description = "Replace 1.6 km of ageing asbestos-cement 250mm distribution main with HDPE Class 16 pipework and isolation chambers.",
+                objectives = "Eliminate recurring burst mains in Northgate and stabilize residential pressure above 3.2 bar.",
+                departmentId = waterDept.departmentId,
+                projectManagerUserId = managerUser.user.userId,
+                locationSummary = "Main Road East, Northgate Reservoir Feeder Line",
+                wardId = ward2?.wardId,
+                suburbId = suburb2?.suburbId,
+                startDateEpochDay = todayEpochDay - 95L,
+                plannedCompletionEpochDay = todayEpochDay - 5L, // Past planned completion!
+                approvedBudgetCents = 285_000_000L, // R 2,850,000.00
+                allocatedBudgetCents = 265_000_000L,
+                status = "DELAYED",
+                progressPercentage = 68,
+                isPublishedToCitizens = true,
+                publicSummary = "Replacing ageing water trunk pipes along Main Road East to reduce supply interruptions.",
+                publicLocationLabel = "Northgate Feeder Corridor · ${ward2?.wardName ?: "North Ward"}",
+                isDemonstrationData = true,
+                createdByUserId = managerUser.user.userId,
+                createdAtEpochMillis = now - 95L * 86_400_000L,
+                updatedAtEpochMillis = now - 1L * 86_400_000L
+            )
+        )
+        if (p2Id > 0L) {
+            val ph21 = projectDao.insertPhaseIgnore(
+                ProjectPhaseEntity(
+                    projectId = p2Id,
+                    phaseOrder = 1,
+                    phaseName = "Trenching & HDPE Pipe Fusion",
+                    objectives = "Excavate pipe trench and butt-weld 1.6 km HDPE trunk main.",
+                    deliverables = "1.6 km fused pipeline & pressure-test log",
+                    startDateEpochDay = todayEpochDay - 90L,
+                    plannedEndEpochDay = todayEpochDay - 15L,
+                    status = "DELAYED",
+                    dependencyNote = "Delayed by unmapped telco fibre duct crossing.",
+                    createdAtEpochMillis = now - 90L * 86_400_000L,
+                    updatedAtEpochMillis = now - 1L * 86_400_000L
+                )
+            )
+            projectDao.insertMilestoneIgnore(
+                ProjectMilestoneEntity(
+                    projectId = p2Id,
+                    phaseId = ph21,
+                    title = "Hydrostatic Pressure Test Certification",
+                    deliverable = "24-hour 12 bar hold test with zero leakage",
+                    targetDateEpochDay = todayEpochDay - 12L,
+                    responsibleUserId = supervisorUser.user.userId,
+                    status = "MISSED",
+                    isPublicVisible = true,
+                    verificationNotes = "Rescheduled pending valve chamber concrete curing.",
+                    createdAtEpochMillis = now - 60L * 86_400_000L,
+                    updatedAtEpochMillis = now - 3L * 86_400_000L
+                )
+            )
+            projectDao.insertProgressUpdateIgnore(
+                ProjectProgressUpdateEntity(
+                    projectId = p2Id,
+                    recordedByUserId = managerUser.user.userId,
+                    previousProgressPercentage = 55,
+                    newProgressPercentage = 68,
+                    summary = "Completed bypass valve relocation around unmapped telecom duct at Station 1+150 (Demo).",
+                    challengesOrDelays = "Uncharted fibre-optic duct required hand excavation and utility wayleave clearance.",
+                    correctiveAction = "Added second trenching crew on weekends and fast-tracked pressure-test chamber.",
+                    delayDaysReported = 14,
+                    isSignificantUpdate = true,
+                    hasEvidenceAttached = false,
+                    isPublicVisible = true,
+                    recordedAtEpochMillis = now - 1L * 86_400_000L
+                )
+            )
+            projectDao.insertRiskIgnore(
+                ProjectRiskEntity(
+                    projectId = p2Id,
+                    title = "Unmapped Underground Services Crossing",
+                    description = "Legacy service drawings omit shallow MV cable and fibre conduits along Station 1+200.",
+                    severity = "HIGH",
+                    likelihood = "HIGH",
+                    mitigationPlan = "Deploy ground-penetrating radar scanning ahead of mechanical excavator.",
+                    correctiveAction = "Hand-digging trial pits 50m ahead of trencher.",
+                    ownerUserId = managerUser.user.userId,
+                    status = "ESCALATED",
+                    identifiedEpochDay = todayEpochDay - 20L,
+                    createdAtEpochMillis = now - 20L * 86_400_000L,
+                    updatedAtEpochMillis = now - 1L * 86_400_000L
+                )
+            )
+            val b2Id = projectDao.insertBudgetIgnore(
+                ProjectBudgetEntity(
+                    projectId = p2Id,
+                    fiscalYear = "2025/2026",
+                    fundingSource = "Water Services Infrastructure Grant (WSIG)",
+                    costCentreCode = "CC-WTR-2208",
+                    approvedAmountCents = 285_000_000L,
+                    allocatedAmountCents = 265_000_000L,
+                    notes = "Ring-fenced trunk water replacement capex (Demo).",
+                    approvedByUserId = financeUser.user.userId,
+                    approvedAtEpochMillis = now - 95L * 86_400_000L,
+                    updatedAtEpochMillis = now - 95L * 86_400_000L
+                )
+            )
+            val audit2 = financeDao.insertAuditLog(
+                FinanceAuditEntity(
+                    entityType = "PROJECT_EXPENDITURE",
+                    entityId = p2Id,
+                    action = "RECORD_PROJECT_EXPENDITURE",
+                    actorUserId = financeUser.user.userId,
+                    actorRoleCode = UserRoleType.FINANCE_OFFICER.roleCode,
+                    summary = "Recorded PRJ-EXP-DEMO-201 (R 1,720,000.00) on PRJ-DEMO-002",
+                    details = "HDPE pipe supply & isolation valves batch delivery (Demo)",
+                    createdAtEpochMillis = now - 30L * 86_400_000L
+                )
+            )
+            projectDao.insertExpenditureIgnore(
+                ProjectExpenditureEntity(
+                    projectId = p2Id,
+                    budgetId = b2Id.takeIf { it > 0L },
+                    expenditureReference = "PRJ-EXP-DEMO-201",
+                    category = "MATERIALS",
+                    description = "HDPE 250mm Class 16 pipework and flanged gate valves (Demo)",
+                    vendorOrPayee = "AquaFlow Municipal Piping (Demo)",
+                    amountCents = 172_000_000L,
+                    incurredEpochDay = todayEpochDay - 30L,
+                    recordedByUserId = financeUser.user.userId,
+                    financeAuditId = audit2.takeIf { it > 0L },
+                    linkedFinanceReference = "FIN-AUD-$audit2",
+                    approvalNotes = "Verified against depot delivery note #WTR-882.",
+                    recordedAtEpochMillis = now - 30L * 86_400_000L
+                )
+            )
+        }
+
+        // 3. Planned Internal Substation Transformer Project (Not yet published to citizens)
+        val p3Id = projectDao.insertProjectIgnore(
+            MunicipalProjectEntity(
+                projectReference = "PRJ-DEMO-003",
+                title = "South Industrial Mini-Substation Transformer Upgrade (Demo)",
+                description = "Replace 11kV/400V 500kVA oil-cooled mini-substation unit and upgrade feeder protection relays.",
+                objectives = "Provide N-1 redundancy for the industrial zone pump station and reduce outage turnaround times.",
+                departmentId = elecDept.departmentId,
+                projectManagerUserId = managerUser.user.userId,
+                locationSummary = "Erf 412, Industrial Park Substation Site B",
+                wardId = ward1?.wardId,
+                suburbId = suburb1?.suburbId,
+                startDateEpochDay = todayEpochDay + 14L,
+                plannedCompletionEpochDay = todayEpochDay + 110L,
+                approvedBudgetCents = 195_000_000L, // R 1,950,000.00
+                allocatedBudgetCents = 120_000_000L,
+                status = "PLANNED",
+                progressPercentage = 0,
+                isPublishedToCitizens = false,
+                isDemonstrationData = true,
+                createdByUserId = managerUser.user.userId,
+                createdAtEpochMillis = now - 10L * 86_400_000L,
+                updatedAtEpochMillis = now - 10L * 86_400_000L
+            )
+        )
+        if (p3Id > 0L) {
+            projectDao.insertBudgetIgnore(
+                ProjectBudgetEntity(
+                    projectId = p3Id,
+                    fiscalYear = "2025/2026",
+                    fundingSource = "Internal Electricity Capex Reserve",
+                    costCentreCode = "CC-ELC-3102",
+                    approvedAmountCents = 195_000_000L,
+                    allocatedAmountCents = 120_000_000L,
+                    notes = "Initial tranche released for switchgear tender (Demo).",
+                    approvedByUserId = financeUser.user.userId,
+                    approvedAtEpochMillis = now - 10L * 86_400_000L,
+                    updatedAtEpochMillis = now - 10L * 86_400_000L
+                )
+            )
+            projectDao.insertPhaseIgnore(
+                ProjectPhaseEntity(
+                    projectId = p3Id,
+                    phaseOrder = 1,
+                    phaseName = "Switchgear Procurement & Plinth Civil Works",
+                    objectives = "Order 500kVA unit and cast concrete plinth.",
+                    deliverables = "Factory acceptance certificate and cured plinth.",
+                    startDateEpochDay = todayEpochDay + 14L,
+                    plannedEndEpochDay = todayEpochDay + 55L,
+                    status = "PLANNED",
+                    createdAtEpochMillis = now - 10L * 86_400_000L,
+                    updatedAtEpochMillis = now - 10L * 86_400_000L
+                )
+            )
+        }
+
+        // 4. Completed & Published Public Facility Solar Backup Project
+        val p4Id = projectDao.insertProjectIgnore(
+            MunicipalProjectEntity(
+                projectReference = "PRJ-DEMO-004",
+                title = "Community Hall & Library Solar Backup Installation (Demo)",
+                description = "Installed 40kWp rooftop solar PV array with 80kWh LFP battery inverter backup for uninterrupted community services.",
+                objectives = "Keep municipal customer helpdesk, Wi-Fi hub, and community hall lighting operational during grid interruptions.",
+                departmentId = facilitiesDept.departmentId,
+                projectManagerUserId = managerUser.user.userId,
+                locationSummary = "Civic Community Hall & Public Library",
+                wardId = ward1?.wardId,
+                suburbId = suburb1?.suburbId,
+                startDateEpochDay = todayEpochDay - 140L,
+                plannedCompletionEpochDay = todayEpochDay - 20L,
+                actualCompletionEpochDay = todayEpochDay - 22L,
+                approvedBudgetCents = 148_000_000L, // R 1,480,000.00
+                allocatedBudgetCents = 148_000_000L,
+                status = "COMPLETED",
+                progressPercentage = 100,
+                isPublishedToCitizens = true,
+                publicSummary = "Solar PV and battery backup commissioned at Civic Community Hall & Library (100% complete).",
+                publicLocationLabel = "Civic Community Precinct · ${ward1?.wardName ?: "Central Ward"}",
+                isDemonstrationData = true,
+                createdByUserId = managerUser.user.userId,
+                createdAtEpochMillis = now - 140L * 86_400_000L,
+                updatedAtEpochMillis = now - 22L * 86_400_000L
+            )
+        )
+        if (p4Id > 0L) {
+            val b4Id = projectDao.insertBudgetIgnore(
+                ProjectBudgetEntity(
+                    projectId = p4Id,
+                    fiscalYear = "2025/2026",
+                    fundingSource = "Energy Efficiency Demand Side Grant",
+                    costCentreCode = "CC-FAC-1120",
+                    approvedAmountCents = 148_000_000L,
+                    allocatedAmountCents = 148_000_000L,
+                    notes = "Completed within approved capex budget (Demo).",
+                    approvedByUserId = financeUser.user.userId,
+                    approvedAtEpochMillis = now - 140L * 86_400_000L,
+                    updatedAtEpochMillis = now - 22L * 86_400_000L
+                )
+            )
+            val audit4 = financeDao.insertAuditLog(
+                FinanceAuditEntity(
+                    entityType = "PROJECT_EXPENDITURE",
+                    entityId = p4Id,
+                    action = "RECORD_PROJECT_EXPENDITURE",
+                    actorUserId = financeUser.user.userId,
+                    actorRoleCode = UserRoleType.FINANCE_OFFICER.roleCode,
+                    summary = "Recorded final closeout PRJ-EXP-DEMO-401 (R 1,412,500.00) on PRJ-DEMO-004",
+                    details = "Final turnkey solar PV & LFP battery commissioning certificate (Demo)",
+                    createdAtEpochMillis = now - 22L * 86_400_000L
+                )
+            )
+            projectDao.insertExpenditureIgnore(
+                ProjectExpenditureEntity(
+                    projectId = p4Id,
+                    budgetId = b4Id.takeIf { it > 0L },
+                    expenditureReference = "PRJ-EXP-DEMO-401",
+                    category = "CONTRACTOR_CLAIM",
+                    description = "Turnkey solar PV installation & CoC commissioning certificate (Demo)",
+                    vendorOrPayee = "SunCivic Renewables (Demo)",
+                    amountCents = 141_250_000L,
+                    incurredEpochDay = todayEpochDay - 22L,
+                    recordedByUserId = financeUser.user.userId,
+                    financeAuditId = audit4.takeIf { it > 0L },
+                    linkedFinanceReference = "FIN-AUD-$audit4",
+                    approvalNotes = "Project closed under budget by R 67,500.00.",
+                    recordedAtEpochMillis = now - 22L * 86_400_000L
+                )
+            )
+            projectDao.insertMilestoneIgnore(
+                ProjectMilestoneEntity(
+                    projectId = p4Id,
+                    title = "Electrical CoC & Final Handover",
+                    deliverable = "Signed SANS 10142-1 Certificate of Compliance",
+                    targetDateEpochDay = todayEpochDay - 20L,
+                    completedDateEpochDay = todayEpochDay - 22L,
+                    responsibleUserId = managerUser.user.userId,
+                    status = "ACHIEVED",
+                    isPublicVisible = true,
+                    verificationNotes = "Handed over to Facilities operations team.",
+                    createdAtEpochMillis = now - 100L * 86_400_000L,
+                    updatedAtEpochMillis = now - 22L * 86_400_000L
+                )
+            )
+            projectDao.insertProgressUpdateIgnore(
+                ProjectProgressUpdateEntity(
+                    projectId = p4Id,
+                    recordedByUserId = managerUser.user.userId,
+                    previousProgressPercentage = 85,
+                    newProgressPercentage = 100,
+                    summary = "Completed load-shedding failover acceptance test and issued final electrical CoC (Demo).",
+                    delayDaysReported = 0,
+                    isSignificantUpdate = true,
+                    hasEvidenceAttached = false,
+                    isPublicVisible = true,
+                    recordedAtEpochMillis = now - 22L * 86_400_000L
+                )
+            )
+        }
+    }
+
+    private suspend fun seedProcurementFoundationIfNeeded(now: Long) {
+        val procurementDao = database.procurementDao()
+        if (procurementDao.getSupplierCount() > 0) return
+
+        val allUsers = database.userDao().getAllUsersWithRoles()
+        if (allUsers.isEmpty()) return
+
+        val departments = database.departmentDao().getActiveDepartments()
+        if (departments.isEmpty()) return
+
+        val procurementOfficer = allUsers.firstOrNull { u ->
+            u.roles.any { it.roleCode == UserRoleType.PROCUREMENT_OFFICER.roleCode }
+        } ?: allUsers.firstOrNull { u ->
+            u.roles.any {
+                it.roleCode == UserRoleType.ADMINISTRATOR.roleCode ||
+                    it.roleCode == UserRoleType.DEPARTMENT_MANAGER.roleCode
+            }
+        } ?: allUsers.first()
+
+        val storesUser = allUsers.firstOrNull { u ->
+            u.roles.any { it.roleCode == UserRoleType.STORES_OFFICER.roleCode }
+        } ?: procurementOfficer
+
+        val financeUser = allUsers.firstOrNull { u ->
+            u.roles.any { it.roleCode == UserRoleType.FINANCE_OFFICER.roleCode }
+        } ?: procurementOfficer
+
+        val managerUser = allUsers.firstOrNull { u ->
+            u.roles.any {
+                it.roleCode == UserRoleType.DEPARTMENT_MANAGER.roleCode ||
+                    it.roleCode == UserRoleType.ADMINISTRATOR.roleCode
+            }
+        } ?: allUsers.lastOrNull() ?: procurementOfficer
+
+        val waterDept = departments.firstOrNull { it.departmentCode == "WATER_SANITATION" } ?: departments.first()
+        val roadsDept = departments.firstOrNull { it.departmentCode == "ROADS_TRANSPORT" } ?: departments.first()
+        val elecDept = departments.firstOrNull { it.departmentCode == "ELECTRICITY" } ?: departments.first()
+        val todayEpochDay = LocalDate.now().toEpochDay()
+        val inventoryItems = database.inventoryDao().getAllItems()
+        val waterPipeItem = inventoryItems.firstOrNull { it.itemCode.contains("WTR", ignoreCase = true) || it.name.contains("Pipe", ignoreCase = true) }
+            ?: inventoryItems.firstOrNull()
+        val elecItem = inventoryItems.firstOrNull { it.itemCode.contains("ELC", ignoreCase = true) || it.name.contains("Cable", ignoreCase = true) || it.name.contains("Lamp", ignoreCase = true) }
+            ?: inventoryItems.getOrNull(1) ?: waterPipeItem
+
+        // 1. Seed Suppliers (Demo)
+        val sup1Id = procurementDao.insertSupplierIgnore(
+            SupplierEntity(
+                supplierCode = "SUP-DEMO-001",
+                name = "AquaFlow Municipal Piping (Demo)",
+                category = "WATER_PLUMBING",
+                status = "ACTIVE",
+                contactPerson = "Thabo Mokoena",
+                phone = "011-555-0141",
+                email = "tenders@aquaflow-demo.local",
+                physicalAddress = "14 Hydrant Industrial Park, Northgate",
+                postalAddress = "PO Box 412, Civic Central",
+                registrationNumber = "2016/441892/07",
+                taxVatNumber = "4920188731",
+                csdNumber = "MAAA0081429",
+                bbbeeLevel = "Level 1 Contributor",
+                bankReferenceMasked = "FNB Cheque ****4821",
+                complianceNotes = "CSD & Tax Clearance verified for FY 2025/2026 (Demo).",
+                isDemonstrationData = true,
+                createdByUserId = procurementOfficer.user.userId,
+                createdAtEpochMillis = now - 90L * 86_400_000L,
+                updatedAtEpochMillis = now - 10L * 86_400_000L
+            )
+        )
+        val sup2Id = procurementDao.insertSupplierIgnore(
+            SupplierEntity(
+                supplierCode = "SUP-DEMO-002",
+                name = "CivicTar Civil & Roads Supply (Demo)",
+                category = "CIVIL_ROADS",
+                status = "ACTIVE",
+                contactPerson = "Lindiwe Khumalo",
+                phone = "011-555-0188",
+                email = "quotes@civictar-demo.local",
+                physicalAddress = "88 Quarry Access Road, East Works",
+                postalAddress = "PO Box 902, East Works",
+                registrationNumber = "2018/210945/07",
+                taxVatNumber = "4180229044",
+                csdNumber = "MAAA0094511",
+                bbbeeLevel = "Level 2 Contributor",
+                bankReferenceMasked = "Standard Bank ****9910",
+                complianceNotes = "Approved cold-mix asphalt & aggregates vendor (Demo).",
+                isDemonstrationData = true,
+                createdByUserId = procurementOfficer.user.userId,
+                createdAtEpochMillis = now - 85L * 86_400_000L,
+                updatedAtEpochMillis = now - 8L * 86_400_000L
+            )
+        )
+        val sup3Id = procurementDao.insertSupplierIgnore(
+            SupplierEntity(
+                supplierCode = "SUP-DEMO-003",
+                name = "VoltGrid Switchgear & Lighting (Demo)",
+                category = "ELECTRICAL_ENERGY",
+                status = "ACTIVE",
+                contactPerson = "Deon van der Merwe",
+                phone = "011-555-0193",
+                email = "sales@voltgrid-demo.local",
+                physicalAddress = "27 Edison Crescent, South Industrial",
+                postalAddress = null,
+                registrationNumber = "2014/109388/07",
+                taxVatNumber = "4450177620",
+                csdNumber = "MAAA0062304",
+                bbbeeLevel = "Level 1 Contributor",
+                bankReferenceMasked = "Nedbank ****3104",
+                complianceNotes = "SABS certified municipal streetlight & MV supplier (Demo).",
+                isDemonstrationData = true,
+                createdByUserId = procurementOfficer.user.userId,
+                createdAtEpochMillis = now - 70L * 86_400_000L,
+                updatedAtEpochMillis = now - 5L * 86_400_000L
+            )
+        )
+        val sup4Id = procurementDao.insertSupplierIgnore(
+            SupplierEntity(
+                supplierCode = "SUP-DEMO-004",
+                name = "MetroQuick Bargain Hardware (Demo)",
+                category = "GENERAL_HARDWARE",
+                status = "PENDING_VERIFICATION",
+                contactPerson = "Rohan Naidoo",
+                phone = "011-555-0211",
+                email = "bids@metroquick-demo.local",
+                physicalAddress = "5 Depot Lane, Market Ward",
+                postalAddress = null,
+                registrationNumber = "2023/772011/07",
+                taxVatNumber = "PENDING-SARS-PIN",
+                csdNumber = "MAAA0140992",
+                bbbeeLevel = "Level 4 Contributor",
+                bankReferenceMasked = "ABSA ****7740",
+                complianceNotes = "Awaiting valid SARS Tax Clearance PIN verification before award eligibility (Demo).",
+                isDemonstrationData = true,
+                createdByUserId = procurementOfficer.user.userId,
+                createdAtEpochMillis = now - 15L * 86_400_000L,
+                updatedAtEpochMillis = now - 2L * 86_400_000L
+            )
+        )
+
+        if (sup1Id > 0L) {
+            procurementDao.insertSupplierDocumentIgnore(
+                SupplierDocumentEntity(
+                    supplierId = sup1Id,
+                    documentType = "TAX_CLEARANCE",
+                    title = "SARS Tax Compliance PIN Certificate (Demo)",
+                    fileName = "SUP-DEMO-001-Tax-Clearance.pdf",
+                    relativeStoragePath = "procurement_documents/demo_tax_sup1.pdf",
+                    mimeType = "application/pdf",
+                    fileSizeBytes = 142_000L,
+                    expiryEpochDay = todayEpochDay + 210L,
+                    isVerified = true,
+                    isConfidential = true,
+                    uploadedByUserId = procurementOfficer.user.userId,
+                    uploadedAtEpochMillis = now - 60L * 86_400_000L
+                )
+            )
+            procurementDao.insertSupplierDocumentIgnore(
+                SupplierDocumentEntity(
+                    supplierId = sup1Id,
+                    documentType = "CSD_REPORT",
+                    title = "National Treasury CSD Registration Report (Demo)",
+                    fileName = "SUP-DEMO-001-CSD.pdf",
+                    relativeStoragePath = "procurement_documents/demo_csd_sup1.pdf",
+                    mimeType = "application/pdf",
+                    fileSizeBytes = 198_400L,
+                    expiryEpochDay = todayEpochDay + 180L,
+                    isVerified = true,
+                    isConfidential = true,
+                    uploadedByUserId = procurementOfficer.user.userId,
+                    uploadedAtEpochMillis = now - 60L * 86_400_000L
+                )
+            )
+        }
+        if (sup3Id > 0L) {
+            procurementDao.insertSupplierDocumentIgnore(
+                SupplierDocumentEntity(
+                    supplierId = sup3Id,
+                    documentType = "BBBEE_CERT",
+                    title = "Verified B-BBEE Affidavit & SANS 475 Certificate (Demo)",
+                    fileName = "SUP-DEMO-003-BBBEE.pdf",
+                    relativeStoragePath = "procurement_documents/demo_bbbee_sup3.pdf",
+                    mimeType = "application/pdf",
+                    fileSizeBytes = 165_000L,
+                    expiryEpochDay = todayEpochDay + 240L,
+                    isVerified = true,
+                    isConfidential = true,
+                    uploadedByUserId = procurementOfficer.user.userId,
+                    uploadedAtEpochMillis = now - 45L * 86_400_000L
+                )
+            )
+        }
+
+        val reviewerUser = if (managerUser.user.userId != storesUser.user.userId) managerUser else financeUser
+
+        // 2. PRQ-DEMO-001: PARTIALLY_DELIVERED with active Purchase Order & 1 Partial Goods Receipt
+        val req1Id = procurementDao.insertRequestIgnore(
+            ProcurementRequestEntity(
+                requestReference = "PRQ-DEMO-001",
+                departmentId = waterDept.departmentId,
+                requestedByUserId = storesUser.user.userId,
+                title = "Water Distribution HDPE Pipes & Couplers Replenishment (Demo)",
+                description = "Emergency restocking of high-pressure HDPE pipes and brass isolation valves for Northgate leak response teams.",
+                motivation = "Stores balance dropped below reorder threshold following winter burst-main callouts (Demo).",
+                requiredDateEpochDay = todayEpochDay + 7L,
+                estimatedTotalCents = 4_850_000L, // R 48,500.00
+                workflowStatus = "PARTIALLY_DELIVERED",
+                linkedReorderItemIdsCsv = waterPipeItem?.itemId?.toString(),
+                awardedSupplierId = sup1Id.takeIf { it > 0L },
+                awardJustification = "AquaFlow scored highest weighted total (91.5/100) with verified SARS Tax & SABS pipe pressure certification.",
+                isDemonstrationData = true,
+                submittedAtEpochMillis = now - 20L * 86_400_000L,
+                createdAtEpochMillis = now - 21L * 86_400_000L,
+                updatedAtEpochMillis = now - 2L * 86_400_000L
+            )
+        )
+        if (req1Id > 0L && sup1Id > 0L) {
+            val r1Item1Id = procurementDao.insertRequestItemIgnore(
+                ProcurementRequestItemEntity(
+                    procurementRequestId = req1Id,
+                    inventoryItemId = waterPipeItem?.itemId,
+                    itemCode = waterPipeItem?.itemCode ?: "WTR-PIPE-110",
+                    description = waterPipeItem?.name ?: "110mm HDPE Class 12 Pipe (6m lengths)",
+                    unitOfMeasurement = waterPipeItem?.unitOfMeasurement ?: "Lengths",
+                    quantity = 40.0,
+                    estimatedUnitCostCents = 85_000L,
+                    estimatedLineTotalCents = 3_400_000L,
+                    specifications = "SANS 4427 PE100 PN12.5 compliant"
+                )
+            )
+            val r1Item2Id = procurementDao.insertRequestItemIgnore(
+                ProcurementRequestItemEntity(
+                    procurementRequestId = req1Id,
+                    inventoryItemId = null,
+                    itemCode = "WTR-CPL-110",
+                    description = "110mm Compression Repair Couplers",
+                    unitOfMeasurement = "Units",
+                    quantity = 20.0,
+                    estimatedUnitCostCents = 72_500L,
+                    estimatedLineTotalCents = 1_450_000L,
+                    specifications = "PN16 brass-reinforced municipal coupling"
+                )
+            )
+            val q1Id = procurementDao.insertQuotationIgnore(
+                SupplierQuotationEntity(
+                    procurementRequestId = req1Id,
+                    supplierId = sup1Id,
+                    quotationReference = "QTN-AQF-2026-18",
+                    quotedTotalCents = 4_680_000L,
+                    deliveryLeadDays = 5,
+                    validUntilEpochDay = todayEpochDay + 30L,
+                    warrantyTerms = "24-month manufacturer defect warranty",
+                    complianceNotes = "Tax Clearance & CSD active; SABS test cert attached.",
+                    evaluationStatus = "SELECTED",
+                    isDemonstrationData = true,
+                    recordedByUserId = procurementOfficer.user.userId,
+                    receivedAtEpochMillis = now - 14L * 86_400_000L
+                )
+            )
+            if (q1Id > 0L) {
+                procurementDao.insertQuotationItemIgnore(
+                    QuotationItemEntity(
+                        quotationId = q1Id,
+                        requestItemId = r1Item1Id.takeIf { it > 0L },
+                        description = waterPipeItem?.name ?: "110mm HDPE Class 12 Pipe (6m lengths)",
+                        quantity = 40.0,
+                        unitPriceCents = 82_000L,
+                        lineTotalCents = 3_280_000L
+                    )
+                )
+                procurementDao.insertQuotationItemIgnore(
+                    QuotationItemEntity(
+                        quotationId = q1Id,
+                        requestItemId = r1Item2Id.takeIf { it > 0L },
+                        description = "110mm Compression Repair Couplers",
+                        quantity = 20.0,
+                        unitPriceCents = 70_000L,
+                        lineTotalCents = 1_400_000L
+                    )
+                )
+                procurementDao.insertQuotationEvaluationIgnore(
+                    QuotationEvaluationEntity(
+                        procurementRequestId = req1Id,
+                        quotationId = q1Id,
+                        evaluatorUserId = reviewerUser.user.userId,
+                        priceScore = 88,
+                        complianceScore = 96,
+                        technicalQualityScore = 92,
+                        deliveryScore = 92,
+                        totalWeightedScore = 91.4,
+                        meetsMandatoryCompliance = true,
+                        evaluationNotes = "Verified CSD, SARS clearance, and immediate 5-day delivery capacity (Demo).",
+                        isRecommendedAward = true,
+                        evaluatedAtEpochMillis = now - 11L * 86_400_000L
+                    )
+                )
+            }
+            val po1Id = procurementDao.insertPurchaseOrderIgnore(
+                PurchaseOrderEntity(
+                    poNumber = "PO-DEMO-001",
+                    procurementRequestId = req1Id,
+                    supplierId = sup1Id,
+                    selectedQuotationId = q1Id.takeIf { it > 0L },
+                    departmentId = waterDept.departmentId,
+                    orderDateEpochDay = todayEpochDay - 9L,
+                    expectedDeliveryEpochDay = todayEpochDay + 3L,
+                    totalAmountCents = 4_680_000L,
+                    poStatus = "PARTIALLY_DELIVERED",
+                    deliveryAddress = "Waterworks Central Stores · Sector 2",
+                    paymentTerms = "30 Days from Verified Goods Receipt",
+                    notes = "Partial batch #1 received; remaining 15 pipes & 10 couplers on backorder (Demo).",
+                    createdByUserId = procurementOfficer.user.userId,
+                    authorisedByUserId = reviewerUser.user.userId,
+                    authorisedAtEpochMillis = now - 9L * 86_400_000L,
+                    financeHandoffStatus = "READY_FOR_PREP",
+                    isDemonstrationData = true,
+                    createdAtEpochMillis = now - 10L * 86_400_000L,
+                    updatedAtEpochMillis = now - 2L * 86_400_000L
+                )
+            )
+            if (po1Id > 0L) {
+                val po1Item1 = procurementDao.insertPurchaseOrderItemIgnore(
+                    PurchaseOrderItemEntity(
+                        purchaseOrderId = po1Id,
+                        inventoryItemId = waterPipeItem?.itemId,
+                        description = waterPipeItem?.name ?: "110mm HDPE Class 12 Pipe (6m lengths)",
+                        unitOfMeasurement = waterPipeItem?.unitOfMeasurement ?: "Lengths",
+                        orderedQuantity = 40.0,
+                        receivedAcceptedQuantity = 25.0,
+                        damagedQuantity = 2.0,
+                        missingQuantity = 13.0,
+                        unitPriceCents = 82_000L,
+                        lineTotalCents = 3_280_000L
+                    )
+                )
+                val po1Item2 = procurementDao.insertPurchaseOrderItemIgnore(
+                    PurchaseOrderItemEntity(
+                        purchaseOrderId = po1Id,
+                        inventoryItemId = null,
+                        description = "110mm Compression Repair Couplers",
+                        unitOfMeasurement = "Units",
+                        orderedQuantity = 20.0,
+                        receivedAcceptedQuantity = 10.0,
+                        damagedQuantity = 0.0,
+                        missingQuantity = 10.0,
+                        unitPriceCents = 70_000L,
+                        lineTotalCents = 1_400_000L
+                    )
+                )
+                val grn1Id = procurementDao.insertGoodsReceiptIgnore(
+                    GoodsReceiptEntity(
+                        receiptReference = "GRN-DEMO-001",
+                        purchaseOrderId = po1Id,
+                        receivingOfficerUserId = storesUser.user.userId,
+                        receivedDateEpochDay = todayEpochDay - 2L,
+                        deliveryNoteReference = "DN-AQF-7741",
+                        overallCondition = "PARTIAL_WITH_DAMAGED_UNITS",
+                        notes = "25 pipe lengths accepted into stores; 2 lengths cracked on transit & rejected; 10 couplers accepted (Demo).",
+                        inventoryUpdatedCount = if (waterPipeItem != null) 1 else 0,
+                        recordedAtEpochMillis = now - 2L * 86_400_000L
+                    )
+                )
+                if (grn1Id > 0L && po1Item1 > 0L && po1Item2 > 0L) {
+                    procurementDao.insertGoodsReceiptItemIgnore(
+                        GoodsReceiptItemEntity(
+                            goodsReceiptId = grn1Id,
+                            purchaseOrderItemId = po1Item1,
+                            inventoryItemId = waterPipeItem?.itemId,
+                            description = waterPipeItem?.name ?: "110mm HDPE Class 12 Pipe (6m lengths)",
+                            receivedQuantity = 27.0,
+                            acceptedQuantity = 25.0,
+                            damagedQuantity = 2.0,
+                            missingQuantity = 13.0,
+                            unitCostCents = 82_000L,
+                            notes = "Only 25 intact lengths accepted to stock."
+                        )
+                    )
+                    procurementDao.insertGoodsReceiptItemIgnore(
+                        GoodsReceiptItemEntity(
+                            goodsReceiptId = grn1Id,
+                            purchaseOrderItemId = po1Item2,
+                            inventoryItemId = null,
+                            description = "110mm Compression Repair Couplers",
+                            receivedQuantity = 10.0,
+                            acceptedQuantity = 10.0,
+                            damagedQuantity = 0.0,
+                            missingQuantity = 10.0,
+                            unitCostCents = 70_000L,
+                            notes = "Balance of 10 couplers scheduled within 48 hours."
+                        )
+                    )
+                }
+                procurementDao.insertApprovalIgnore(
+                    ProcurementApprovalEntity(
+                        procurementRequestId = req1Id,
+                        purchaseOrderId = po1Id,
+                        approvalStage = "PO_AUTHORISATION",
+                        decision = "APPROVED",
+                        approverUserId = reviewerUser.user.userId,
+                        approverRoleCode = reviewerUser.roles.firstOrNull()?.roleCode ?: UserRoleType.DEPARTMENT_MANAGER.roleCode,
+                        comments = "Independent authorisation verified against water budget.",
+                        decidedAtEpochMillis = now - 9L * 86_400_000L
+                    )
+                )
+            }
+            procurementDao.insertApprovalIgnore(
+                ProcurementApprovalEntity(
+                    procurementRequestId = req1Id,
+                    approvalStage = "DEPARTMENT_REVIEW",
+                    decision = "APPROVED",
+                    approverUserId = reviewerUser.user.userId,
+                    approverRoleCode = reviewerUser.roles.firstOrNull()?.roleCode ?: UserRoleType.DEPARTMENT_MANAGER.roleCode,
+                    comments = "Approved for urgent leak repair replenishment (Demo).",
+                    decidedAtEpochMillis = now - 18L * 86_400_000L
+                )
+            )
+            procurementDao.insertStatusHistoryIgnore(
+                ProcurementStatusHistoryEntity(
+                    procurementRequestId = req1Id,
+                    previousStatus = "SUBMITTED",
+                    newStatus = "PARTIALLY_DELIVERED",
+                    changedByUserId = storesUser.user.userId,
+                    changeReason = "First partial delivery GRN-DEMO-001 recorded with 25/40 pipes accepted (Demo).",
+                    changedAtEpochMillis = now - 2L * 86_400_000L
+                )
+            )
+        }
+
+        // 3. PRQ-DEMO-002: EVALUATION with 2 competing quotations (Cheapest fails compliance vs Evaluated Winner)
+        val req2Id = procurementDao.insertRequestIgnore(
+            ProcurementRequestEntity(
+                requestReference = "PRQ-DEMO-002",
+                departmentId = elecDept.departmentId,
+                requestedByUserId = storesUser.user.userId,
+                title = "High-Mast LED Streetlight Luminaires & Surge Arresters (Demo)",
+                description = "Replace failed 150W sodium streetlamp heads along Northgate feeder roads with LED SABS-certified units.",
+                motivation = "Reduce night-time outage SLA backlog and cut streetlighting energy draw by 42% (Demo).",
+                requiredDateEpochDay = todayEpochDay + 14L,
+                estimatedTotalCents = 6_200_000L, // R 62,000.00
+                workflowStatus = "EVALUATION",
+                linkedReorderItemIdsCsv = elecItem?.itemId?.toString(),
+                isDemonstrationData = true,
+                submittedAtEpochMillis = now - 7L * 86_400_000L,
+                createdAtEpochMillis = now - 8L * 86_400_000L,
+                updatedAtEpochMillis = now - 1L * 86_400_000L
+            )
+        )
+        if (req2Id > 0L) {
+            val r2Item1 = procurementDao.insertRequestItemIgnore(
+                ProcurementRequestItemEntity(
+                    procurementRequestId = req2Id,
+                    inventoryItemId = elecItem?.itemId,
+                    itemCode = elecItem?.itemCode ?: "ELC-LED-150",
+                    description = elecItem?.name ?: "150W Municipal LED Roadway Luminaire",
+                    unitOfMeasurement = elecItem?.unitOfMeasurement ?: "Units",
+                    quantity = 25.0,
+                    estimatedUnitCostCents = 248_000L,
+                    estimatedLineTotalCents = 6_200_000L,
+                    specifications = "IP66 surge-protected 10kV, SANS 475 certified"
+                )
+            )
+            if (sup3Id > 0L) {
+                val q3Id = procurementDao.insertQuotationIgnore(
+                    SupplierQuotationEntity(
+                        procurementRequestId = req2Id,
+                        supplierId = sup3Id,
+                        quotationReference = "QTN-VLT-904",
+                        quotedTotalCents = 5_950_000L,
+                        deliveryLeadDays = 6,
+                        validUntilEpochDay = todayEpochDay + 28L,
+                        warrantyTerms = "5-year municipal luminaire warranty",
+                        complianceNotes = "Full SANS 475 test report, valid SARS PIN & Level 1 B-BBEE.",
+                        evaluationStatus = "SHORTLISTED",
+                        isDemonstrationData = true,
+                        recordedByUserId = procurementOfficer.user.userId,
+                        receivedAtEpochMillis = now - 3L * 86_400_000L
+                    )
+                )
+                if (q3Id > 0L) {
+                    procurementDao.insertQuotationItemIgnore(
+                        QuotationItemEntity(
+                            quotationId = q3Id,
+                            requestItemId = r2Item1.takeIf { it > 0L },
+                            description = elecItem?.name ?: "150W Municipal LED Roadway Luminaire",
+                            quantity = 25.0,
+                            unitPriceCents = 238_000L,
+                            lineTotalCents = 5_950_000L
+                        )
+                    )
+                    procurementDao.insertQuotationEvaluationIgnore(
+                        QuotationEvaluationEntity(
+                            procurementRequestId = req2Id,
+                            quotationId = q3Id,
+                            evaluatorUserId = procurementOfficer.user.userId,
+                            priceScore = 86,
+                            complianceScore = 98,
+                            technicalQualityScore = 95,
+                            deliveryScore = 90,
+                            totalWeightedScore = 91.4,
+                            meetsMandatoryCompliance = true,
+                            evaluationNotes = "Compliant with SANS 475 & valid SARS PIN; strong warranty & delivery lead time (Demo).",
+                            isRecommendedAward = true,
+                            evaluatedAtEpochMillis = now - 1L * 86_400_000L
+                        )
+                    )
+                }
+            }
+            if (sup4Id > 0L) {
+                val q4Id = procurementDao.insertQuotationIgnore(
+                    SupplierQuotationEntity(
+                        procurementRequestId = req2Id,
+                        supplierId = sup4Id,
+                        quotationReference = "QTN-MQB-112",
+                        quotedTotalCents = 4_900_000L, // Cheaper price, but non-compliant!
+                        deliveryLeadDays = 21,
+                        validUntilEpochDay = todayEpochDay + 14L,
+                        warrantyTerms = "6-month limited warranty",
+                        complianceNotes = "Missing SARS Tax Clearance PIN and no SANS 475 test certificate.",
+                        evaluationStatus = "DISQUALIFIED",
+                        isDemonstrationData = true,
+                        recordedByUserId = procurementOfficer.user.userId,
+                        receivedAtEpochMillis = now - 2L * 86_400_000L
+                    )
+                )
+                if (q4Id > 0L) {
+                    procurementDao.insertQuotationItemIgnore(
+                        QuotationItemEntity(
+                            quotationId = q4Id,
+                            requestItemId = r2Item1.takeIf { it > 0L },
+                            description = elecItem?.name ?: "150W Municipal LED Roadway Luminaire",
+                            quantity = 25.0,
+                            unitPriceCents = 196_000L,
+                            lineTotalCents = 4_900_000L
+                        )
+                    )
+                    procurementDao.insertQuotationEvaluationIgnore(
+                        QuotationEvaluationEntity(
+                            procurementRequestId = req2Id,
+                            quotationId = q4Id,
+                            evaluatorUserId = procurementOfficer.user.userId,
+                            priceScore = 96,
+                            complianceScore = 20,
+                            technicalQualityScore = 45,
+                            deliveryScore = 50,
+                            totalWeightedScore = 59.9,
+                            meetsMandatoryCompliance = false,
+                            evaluationNotes = "Cheapest quoted price, but disqualified: supplier pending verification & lacks SARS/SANS compliance (Demo).",
+                            isRecommendedAward = false,
+                            evaluatedAtEpochMillis = now - 1L * 86_400_000L
+                        )
+                    )
+                }
+            }
+            procurementDao.insertStatusHistoryIgnore(
+                ProcurementStatusHistoryEntity(
+                    procurementRequestId = req2Id,
+                    previousStatus = "REQUEST_FOR_QUOTATION",
+                    newStatus = "EVALUATION",
+                    changedByUserId = procurementOfficer.user.userId,
+                    changeReason = "Two quotations received and scored against weighted criteria (Demo).",
+                    changedAtEpochMillis = now - 1L * 86_400_000L
+                )
+            )
+        }
+
+        // 4. PRQ-DEMO-003: SUBMITTED awaiting independent approval
+        val req3Id = procurementDao.insertRequestIgnore(
+            ProcurementRequestEntity(
+                requestReference = "PRQ-DEMO-003",
+                departmentId = roadsDept.departmentId,
+                requestedByUserId = procurementOfficer.user.userId,
+                title = "Cold-Mix Asphalt Bags & Road Marking Paint (Demo)",
+                description = "Quarterly replenishment of 25kg cold-mix pothole patch bags and reflective white road-marking paint.",
+                motivation = "Prevent pothole repair crew stand-downs during Civic Corridor rehabilitation (Demo).",
+                requiredDateEpochDay = todayEpochDay + 10L,
+                estimatedTotalCents = 3_150_000L,
+                workflowStatus = "SUBMITTED",
+                isDemonstrationData = true,
+                submittedAtEpochMillis = now - 86_400_000L,
+                createdAtEpochMillis = now - 2L * 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            )
+        )
+        if (req3Id > 0L) {
+            procurementDao.insertRequestItemIgnore(
+                ProcurementRequestItemEntity(
+                    procurementRequestId = req3Id,
+                    description = "25kg Rapid-Cure Cold Mix Asphalt Bags",
+                    unitOfMeasurement = "Bags",
+                    quantity = 150.0,
+                    estimatedUnitCostCents = 15_000L,
+                    estimatedLineTotalCents = 2_250_000L
+                )
+            )
+            procurementDao.insertRequestItemIgnore(
+                ProcurementRequestItemEntity(
+                    procurementRequestId = req3Id,
+                    description = "20L Reflective Road Marking Paint (White)",
+                    unitOfMeasurement = "Drums",
+                    quantity = 10.0,
+                    estimatedUnitCostCents = 90_000L,
+                    estimatedLineTotalCents = 900_000L
+                )
+            )
+            procurementDao.insertStatusHistoryIgnore(
+                ProcurementStatusHistoryEntity(
+                    procurementRequestId = req3Id,
+                    previousStatus = "DRAFT",
+                    newStatus = "SUBMITTED",
+                    changedByUserId = procurementOfficer.user.userId,
+                    changeReason = "Submitted for independent managerial / finance review (Demo).",
+                    changedAtEpochMillis = now - 86_400_000L
+                )
+            )
+        }
+
+        // 5. PRQ-DEMO-004: COMPLETED with PO-DEMO-002 & Batch 9 Finance Handoff completed
+        val req4Id = procurementDao.insertRequestIgnore(
+            ProcurementRequestEntity(
+                requestReference = "PRQ-DEMO-004",
+                departmentId = roadsDept.departmentId,
+                requestedByUserId = storesUser.user.userId,
+                title = "Stormwater Safety Barriers & Cones Replenishment (Demo)",
+                description = "High-visibility municipal roadworks cones, barrier tape, and reflective vests.",
+                motivation = "Mandatory site safety compliance for field maintenance crews (Demo).",
+                requiredDateEpochDay = todayEpochDay - 12L,
+                estimatedTotalCents = 1_850_000L,
+                workflowStatus = "COMPLETED",
+                awardedSupplierId = sup2Id.takeIf { it > 0L },
+                awardJustification = "Lowest compliant evaluated bidder (93.0/100 weighted criteria).",
+                isDemonstrationData = true,
+                submittedAtEpochMillis = now - 30L * 86_400_000L,
+                createdAtEpochMillis = now - 32L * 86_400_000L,
+                updatedAtEpochMillis = now - 14L * 86_400_000L
+            )
+        )
+        if (req4Id > 0L && sup2Id > 0L) {
+            procurementDao.insertRequestItemIgnore(
+                ProcurementRequestItemEntity(
+                    procurementRequestId = req4Id,
+                    description = "750mm Heavy-Duty Reflective Traffic Cones",
+                    unitOfMeasurement = "Units",
+                    quantity = 100.0,
+                    estimatedUnitCostCents = 18_500L,
+                    estimatedLineTotalCents = 1_850_000L
+                )
+            )
+            val financeAuditId = database.financeDao().insertAuditLog(
+                FinanceAuditEntity(
+                    entityType = "PROCUREMENT_PAYABLE",
+                    entityId = req4Id,
+                    action = "PREPARE_SUPPLIER_INVOICE_FOR_FINANCE",
+                    actorUserId = financeUser.user.userId,
+                    actorRoleCode = UserRoleType.FINANCE_OFFICER.roleCode,
+                    summary = "Prepared PO-DEMO-002 / Inv INV-CT-4410 (R 18,000.00) for Finance processing",
+                    details = "100/100 cones accepted via GRN-DEMO-002; matched to CivicTar Civil & Roads Supply (Demo).",
+                    createdAtEpochMillis = now - 13L * 86_400_000L
+                )
+            )
+            val po2Id = procurementDao.insertPurchaseOrderIgnore(
+                PurchaseOrderEntity(
+                    poNumber = "PO-DEMO-002",
+                    procurementRequestId = req4Id,
+                    supplierId = sup2Id,
+                    departmentId = roadsDept.departmentId,
+                    orderDateEpochDay = todayEpochDay - 20L,
+                    expectedDeliveryEpochDay = todayEpochDay - 15L,
+                    totalAmountCents = 1_800_000L,
+                    poStatus = "COMPLETED",
+                    deliveryAddress = "East Works Depot · Roads Yard",
+                    paymentTerms = "30 Days from Verified Goods Receipt",
+                    createdByUserId = procurementOfficer.user.userId,
+                    authorisedByUserId = reviewerUser.user.userId,
+                    authorisedAtEpochMillis = now - 20L * 86_400_000L,
+                    supplierInvoiceNumber = "INV-CT-4410",
+                    supplierInvoiceAmountCents = 1_800_000L,
+                    financeHandoffStatus = "PREPARED_FOR_FINANCE",
+                    financeAuditId = financeAuditId.takeIf { it > 0L },
+                    financePreparedByUserId = financeUser.user.userId,
+                    financePreparedAtEpochMillis = now - 13L * 86_400_000L,
+                    financeNotes = "Matched 3-way (PO-DEMO-002 + GRN-DEMO-002 + Supplier Invoice INV-CT-4410) in Batch 9 Finance Audit (Demo).",
+                    isDemonstrationData = true,
+                    createdAtEpochMillis = now - 21L * 86_400_000L,
+                    updatedAtEpochMillis = now - 13L * 86_400_000L
+                )
+            )
+            if (po2Id > 0L) {
+                val po2Item1 = procurementDao.insertPurchaseOrderItemIgnore(
+                    PurchaseOrderItemEntity(
+                        purchaseOrderId = po2Id,
+                        description = "750mm Heavy-Duty Reflective Traffic Cones",
+                        unitOfMeasurement = "Units",
+                        orderedQuantity = 100.0,
+                        receivedAcceptedQuantity = 100.0,
+                        damagedQuantity = 0.0,
+                        missingQuantity = 0.0,
+                        unitPriceCents = 18_000L,
+                        lineTotalCents = 1_800_000L
+                    )
+                )
+                val grn2Id = procurementDao.insertGoodsReceiptIgnore(
+                    GoodsReceiptEntity(
+                        receiptReference = "GRN-DEMO-002",
+                        purchaseOrderId = po2Id,
+                        receivingOfficerUserId = storesUser.user.userId,
+                        receivedDateEpochDay = todayEpochDay - 15L,
+                        deliveryNoteReference = "DN-CT-901",
+                        overallCondition = "ACCEPTED_IN_FULL",
+                        notes = "All 100 heavy-duty reflective cones inspected and accepted in full (Demo).",
+                        inventoryUpdatedCount = 0,
+                        recordedAtEpochMillis = now - 15L * 86_400_000L
+                    )
+                )
+                if (grn2Id > 0L && po2Item1 > 0L) {
+                    procurementDao.insertGoodsReceiptItemIgnore(
+                        GoodsReceiptItemEntity(
+                            goodsReceiptId = grn2Id,
+                            purchaseOrderItemId = po2Item1,
+                            description = "750mm Heavy-Duty Reflective Traffic Cones",
+                            receivedQuantity = 100.0,
+                            acceptedQuantity = 100.0,
+                            damagedQuantity = 0.0,
+                            missingQuantity = 0.0,
+                            unitCostCents = 18_000L
+                        )
+                    )
+                }
+            }
+            procurementDao.insertStatusHistoryIgnore(
+                ProcurementStatusHistoryEntity(
+                    procurementRequestId = req4Id,
+                    previousStatus = "ORDERED",
+                    newStatus = "COMPLETED",
+                    changedByUserId = storesUser.user.userId,
+                    changeReason = "Full goods receipt GRN-DEMO-002 verified and prepared for Finance (Demo).",
+                    changedAtEpochMillis = now - 14L * 86_400_000L
+                )
+            )
+        }
+    }
+
     private companion object {
         const val MODULE_IDENTITY = "MOD_01_IDENTITY"
         const val MODULE_MAINTENANCE = "MOD_02_MAINTENANCE"
@@ -2881,5 +4659,8 @@ class DatabaseSeeder(
         const val MODULE_COMPLAINTS_APPEALS = "MOD_09_COMPLAINTS_APPEALS"
         const val MODULE_GIS_ASSETS = "MOD_10_GIS_ASSETS"
         const val MODULE_FLEET = "MOD_11_FLEET"
+        const val MODULE_INVENTORY = "MOD_12_INVENTORY"
+        const val MODULE_PROJECTS = "MOD_13_PROJECTS"
+        const val MODULE_PROCUREMENT = "MOD_14_PROCUREMENT"
     }
 }

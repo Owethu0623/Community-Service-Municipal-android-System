@@ -58,6 +58,7 @@ fun TechnicianDashboardScreen(
     onSignOut: () -> Unit,
     onOpenGisMap: () -> Unit = {},
     onOpenAssetRegister: () -> Unit = {},
+    onOpenInventory: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -178,6 +179,11 @@ fun TechnicianDashboardScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    MsmpOutlinedButton(
+                        text = "Stores & Stock Requests",
+                        onClick = onOpenInventory
+                    )
 
                     if (uiState.notifications.isNotEmpty()) {
                         MsmpCard {

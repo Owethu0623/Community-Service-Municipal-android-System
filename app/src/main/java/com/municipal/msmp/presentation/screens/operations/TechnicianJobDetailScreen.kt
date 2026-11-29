@@ -30,6 +30,10 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.core.storage.AttachmentStorageManager
 import com.municipal.msmp.domain.model.EvidenceType
 import com.municipal.msmp.domain.model.HoldReason
+import com.municipal.msmp.domain.model.InventoryPolicy
 import com.municipal.msmp.domain.model.MaintenanceEvidenceRecord
 import com.municipal.msmp.domain.model.MaintenanceRequestStatus
 import com.municipal.msmp.domain.model.ReassignmentReason
@@ -83,7 +88,7 @@ import java.text.DateFormat
 import java.util.Date
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun TechnicianJobDetailScreen(
     viewModel: TechnicianJobDetailViewModel,
@@ -567,6 +572,65 @@ fun TechnicianJobDetailScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = NavyPrimary
                             )
+                            if (uiState.inventoryItems.isNotEmpty()) {
+                                var catalogExpanded by remember { mutableStateOf(false) }
+                                val matchedCatalogItem = uiState.inventoryItems.firstOrNull {
+                                    it.itemCode.equals(materialCode.trim(), ignoreCase = true)
+                                }
+                                ExposedDropdownMenuBox(
+                                    expanded = catalogExpanded,
+                                    onExpandedChange = { catalogExpanded = it }
+                                ) {
+                                    OutlinedTextField(
+                                        value = matchedCatalogItem?.let {
+                                            "${it.itemCode} · ${it.name} (${InventoryPolicy.formatQuantity(it.quantityOnHand, it.unitOfMeasurement)} avail.)"
+                                        } ?: "Select Store Catalog Item (Optional)",
+                                        onValueChange = {},
+                                        readOnly = true,
+                                        label = { Text("Municipal Stores Item") },
+                                        trailingIcon = {
+                                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = catalogExpanded)
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .menuAnchor()
+                                    )
+                                    ExposedDropdownMenu(
+                                        expanded = catalogExpanded,
+                                        onDismissRequest = { catalogExpanded = false }
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text("Non-Catalog / Sundry Item (No Store Deduction)") },
+                                            onClick = {
+                                                materialCode = ""
+                                                catalogExpanded = false
+                                            }
+                                        )
+                                        uiState.inventoryItems.forEach { catItem ->
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Text(
+                                                        "${catItem.itemCode} · ${catItem.name} (${InventoryPolicy.formatQuantity(catItem.quantityOnHand, catItem.unitOfMeasurement)})"
+                                                    )
+                                                },
+                                                onClick = {
+                                                    materialCode = catItem.itemCode
+                                                    materialDesc = catItem.name
+                                                    materialUnit = catItem.unitOfMeasurement
+                                                    catalogExpanded = false
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (matchedCatalogItem != null) {
+                                    Text(
+                                        text = "Store issue linked: logging this entry validates unit (${matchedCatalogItem.unitOfMeasurement}) and deducts from ${matchedCatalogItem.storageLocationName} balance (${InventoryPolicy.formatQuantity(matchedCatalogItem.quantityOnHand, matchedCatalogItem.unitOfMeasurement)} available).",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = NavyPrimary
+                                    )
+                                }
+                            }
                             OutlinedTextField(
                                 value = materialDesc,
                                 onValueChange = { materialDesc = it },
