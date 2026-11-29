@@ -2,6 +2,7 @@ package com.municipal.msmp.data.repository
 
 import androidx.room.withTransaction
 import com.municipal.msmp.core.storage.AttachmentStorageManager
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.DocumentAccessEntity
@@ -9,6 +10,7 @@ import com.municipal.msmp.data.local.entity.DocumentCategoryEntity
 import com.municipal.msmp.data.local.entity.DocumentEntity
 import com.municipal.msmp.data.local.entity.DocumentVersionEntity
 import com.municipal.msmp.data.local.relation.DocumentWithDetails
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.AuthenticatedUser
 import com.municipal.msmp.domain.model.DocumentAccessGrantSummary
 import com.municipal.msmp.domain.model.DocumentAccessLevel
@@ -21,6 +23,8 @@ import com.municipal.msmp.domain.model.DocumentVersionSummary
 import com.municipal.msmp.domain.model.GrantDocumentAccessInput
 import com.municipal.msmp.domain.model.LinkedModuleAttachmentItem
 import com.municipal.msmp.domain.model.ManagedDocumentDetail
+import com.municipal.msmp.domain.model.SecurityEventType
+import com.municipal.msmp.domain.model.SecuritySeverity
 import com.municipal.msmp.domain.model.UploadDocumentInput
 import com.municipal.msmp.domain.model.UploadDocumentVersionInput
 import com.municipal.msmp.domain.model.UserRoleType
@@ -104,7 +108,30 @@ class DocumentRepositoryImpl(
         val relation = documentDao.getDocumentWithDetailsById(documentId) ?: return@withContext null
         val ownerName = database.userDao().getUserById(relation.document.ownerUserId)?.fullName
             ?: "User #${relation.document.ownerUserId}"
-        toAuthorizedDetailOrNull(relation, actingUser, ownerName)
+        val detail = toAuthorizedDetailOrNull(relation, actingUser, ownerName)
+        if (detail == null) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.DOCUMENT_ACCESS_DENIED,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = actingUser.userId,
+                actorIdentifier = actingUser.email,
+                actorRoleCode = actingUser.primaryRoleCode,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                description = "Blocked unauthorized read access to document ${relation.document.documentReference} by ${actingUser.email}."
+            )
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actingUser,
+                actionType = AuditActionType.DOCUMENT_ACCESS_DENIED,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                summary = "Denied document read for ${relation.document.documentReference}.",
+                details = "Confidentiality=${relation.document.confidentialityLevel}; ActorRole=${actingUser.primaryRoleCode}."
+            )
+        }
+        detail
     }
 
     override suspend fun getAccessibleLinkedModuleAttachments(
@@ -185,6 +212,17 @@ class DocumentRepositoryImpl(
             requestedConfidentiality = input.confidentiality
         )
         if (permissionError != null) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.DOCUMENT_ACCESS_DENIED,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = actingUser.userId,
+                actorIdentifier = actingUser.email,
+                actorRoleCode = actingUser.primaryRoleCode,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = "DOC-UPLOAD-${input.categoryCode.code}",
+                description = permissionError
+            )
             return@withContext DocumentActionResult.AccessDenied(permissionError)
         }
 
@@ -223,6 +261,16 @@ class DocumentRepositoryImpl(
                     uploadedAtEpochMillis = now
                 )
             )
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actingUser,
+                actionType = AuditActionType.DOCUMENT_UPLOADED,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = reference,
+                summary = "Uploaded managed document '$trimmedTitle' ($reference).",
+                details = "Category=${input.categoryCode.code}; Confidentiality=${input.confidentiality.code}; Size=${input.fileSizeBytes}B",
+                timestampEpochMillis = now
+            )
             docId
         }
 
@@ -242,6 +290,17 @@ class DocumentRepositoryImpl(
 
         val activeGrants = relation.accessGrants.filter { it.isActive }.map { it.toDomain() }
         if (!DocumentAccessPolicy.canUploadNewVersion(actingUser, relation.document.ownerUserId, activeGrants)) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.DOCUMENT_ACCESS_DENIED,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = actingUser.userId,
+                actorIdentifier = actingUser.email,
+                actorRoleCode = actingUser.primaryRoleCode,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                description = "Blocked unauthorized version upload on ${relation.document.documentReference} by ${actingUser.email}."
+            )
             return@withContext DocumentActionResult.AccessDenied(
                 "You do not have permission to upload a new version for this document."
             )
@@ -284,6 +343,16 @@ class DocumentRepositoryImpl(
                     updatedAtEpochMillis = now
                 )
             )
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actingUser,
+                actionType = AuditActionType.DOCUMENT_UPLOADED,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                summary = "Uploaded version $nextVersion for ${relation.document.documentReference}.",
+                details = "File=${input.fileName.trim()}; Size=${input.fileSizeBytes}B",
+                timestampEpochMillis = now
+            )
         }
 
         DocumentActionResult.Success(
@@ -302,6 +371,17 @@ class DocumentRepositoryImpl(
 
         val activeGrants = relation.accessGrants.filter { it.isActive }.map { it.toDomain() }
         if (!DocumentAccessPolicy.canManageAccess(actingUser, relation.document.ownerUserId, activeGrants)) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.DOCUMENT_ACCESS_DENIED,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = actingUser.userId,
+                actorIdentifier = actingUser.email,
+                actorRoleCode = actingUser.primaryRoleCode,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                description = "Blocked unauthorized access grant attempt on ${relation.document.documentReference} by ${actingUser.email}."
+            )
             return@withContext DocumentActionResult.AccessDenied(
                 "Only the document owner or an authorized access manager can grant document access."
             )
@@ -333,19 +413,32 @@ class DocumentRepositoryImpl(
         }
 
         val now = System.currentTimeMillis()
-        documentDao.insertAccessGrant(
-            DocumentAccessEntity(
-                documentId = relation.document.documentId,
-                granteeUserId = resolvedUserId,
-                granteeRoleCode = input.granteeRole?.roleCode,
-                accessLevel = input.accessLevel.code,
-                grantedByUserId = actingUser.userId,
-                notes = input.notes?.trim()?.takeIf { it.isNotBlank() },
-                isActive = true,
-                grantedAtEpochMillis = now,
-                revokedAtEpochMillis = null
+        database.withTransaction {
+            documentDao.insertAccessGrant(
+                DocumentAccessEntity(
+                    documentId = relation.document.documentId,
+                    granteeUserId = resolvedUserId,
+                    granteeRoleCode = input.granteeRole?.roleCode,
+                    accessLevel = input.accessLevel.code,
+                    grantedByUserId = actingUser.userId,
+                    notes = input.notes?.trim()?.takeIf { it.isNotBlank() },
+                    isActive = true,
+                    grantedAtEpochMillis = now,
+                    revokedAtEpochMillis = null
+                )
             )
-        )
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actingUser,
+                actionType = AuditActionType.DOCUMENT_ACCESS_CHANGED,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                summary = "Granted ${input.accessLevel.code} access on ${relation.document.documentReference}.",
+                details = "GranteeUserId=$resolvedUserId; GranteeRole=${input.granteeRole?.roleCode}",
+                targetUserId = resolvedUserId,
+                timestampEpochMillis = now
+            )
+        }
 
         DocumentActionResult.Success(
             message = "Access permission granted.",
@@ -364,6 +457,17 @@ class DocumentRepositoryImpl(
 
         val activeGrants = relation.accessGrants.filter { it.isActive }.map { it.toDomain() }
         if (!DocumentAccessPolicy.canManageAccess(actingUser, relation.document.ownerUserId, activeGrants)) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.DOCUMENT_ACCESS_DENIED,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = actingUser.userId,
+                actorIdentifier = actingUser.email,
+                actorRoleCode = actingUser.primaryRoleCode,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                description = "Blocked unauthorized access revocation on ${relation.document.documentReference} by ${actingUser.email}."
+            )
             return@withContext DocumentActionResult.AccessDenied(
                 "Only the document owner or an authorized access manager can revoke access."
             )
@@ -375,7 +479,21 @@ class DocumentRepositoryImpl(
             return@withContext DocumentActionResult.ValidationError("Access grant does not belong to this document.")
         }
 
-        documentDao.revokeAccessGrant(accessId, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            documentDao.revokeAccessGrant(accessId, now)
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actingUser,
+                actionType = AuditActionType.DOCUMENT_ACCESS_CHANGED,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                summary = "Revoked access grant #$accessId on ${relation.document.documentReference}.",
+                details = "Previous granteeUserId=${targetGrant.granteeUserId}; role=${targetGrant.granteeRoleCode}",
+                targetUserId = targetGrant.granteeUserId,
+                timestampEpochMillis = now
+            )
+        }
         DocumentActionResult.Success("Access permission revoked.", documentId = documentId)
     }
 
@@ -389,18 +507,46 @@ class DocumentRepositoryImpl(
 
         val activeGrants = relation.accessGrants.filter { it.isActive }.map { it.toDomain() }
         if (!DocumentAccessPolicy.canManageAccess(actingUser, relation.document.ownerUserId, activeGrants)) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.DOCUMENT_ACCESS_DENIED,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = actingUser.userId,
+                actorIdentifier = actingUser.email,
+                actorRoleCode = actingUser.primaryRoleCode,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                description = "Blocked unauthorized archive attempt on ${relation.document.documentReference} by ${actingUser.email}."
+            )
             return@withContext DocumentActionResult.AccessDenied(
                 "Only the document owner or an authorized access manager can archive this document."
             )
         }
 
-        documentDao.updateDocument(
-            relation.document.copy(
-                isArchived = true,
-                updatedAtEpochMillis = System.currentTimeMillis()
+        val now = System.currentTimeMillis()
+        database.withTransaction {
+            documentDao.updateDocument(
+                relation.document.copy(
+                    isArchived = true,
+                    updatedAtEpochMillis = now
+                )
             )
-        )
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actingUser,
+                actionType = AuditActionType.DOCUMENT_ACCESS_CHANGED,
+                moduleCode = MODULE_DOCUMENTS,
+                recordReference = relation.document.documentReference,
+                summary = "Archived document ${relation.document.documentReference}.",
+                details = "Document marked archived by ${actingUser.email}.",
+                timestampEpochMillis = now
+            )
+        }
         DocumentActionResult.Success("Document archived.", documentId = documentId)
+    }
+
+    private companion object {
+        const val MODULE_DOCUMENTS = "MOD_06_NOTIFICATIONS_DOCS"
     }
 
     private suspend fun loadOwnerNames(ownerIds: List<Long>): Map<Long, String> {

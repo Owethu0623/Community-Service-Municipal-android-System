@@ -11,6 +11,7 @@ import com.municipal.msmp.data.local.dao.BookingAvailabilityHoldDao
 import com.municipal.msmp.data.local.dao.BookingCancellationDao
 import com.municipal.msmp.data.local.dao.ComplaintsAppealsDao
 import com.municipal.msmp.data.local.dao.CompletionVerificationDao
+import com.municipal.msmp.data.local.dao.ComplianceRiskPerformanceDao
 import com.municipal.msmp.data.local.dao.DepartmentDao
 import com.municipal.msmp.data.local.dao.DocumentManagementDao
 import com.municipal.msmp.data.local.dao.EmployeeOrgRecordsDao
@@ -50,14 +51,18 @@ import com.municipal.msmp.data.local.dao.RequestPriorityHistoryDao
 import com.municipal.msmp.data.local.dao.RequestReviewDao
 import com.municipal.msmp.data.local.dao.RequestStatusHistoryDao
 import com.municipal.msmp.data.local.dao.RoleDao
+import com.municipal.msmp.data.local.dao.SystemAdminDao
 import com.municipal.msmp.data.local.dao.UserAccountHistoryDao
 import com.municipal.msmp.data.local.dao.UserDao
 import com.municipal.msmp.data.local.dao.UserRoleDao
 import com.municipal.msmp.data.local.dao.UserSessionDao
+import com.municipal.msmp.data.local.dao.WorkforceSchedulingDao
+import com.municipal.msmp.data.local.entity.AccountStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.ApplicantEmploymentHistoryEntity
 import com.municipal.msmp.data.local.entity.ApplicantQualificationEntity
 import com.municipal.msmp.data.local.entity.ApplicantSkillEntity
 import com.municipal.msmp.data.local.entity.AssignmentReassignmentRequestEntity
+import com.municipal.msmp.data.local.entity.AuditLogEntity
 import com.municipal.msmp.data.local.entity.BookingAvailabilityHoldEntity
 import com.municipal.msmp.data.local.entity.BookingCancellationEntity
 import com.municipal.msmp.data.local.entity.BookingDocumentEntity
@@ -82,13 +87,18 @@ import com.municipal.msmp.data.local.entity.ComplaintInvestigationEntity
 import com.municipal.msmp.data.local.entity.ComplaintResolutionEntity
 import com.municipal.msmp.data.local.entity.ComplaintStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.CompletionVerificationEntity
+import com.municipal.msmp.data.local.entity.ComplianceEvidenceEntity
+import com.municipal.msmp.data.local.entity.ComplianceRequirementEntity
+import com.municipal.msmp.data.local.entity.ComplianceReviewEntity
 import com.municipal.msmp.data.local.entity.ConsultationResponseEntity
+import com.municipal.msmp.data.local.entity.CorrectiveActionEntity
 import com.municipal.msmp.data.local.entity.DepartmentEntity
 import com.municipal.msmp.data.local.entity.DocumentAccessEntity
 import com.municipal.msmp.data.local.entity.DocumentCategoryEntity
 import com.municipal.msmp.data.local.entity.DocumentEntity
 import com.municipal.msmp.data.local.entity.DocumentVersionEntity
 import com.municipal.msmp.data.local.entity.EmployeeCertificationEntity
+import com.municipal.msmp.data.local.entity.EmployeeAttendanceEntity
 import com.municipal.msmp.data.local.entity.EmployeeEmploymentHistoryEntity
 import com.municipal.msmp.data.local.entity.EmployeeProfileEntity
 import com.municipal.msmp.data.local.entity.EmployeeQualificationEntity
@@ -101,6 +111,11 @@ import com.municipal.msmp.data.local.entity.FacilityEntity
 import com.municipal.msmp.data.local.entity.FacilityImageEntity
 import com.municipal.msmp.data.local.entity.FacilityOperatingHoursEntity
 import com.municipal.msmp.data.local.entity.FacilityRateEntity
+import com.municipal.msmp.data.local.entity.FieldTaskAssignmentEntity
+import com.municipal.msmp.data.local.entity.FieldTaskEntity
+import com.municipal.msmp.data.local.entity.FieldTaskEvidenceEntity
+import com.municipal.msmp.data.local.entity.FieldTaskStatusHistoryEntity
+import com.municipal.msmp.data.local.entity.FieldTaskUpdateEntity
 import com.municipal.msmp.data.local.entity.FinanceAuditEntity
 import com.municipal.msmp.data.local.entity.FinancialTransactionEntity
 import com.municipal.msmp.data.local.entity.FuelTransactionEntity
@@ -140,6 +155,10 @@ import com.municipal.msmp.data.local.entity.OperationalNotificationEntity
 import com.municipal.msmp.data.local.entity.PaymentEntity
 import com.municipal.msmp.data.local.entity.PaymentProofEntity
 import com.municipal.msmp.data.local.entity.PaymentVerificationEntity
+import com.municipal.msmp.data.local.entity.PerformanceEvidenceEntity
+import com.municipal.msmp.data.local.entity.PerformanceIndicatorEntity
+import com.municipal.msmp.data.local.entity.PerformanceResultEntity
+import com.municipal.msmp.data.local.entity.PerformanceTargetEntity
 import com.municipal.msmp.data.local.entity.PermissionEntity
 import com.municipal.msmp.data.local.entity.ProcurementApprovalEntity
 import com.municipal.msmp.data.local.entity.ProcurementRequestEntity
@@ -169,7 +188,13 @@ import com.municipal.msmp.data.local.entity.RequestLocationEntity
 import com.municipal.msmp.data.local.entity.RequestPriorityHistoryEntity
 import com.municipal.msmp.data.local.entity.RequestReviewEntity
 import com.municipal.msmp.data.local.entity.RequestStatusHistoryEntity
+import com.municipal.msmp.data.local.entity.RiskEntity
+import com.municipal.msmp.data.local.entity.RiskMitigationEntity
+import com.municipal.msmp.data.local.entity.RiskReviewEntity
 import com.municipal.msmp.data.local.entity.RoleEntity
+import com.municipal.msmp.data.local.entity.RolePermissionEntity
+import com.municipal.msmp.data.local.entity.SecurityEventEntity
+import com.municipal.msmp.data.local.entity.ShiftAssignmentEntity
 import com.municipal.msmp.data.local.entity.ShortlistingEntity
 import com.municipal.msmp.data.local.entity.StockApprovalEntity
 import com.municipal.msmp.data.local.entity.StockMovementEntity
@@ -180,9 +205,11 @@ import com.municipal.msmp.data.local.entity.StockSupplierLinkEntity
 import com.municipal.msmp.data.local.entity.SupplierDocumentEntity
 import com.municipal.msmp.data.local.entity.SupplierEntity
 import com.municipal.msmp.data.local.entity.SupplierQuotationEntity
+import com.municipal.msmp.data.local.entity.SystemSettingEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
 import com.municipal.msmp.data.local.entity.UserEntity
 import com.municipal.msmp.data.local.entity.UserRoleEntity
+import com.municipal.msmp.data.local.entity.UserRoleHistoryEntity
 import com.municipal.msmp.data.local.entity.UserSessionEntity
 import com.municipal.msmp.data.local.entity.VehicleAssignmentEntity
 import com.municipal.msmp.data.local.entity.VehicleDocumentEntity
@@ -192,6 +219,8 @@ import com.municipal.msmp.data.local.entity.VehicleMaintenanceEntity
 import com.municipal.msmp.data.local.entity.VehicleServiceEntity
 import com.municipal.msmp.data.local.entity.VehicleStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.VehicleTripEntity
+import com.municipal.msmp.data.local.entity.WorkShiftEntity
+import com.municipal.msmp.data.local.entity.WorkforceAvailabilityEntity
 
 /**
  * Central Room database for the Municipal Service Management Platform (MSMP).
@@ -345,7 +374,33 @@ import com.municipal.msmp.data.local.entity.VehicleTripEntity
         PurchaseOrderItemEntity::class,
         GoodsReceiptEntity::class,
         GoodsReceiptItemEntity::class,
-        ProcurementStatusHistoryEntity::class
+        ProcurementStatusHistoryEntity::class,
+        ComplianceRequirementEntity::class,
+        ComplianceEvidenceEntity::class,
+        ComplianceReviewEntity::class,
+        RiskEntity::class,
+        RiskMitigationEntity::class,
+        RiskReviewEntity::class,
+        CorrectiveActionEntity::class,
+        PerformanceIndicatorEntity::class,
+        PerformanceTargetEntity::class,
+        PerformanceResultEntity::class,
+        PerformanceEvidenceEntity::class,
+        WorkShiftEntity::class,
+        ShiftAssignmentEntity::class,
+        EmployeeAttendanceEntity::class,
+        WorkforceAvailabilityEntity::class,
+        FieldTaskEntity::class,
+        FieldTaskAssignmentEntity::class,
+        FieldTaskUpdateEntity::class,
+        FieldTaskEvidenceEntity::class,
+        FieldTaskStatusHistoryEntity::class,
+        AuditLogEntity::class,
+        SecurityEventEntity::class,
+        RolePermissionEntity::class,
+        UserRoleHistoryEntity::class,
+        AccountStatusHistoryEntity::class,
+        SystemSettingEntity::class
     ],
     version = MsmpDatabase.DATABASE_VERSION,
     exportSchema = true
@@ -401,9 +456,12 @@ abstract class MsmpDatabase : RoomDatabase() {
     abstract fun inventoryDao(): InventoryDao
     abstract fun projectDao(): ProjectDao
     abstract fun procurementDao(): ProcurementDao
+    abstract fun complianceRiskPerformanceDao(): ComplianceRiskPerformanceDao
+    abstract fun workforceSchedulingDao(): WorkforceSchedulingDao
+    abstract fun systemAdminDao(): SystemAdminDao
 
     companion object {
-        const val DATABASE_VERSION = 15
+        const val DATABASE_VERSION = 18
         private const val DATABASE_NAME = "msmp_platform.db"
 
         @Volatile
@@ -4158,6 +4216,745 @@ object MsmpDatabaseMigrations {
         }
     }
 
+    val MIGRATION_15_16 = object : Migration(15, 16) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `compliance_requirements` (
+                    `requirementId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `requirement_code` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `policy_reference` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `responsible_department_id` INTEGER NOT NULL,
+                    `responsible_user_id` INTEGER,
+                    `due_date_epoch_day` INTEGER NOT NULL,
+                    `evidence_requirements` TEXT NOT NULL,
+                    `status` TEXT NOT NULL DEFAULT 'OPEN',
+                    `last_reviewed_at_epoch_millis` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`responsible_department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`responsible_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_compliance_requirements_requirement_code` ON `compliance_requirements` (`requirement_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_requirements_responsible_department_id` ON `compliance_requirements` (`responsible_department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_requirements_responsible_user_id` ON `compliance_requirements` (`responsible_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_requirements_created_by_user_id` ON `compliance_requirements` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_requirements_status` ON `compliance_requirements` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_requirements_due_date_epoch_day` ON `compliance_requirements` (`due_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `compliance_evidence` (
+                    `evidenceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `requirement_id` INTEGER NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `relative_storage_path` TEXT NOT NULL,
+                    `mime_type` TEXT NOT NULL,
+                    `file_size_bytes` INTEGER NOT NULL,
+                    `evidence_status` TEXT NOT NULL DEFAULT 'PENDING_REVIEW',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `uploaded_by_user_id` INTEGER NOT NULL,
+                    `uploaded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`requirement_id`) REFERENCES `compliance_requirements`(`requirementId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`uploaded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_evidence_requirement_id` ON `compliance_evidence` (`requirement_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_evidence_uploaded_by_user_id` ON `compliance_evidence` (`uploaded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_evidence_evidence_status` ON `compliance_evidence` (`evidence_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `compliance_reviews` (
+                    `reviewId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `requirement_id` INTEGER NOT NULL,
+                    `evidence_id` INTEGER,
+                    `reviewer_user_id` INTEGER NOT NULL,
+                    `reviewer_role_code` TEXT NOT NULL,
+                    `decision` TEXT NOT NULL,
+                    `previous_requirement_status` TEXT NOT NULL,
+                    `resulting_requirement_status` TEXT NOT NULL,
+                    `review_notes` TEXT NOT NULL,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `reviewed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`requirement_id`) REFERENCES `compliance_requirements`(`requirementId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`evidence_id`) REFERENCES `compliance_evidence`(`evidenceId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`reviewer_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_reviews_requirement_id` ON `compliance_reviews` (`requirement_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_reviews_evidence_id` ON `compliance_reviews` (`evidence_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_reviews_reviewer_user_id` ON `compliance_reviews` (`reviewer_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_compliance_reviews_reviewed_at_epoch_millis` ON `compliance_reviews` (`reviewed_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `risks` (
+                    `riskId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `risk_code` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `likelihood` INTEGER NOT NULL,
+                    `impact` INTEGER NOT NULL,
+                    `scoring_method` TEXT NOT NULL,
+                    `score_value` INTEGER NOT NULL,
+                    `rating` TEXT NOT NULL,
+                    `calculation_explanation` TEXT NOT NULL,
+                    `responsible_department_id` INTEGER NOT NULL,
+                    `owner_user_id` INTEGER,
+                    `mitigation_summary` TEXT NOT NULL,
+                    `review_date_epoch_day` INTEGER NOT NULL,
+                    `status` TEXT NOT NULL DEFAULT 'OPEN',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`responsible_department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`owner_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_risks_risk_code` ON `risks` (`risk_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risks_responsible_department_id` ON `risks` (`responsible_department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risks_owner_user_id` ON `risks` (`owner_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risks_created_by_user_id` ON `risks` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risks_rating` ON `risks` (`rating`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risks_status` ON `risks` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risks_review_date_epoch_day` ON `risks` (`review_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `risk_mitigations` (
+                    `mitigationId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `risk_id` INTEGER NOT NULL,
+                    `control_title` TEXT NOT NULL,
+                    `action_plan` TEXT NOT NULL,
+                    `owner_user_id` INTEGER,
+                    `target_date_epoch_day` INTEGER NOT NULL,
+                    `mitigation_status` TEXT NOT NULL DEFAULT 'PLANNED',
+                    `effectiveness_note` TEXT,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`risk_id`) REFERENCES `risks`(`riskId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`owner_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risk_mitigations_risk_id` ON `risk_mitigations` (`risk_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risk_mitigations_owner_user_id` ON `risk_mitigations` (`owner_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risk_mitigations_mitigation_status` ON `risk_mitigations` (`mitigation_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `risk_reviews` (
+                    `riskReviewId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `risk_id` INTEGER NOT NULL,
+                    `reviewer_user_id` INTEGER NOT NULL,
+                    `reviewer_role_code` TEXT NOT NULL,
+                    `previous_rating` TEXT NOT NULL,
+                    `new_rating` TEXT NOT NULL,
+                    `assessed_likelihood` INTEGER NOT NULL,
+                    `assessed_impact` INTEGER NOT NULL,
+                    `assessed_score` INTEGER NOT NULL,
+                    `scoring_method` TEXT NOT NULL,
+                    `resulting_status` TEXT NOT NULL,
+                    `review_notes` TEXT NOT NULL,
+                    `next_review_date_epoch_day` INTEGER NOT NULL,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `reviewed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`risk_id`) REFERENCES `risks`(`riskId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`reviewer_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risk_reviews_risk_id` ON `risk_reviews` (`risk_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risk_reviews_reviewer_user_id` ON `risk_reviews` (`reviewer_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_risk_reviews_reviewed_at_epoch_millis` ON `risk_reviews` (`reviewed_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `corrective_actions` (
+                    `actionId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `action_code` TEXT NOT NULL,
+                    `compliance_requirement_id` INTEGER,
+                    `risk_id` INTEGER,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `responsible_department_id` INTEGER NOT NULL,
+                    `assigned_employee_user_id` INTEGER,
+                    `due_date_epoch_day` INTEGER NOT NULL,
+                    `progress_percentage` INTEGER NOT NULL DEFAULT 0,
+                    `progress_notes` TEXT NOT NULL DEFAULT '',
+                    `status` TEXT NOT NULL DEFAULT 'OPEN',
+                    `evidence_title` TEXT,
+                    `evidence_file_name` TEXT,
+                    `evidence_relative_path` TEXT,
+                    `evidence_mime_type` TEXT,
+                    `evidence_size_bytes` INTEGER,
+                    `evidence_uploaded_by_user_id` INTEGER,
+                    `evidence_uploaded_at_epoch_millis` INTEGER,
+                    `evidence_review_decision` TEXT,
+                    `evidence_review_notes` TEXT,
+                    `evidence_reviewed_by_user_id` INTEGER,
+                    `evidence_reviewed_at_epoch_millis` INTEGER,
+                    `closure_notes` TEXT,
+                    `closed_by_user_id` INTEGER,
+                    `closed_at_epoch_millis` INTEGER,
+                    `action_history_log` TEXT NOT NULL DEFAULT '',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER NOT NULL,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`compliance_requirement_id`) REFERENCES `compliance_requirements`(`requirementId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`risk_id`) REFERENCES `risks`(`riskId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`responsible_department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_employee_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`evidence_uploaded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`evidence_reviewed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`closed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_corrective_actions_action_code` ON `corrective_actions` (`action_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_compliance_requirement_id` ON `corrective_actions` (`compliance_requirement_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_risk_id` ON `corrective_actions` (`risk_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_responsible_department_id` ON `corrective_actions` (`responsible_department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_assigned_employee_user_id` ON `corrective_actions` (`assigned_employee_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_created_by_user_id` ON `corrective_actions` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_evidence_uploaded_by_user_id` ON `corrective_actions` (`evidence_uploaded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_evidence_reviewed_by_user_id` ON `corrective_actions` (`evidence_reviewed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_closed_by_user_id` ON `corrective_actions` (`closed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_status` ON `corrective_actions` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_corrective_actions_due_date_epoch_day` ON `corrective_actions` (`due_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `performance_indicators` (
+                    `indicatorId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `indicator_code` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `responsible_department_id` INTEGER NOT NULL,
+                    `owner_user_id` INTEGER,
+                    `unit_of_measurement` TEXT NOT NULL,
+                    `direction` TEXT NOT NULL DEFAULT 'HIGHER_IS_BETTER',
+                    `reporting_frequency` TEXT NOT NULL DEFAULT 'QUARTERLY',
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`responsible_department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`owner_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_performance_indicators_indicator_code` ON `performance_indicators` (`indicator_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_indicators_responsible_department_id` ON `performance_indicators` (`responsible_department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_indicators_owner_user_id` ON `performance_indicators` (`owner_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_indicators_is_active` ON `performance_indicators` (`is_active`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `performance_targets` (
+                    `targetId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `indicator_id` INTEGER NOT NULL,
+                    `reporting_period` TEXT NOT NULL,
+                    `target_value` REAL NOT NULL,
+                    `warning_threshold_value` REAL NOT NULL,
+                    `period_start_epoch_day` INTEGER NOT NULL,
+                    `period_end_epoch_day` INTEGER NOT NULL,
+                    `target_rationale` TEXT NOT NULL DEFAULT '',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `set_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`indicator_id`) REFERENCES `performance_indicators`(`indicatorId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`set_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_performance_targets_indicator_id_reporting_period` ON `performance_targets` (`indicator_id`, `reporting_period`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_targets_indicator_id` ON `performance_targets` (`indicator_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_targets_set_by_user_id` ON `performance_targets` (`set_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_targets_reporting_period` ON `performance_targets` (`reporting_period`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `performance_results` (
+                    `resultId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `indicator_id` INTEGER NOT NULL,
+                    `target_id` INTEGER,
+                    `reporting_period` TEXT NOT NULL,
+                    `actual_value` REAL NOT NULL,
+                    `data_classification` TEXT NOT NULL DEFAULT 'ACTUAL_VERIFIED',
+                    `performance_status` TEXT NOT NULL DEFAULT 'ON_TRACK',
+                    `calculation_note` TEXT NOT NULL DEFAULT '',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `recorded_by_user_id` INTEGER NOT NULL,
+                    `recorded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`indicator_id`) REFERENCES `performance_indicators`(`indicatorId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`target_id`) REFERENCES `performance_targets`(`targetId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`recorded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_results_indicator_id` ON `performance_results` (`indicator_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_results_target_id` ON `performance_results` (`target_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_results_recorded_by_user_id` ON `performance_results` (`recorded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_results_reporting_period` ON `performance_results` (`reporting_period`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_results_data_classification` ON `performance_results` (`data_classification`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_results_performance_status` ON `performance_results` (`performance_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `performance_evidence` (
+                    `evidenceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `result_id` INTEGER NOT NULL,
+                    `indicator_id` INTEGER NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `relative_storage_path` TEXT NOT NULL,
+                    `mime_type` TEXT NOT NULL,
+                    `file_size_bytes` INTEGER NOT NULL,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `uploaded_by_user_id` INTEGER NOT NULL,
+                    `uploaded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`result_id`) REFERENCES `performance_results`(`resultId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`indicator_id`) REFERENCES `performance_indicators`(`indicatorId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`uploaded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_evidence_result_id` ON `performance_evidence` (`result_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_evidence_indicator_id` ON `performance_evidence` (`indicator_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_performance_evidence_uploaded_by_user_id` ON `performance_evidence` (`uploaded_by_user_id`)")
+        }
+    }
+
+    val MIGRATION_16_17: Migration = object : Migration(16, 17) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `work_shifts` (
+                    `shiftId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `shift_code` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `department_id` INTEGER NOT NULL,
+                    `location_name` TEXT NOT NULL,
+                    `shift_date_epoch_day` INTEGER NOT NULL,
+                    `start_minutes_of_day` INTEGER NOT NULL,
+                    `end_minutes_of_day` INTEGER NOT NULL,
+                    `shift_status` TEXT NOT NULL DEFAULT 'SCHEDULED',
+                    `supervisor_user_id` INTEGER,
+                    `notes` TEXT NOT NULL DEFAULT '',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER NOT NULL,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`supervisor_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_work_shifts_shift_code` ON `work_shifts` (`shift_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_shifts_department_id` ON `work_shifts` (`department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_shifts_supervisor_user_id` ON `work_shifts` (`supervisor_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_shifts_created_by_user_id` ON `work_shifts` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_shifts_shift_date_epoch_day` ON `work_shifts` (`shift_date_epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_work_shifts_shift_status` ON `work_shifts` (`shift_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `shift_assignments` (
+                    `shiftAssignmentId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `shift_id` INTEGER NOT NULL,
+                    `employee_user_id` INTEGER NOT NULL,
+                    `assigned_role_label` TEXT NOT NULL DEFAULT 'CREW_MEMBER',
+                    `assignment_status` TEXT NOT NULL DEFAULT 'SCHEDULED',
+                    `acknowledged_at_epoch_millis` INTEGER,
+                    `notes` TEXT NOT NULL DEFAULT '',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `assigned_by_user_id` INTEGER NOT NULL,
+                    `assigned_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`shift_id`) REFERENCES `work_shifts`(`shiftId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`employee_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_shift_assignments_shift_id` ON `shift_assignments` (`shift_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_shift_assignments_employee_user_id` ON `shift_assignments` (`employee_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_shift_assignments_assigned_by_user_id` ON `shift_assignments` (`assigned_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_shift_assignments_assignment_status` ON `shift_assignments` (`assignment_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `employee_attendance` (
+                    `attendanceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `employee_user_id` INTEGER NOT NULL,
+                    `shift_id` INTEGER,
+                    `attendance_date_epoch_day` INTEGER NOT NULL,
+                    `clock_in_epoch_millis` INTEGER,
+                    `clock_out_epoch_millis` INTEGER,
+                    `attendance_status` TEXT NOT NULL,
+                    `reason_note` TEXT NOT NULL DEFAULT '',
+                    `is_local_prototype_record` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `recorded_by_user_id` INTEGER NOT NULL,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`employee_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`shift_id`) REFERENCES `work_shifts`(`shiftId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`recorded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_employee_attendance_employee_user_id` ON `employee_attendance` (`employee_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_employee_attendance_shift_id` ON `employee_attendance` (`shift_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_employee_attendance_recorded_by_user_id` ON `employee_attendance` (`recorded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_employee_attendance_attendance_date_epoch_day` ON `employee_attendance` (`attendance_date_epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_employee_attendance_attendance_status` ON `employee_attendance` (`attendance_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `workforce_availability` (
+                    `availabilityId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `employee_user_id` INTEGER NOT NULL,
+                    `department_id` INTEGER,
+                    `start_date_epoch_day` INTEGER NOT NULL,
+                    `end_date_epoch_day` INTEGER NOT NULL,
+                    `availability_type` TEXT NOT NULL,
+                    `approval_status` TEXT NOT NULL DEFAULT 'PENDING',
+                    `reason` TEXT NOT NULL,
+                    `approved_by_user_id` INTEGER,
+                    `approved_at_epoch_millis` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER NOT NULL,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`employee_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`approved_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workforce_availability_employee_user_id` ON `workforce_availability` (`employee_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workforce_availability_department_id` ON `workforce_availability` (`department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workforce_availability_approved_by_user_id` ON `workforce_availability` (`approved_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workforce_availability_created_by_user_id` ON `workforce_availability` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workforce_availability_approval_status` ON `workforce_availability` (`approval_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workforce_availability_start_date_epoch_day` ON `workforce_availability` (`start_date_epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_workforce_availability_end_date_epoch_day` ON `workforce_availability` (`end_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `field_tasks` (
+                    `taskId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `task_reference` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `department_id` INTEGER NOT NULL,
+                    `location_description` TEXT NOT NULL,
+                    `latitude` REAL,
+                    `longitude` REAL,
+                    `priority` TEXT NOT NULL DEFAULT 'MEDIUM',
+                    `due_date_epoch_day` INTEGER NOT NULL,
+                    `task_category` TEXT NOT NULL DEFAULT 'FIELD_INSPECTION',
+                    `linked_maintenance_request_id` INTEGER,
+                    `required_team_label` TEXT NOT NULL DEFAULT '',
+                    `task_status` TEXT NOT NULL DEFAULT 'UNASSIGNED',
+                    `completion_summary` TEXT,
+                    `materials_used_summary` TEXT,
+                    `supervisor_review_notes` TEXT,
+                    `reviewed_by_user_id` INTEGER,
+                    `reviewed_at_epoch_millis` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER NOT NULL,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`linked_maintenance_request_id`) REFERENCES `maintenance_requests`(`requestId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`reviewed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_field_tasks_task_reference` ON `field_tasks` (`task_reference`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_tasks_department_id` ON `field_tasks` (`department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_tasks_linked_maintenance_request_id` ON `field_tasks` (`linked_maintenance_request_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_tasks_reviewed_by_user_id` ON `field_tasks` (`reviewed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_tasks_created_by_user_id` ON `field_tasks` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_tasks_task_status` ON `field_tasks` (`task_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_tasks_priority` ON `field_tasks` (`priority`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_tasks_due_date_epoch_day` ON `field_tasks` (`due_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `field_task_assignments` (
+                    `taskAssignmentId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `task_id` INTEGER NOT NULL,
+                    `employee_user_id` INTEGER NOT NULL,
+                    `team_name` TEXT NOT NULL DEFAULT '',
+                    `assignment_role` TEXT NOT NULL DEFAULT 'LEAD',
+                    `assignment_status` TEXT NOT NULL DEFAULT 'ACTIVE',
+                    `acknowledged_at_epoch_millis` INTEGER,
+                    `reassignment_reason` TEXT,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `assigned_by_user_id` INTEGER NOT NULL,
+                    `assigned_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`task_id`) REFERENCES `field_tasks`(`taskId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`employee_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_assignments_task_id` ON `field_task_assignments` (`task_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_assignments_employee_user_id` ON `field_task_assignments` (`employee_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_assignments_assigned_by_user_id` ON `field_task_assignments` (`assigned_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_assignments_is_active` ON `field_task_assignments` (`is_active`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `field_task_updates` (
+                    `taskUpdateId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `task_id` INTEGER NOT NULL,
+                    `updated_by_user_id` INTEGER NOT NULL,
+                    `update_type` TEXT NOT NULL,
+                    `progress_percentage` INTEGER NOT NULL DEFAULT 0,
+                    `progress_note` TEXT NOT NULL,
+                    `materials_used_summary` TEXT NOT NULL DEFAULT '',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`task_id`) REFERENCES `field_tasks`(`taskId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`updated_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_updates_task_id` ON `field_task_updates` (`task_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_updates_updated_by_user_id` ON `field_task_updates` (`updated_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_updates_created_at_epoch_millis` ON `field_task_updates` (`created_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `field_task_evidence` (
+                    `taskEvidenceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `task_id` INTEGER NOT NULL,
+                    `evidence_type` TEXT NOT NULL,
+                    `caption` TEXT NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `relative_storage_path` TEXT NOT NULL,
+                    `mime_type` TEXT NOT NULL,
+                    `file_size_bytes` INTEGER NOT NULL,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `uploaded_by_user_id` INTEGER NOT NULL,
+                    `uploaded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`task_id`) REFERENCES `field_tasks`(`taskId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`uploaded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_evidence_task_id` ON `field_task_evidence` (`task_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_evidence_uploaded_by_user_id` ON `field_task_evidence` (`uploaded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_evidence_evidence_type` ON `field_task_evidence` (`evidence_type`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `field_task_status_history` (
+                    `historyId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `task_id` INTEGER NOT NULL,
+                    `previous_status` TEXT NOT NULL,
+                    `new_status` TEXT NOT NULL,
+                    `changed_by_user_id` INTEGER NOT NULL,
+                    `actor_role_code` TEXT NOT NULL,
+                    `change_notes` TEXT NOT NULL,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `changed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`task_id`) REFERENCES `field_tasks`(`taskId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`changed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_status_history_task_id` ON `field_task_status_history` (`task_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_status_history_changed_by_user_id` ON `field_task_status_history` (`changed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_field_task_status_history_changed_at_epoch_millis` ON `field_task_status_history` (`changed_at_epoch_millis`)")
+        }
+    }
+
+    val MIGRATION_17_18 = object : Migration(17, 18) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `audit_logs` (
+                    `auditLogId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `actor_user_id` INTEGER,
+                    `actor_name` TEXT NOT NULL,
+                    `actor_email` TEXT NOT NULL,
+                    `actor_role_code` TEXT NOT NULL,
+                    `action_type` TEXT NOT NULL,
+                    `module_code` TEXT NOT NULL,
+                    `record_reference` TEXT NOT NULL,
+                    `target_user_id` INTEGER,
+                    `summary` TEXT NOT NULL,
+                    `details` TEXT NOT NULL,
+                    `is_immutable_record` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`actor_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`target_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_actor_user_id` ON `audit_logs` (`actor_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_target_user_id` ON `audit_logs` (`target_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_action_type` ON `audit_logs` (`action_type`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_module_code` ON `audit_logs` (`module_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_record_reference` ON `audit_logs` (`record_reference`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_audit_logs_created_at_epoch_millis` ON `audit_logs` (`created_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `security_events` (
+                    `securityEventId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `event_type` TEXT NOT NULL,
+                    `severity` TEXT NOT NULL,
+                    `actor_user_id` INTEGER,
+                    `actor_identifier` TEXT NOT NULL,
+                    `actor_role_code` TEXT NOT NULL,
+                    `module_code` TEXT NOT NULL,
+                    `record_reference` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `resolution_status` TEXT NOT NULL DEFAULT 'OPEN',
+                    `reviewed_by_user_id` INTEGER,
+                    `review_notes` TEXT,
+                    `reviewed_at_epoch_millis` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`actor_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`reviewed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_security_events_actor_user_id` ON `security_events` (`actor_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_security_events_reviewed_by_user_id` ON `security_events` (`reviewed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_security_events_event_type` ON `security_events` (`event_type`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_security_events_severity` ON `security_events` (`severity`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_security_events_module_code` ON `security_events` (`module_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_security_events_resolution_status` ON `security_events` (`resolution_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_security_events_created_at_epoch_millis` ON `security_events` (`created_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `role_permissions` (
+                    `role_id` INTEGER NOT NULL,
+                    `permission_id` INTEGER NOT NULL,
+                    `is_granted` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `updated_by_user_id` INTEGER,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    PRIMARY KEY(`role_id`, `permission_id`),
+                    FOREIGN KEY(`role_id`) REFERENCES `roles`(`roleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`permission_id`) REFERENCES `permissions`(`permissionId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`updated_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_role_permissions_role_id` ON `role_permissions` (`role_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_role_permissions_permission_id` ON `role_permissions` (`permission_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_role_permissions_updated_by_user_id` ON `role_permissions` (`updated_by_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `user_role_history` (
+                    `roleHistoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `user_id` INTEGER NOT NULL,
+                    `role_id` INTEGER NOT NULL,
+                    `role_code` TEXT NOT NULL,
+                    `change_action` TEXT NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `changed_by_user_id` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `changed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`role_id`) REFERENCES `roles`(`roleId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`changed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_user_role_history_user_id` ON `user_role_history` (`user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_user_role_history_role_id` ON `user_role_history` (`role_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_user_role_history_changed_by_user_id` ON `user_role_history` (`changed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_user_role_history_change_action` ON `user_role_history` (`change_action`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_user_role_history_changed_at_epoch_millis` ON `user_role_history` (`changed_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `account_status_history` (
+                    `statusHistoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `user_id` INTEGER NOT NULL,
+                    `previous_status` TEXT NOT NULL,
+                    `new_status` TEXT NOT NULL,
+                    `previous_is_active` INTEGER NOT NULL,
+                    `new_is_active` INTEGER NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `changed_by_user_id` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `changed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`changed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_account_status_history_user_id` ON `account_status_history` (`user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_account_status_history_changed_by_user_id` ON `account_status_history` (`changed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_account_status_history_changed_at_epoch_millis` ON `account_status_history` (`changed_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `system_settings` (
+                    `settingId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `setting_key` TEXT NOT NULL,
+                    `setting_category` TEXT NOT NULL,
+                    `setting_label` TEXT NOT NULL,
+                    `setting_value` TEXT NOT NULL,
+                    `value_type` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `is_sensitive` INTEGER NOT NULL DEFAULT 0,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `updated_by_user_id` INTEGER,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`updated_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_system_settings_setting_key` ON `system_settings` (`setting_key`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_system_settings_setting_category` ON `system_settings` (`setting_category`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_system_settings_updated_by_user_id` ON `system_settings` (`updated_by_user_id`)")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -4172,6 +4969,9 @@ object MsmpDatabaseMigrations {
         MIGRATION_11_12,
         MIGRATION_12_13,
         MIGRATION_13_14,
-        MIGRATION_14_15
+        MIGRATION_14_15,
+        MIGRATION_15_16,
+        MIGRATION_16_17,
+        MIGRATION_17_18
     )
 }

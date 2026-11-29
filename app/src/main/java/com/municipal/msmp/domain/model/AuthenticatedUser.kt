@@ -17,4 +17,13 @@ data class AuthenticatedUser(
     val createdAtEpochMillis: Long,
     val sessionToken: String? = null,
     val isDemonstrationSession: Boolean = true
-)
+) {
+    val primaryRoleCode: String
+        get() = primaryRole.roleCode
+
+    val roleCodes: List<String>
+        get() = roles.map { it.roleCode }
+
+    fun hasRole(role: UserRoleType): Boolean =
+        roles.contains(role) || primaryRole == role
+}

@@ -15,6 +15,7 @@ import androidx.navigation.navArgument
 import com.municipal.msmp.di.AppContainer
 import com.municipal.msmp.domain.model.AppealSourceModule
 import com.municipal.msmp.domain.model.DocumentCategoryCode
+import com.municipal.msmp.domain.model.IntegratedMaintenanceJobItem
 import com.municipal.msmp.domain.model.UserRoleType
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementScreen
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementViewModel
@@ -56,6 +57,22 @@ import com.municipal.msmp.presentation.screens.complaints.SubmitAppealScreen
 import com.municipal.msmp.presentation.screens.complaints.SubmitAppealViewModel
 import com.municipal.msmp.presentation.screens.complaints.SubmitComplaintScreen
 import com.municipal.msmp.presentation.screens.complaints.SubmitComplaintViewModel
+import com.municipal.msmp.presentation.screens.compliance.ComplianceDashboardScreen
+import com.municipal.msmp.presentation.screens.compliance.ComplianceDashboardViewModel
+import com.municipal.msmp.presentation.screens.compliance.ComplianceRegisterScreen
+import com.municipal.msmp.presentation.screens.compliance.ComplianceRegisterViewModel
+import com.municipal.msmp.presentation.screens.compliance.ComplianceReportsScreen
+import com.municipal.msmp.presentation.screens.compliance.ComplianceReportsViewModel
+import com.municipal.msmp.presentation.screens.compliance.ComplianceRequirementDetailScreen
+import com.municipal.msmp.presentation.screens.compliance.ComplianceRequirementDetailViewModel
+import com.municipal.msmp.presentation.screens.compliance.CorrectiveActionsScreen
+import com.municipal.msmp.presentation.screens.compliance.CorrectiveActionsViewModel
+import com.municipal.msmp.presentation.screens.compliance.PerformanceManagementScreen
+import com.municipal.msmp.presentation.screens.compliance.PerformanceManagementViewModel
+import com.municipal.msmp.presentation.screens.compliance.RiskDetailScreen
+import com.municipal.msmp.presentation.screens.compliance.RiskDetailViewModel
+import com.municipal.msmp.presentation.screens.compliance.RiskRegisterScreen
+import com.municipal.msmp.presentation.screens.compliance.RiskRegisterViewModel
 import com.municipal.msmp.presentation.screens.documents.DocumentCentreScreen
 import com.municipal.msmp.presentation.screens.documents.DocumentCentreViewModel
 import com.municipal.msmp.presentation.screens.documents.DocumentDetailScreen
@@ -188,7 +205,6 @@ import com.municipal.msmp.presentation.screens.organisation.EmployeeDirectoryScr
 import com.municipal.msmp.presentation.screens.organisation.EmployeeDirectoryViewModel
 import com.municipal.msmp.presentation.screens.organisation.OrganisationHierarchyScreen
 import com.municipal.msmp.presentation.screens.organisation.OrganisationHierarchyViewModel
-import com.municipal.msmp.presentation.screens.placeholder.PlaceholderScreen
 import com.municipal.msmp.presentation.screens.procurement.ProcurementDashboardScreen
 import com.municipal.msmp.presentation.screens.procurement.ProcurementDashboardViewModel
 import com.municipal.msmp.presentation.screens.procurement.ProcurementRequestDetailScreen
@@ -232,49 +248,32 @@ import com.municipal.msmp.presentation.screens.registration.RegistrationScreen
 import com.municipal.msmp.presentation.screens.registration.RegistrationViewModel
 import com.municipal.msmp.presentation.screens.splash.SplashScreen
 import com.municipal.msmp.presentation.screens.splash.SplashViewModel
+import com.municipal.msmp.presentation.screens.sysadmin.AuditAndSecurityLogScreen
+import com.municipal.msmp.presentation.screens.sysadmin.AuditAndSecurityLogViewModel
+import com.municipal.msmp.presentation.screens.sysadmin.AuditDashboardScreen
+import com.municipal.msmp.presentation.screens.sysadmin.SecurityReviewAndBackupScreen
+import com.municipal.msmp.presentation.screens.sysadmin.SecurityReviewAndBackupViewModel
+import com.municipal.msmp.presentation.screens.sysadmin.SystemAdminDashboardScreen
+import com.municipal.msmp.presentation.screens.sysadmin.SystemAdminDashboardViewModel
+import com.municipal.msmp.presentation.screens.sysadmin.SystemConfigurationScreen
+import com.municipal.msmp.presentation.screens.sysadmin.SystemConfigurationViewModel
+import com.municipal.msmp.presentation.screens.sysadmin.UserManagementScreen
+import com.municipal.msmp.presentation.screens.sysadmin.UserManagementViewModel
+import com.municipal.msmp.presentation.screens.sysadmin.UserSecurityDetailScreen
+import com.municipal.msmp.presentation.screens.sysadmin.UserSecurityDetailViewModel
 import com.municipal.msmp.presentation.screens.welcome.WelcomeScreen
 import com.municipal.msmp.presentation.screens.welcome.WelcomeViewModel
+import com.municipal.msmp.presentation.screens.workforce.AttendanceAndLeaveScreen
+import com.municipal.msmp.presentation.screens.workforce.AttendanceAndLeaveViewModel
+import com.municipal.msmp.presentation.screens.workforce.FieldTaskDetailScreen
+import com.municipal.msmp.presentation.screens.workforce.FieldTaskDetailViewModel
+import com.municipal.msmp.presentation.screens.workforce.FieldTasksScreen
+import com.municipal.msmp.presentation.screens.workforce.FieldTasksViewModel
+import com.municipal.msmp.presentation.screens.workforce.ShiftSchedulingScreen
+import com.municipal.msmp.presentation.screens.workforce.ShiftSchedulingViewModel
+import com.municipal.msmp.presentation.screens.workforce.WorkforceDashboardScreen
+import com.municipal.msmp.presentation.screens.workforce.WorkforceDashboardViewModel
 import kotlinx.coroutines.launch
-
-private data class RoleDashboardConfig(
-    val destination: MsmpDestination,
-    val title: String,
-    val subtitle: String,
-    val summary: String,
-    val plannedCapabilities: List<String>
-)
-
-private val OTHER_ROLE_DASHBOARDS = listOf(
-    RoleDashboardConfig(
-        destination = MsmpDestination.ComplianceDashboard,
-        title = "Compliance Dashboard",
-        subtitle = "Regulatory Compliance, Risk & Performance",
-        summary = "Compliance officer workspace for tracking municipal statutory obligations, risk registers, and departmental performance metrics.",
-        plannedCapabilities = listOf(
-            "Module 14: Municipal Compliance, Risk & Performance Management"
-        )
-    ),
-    RoleDashboardConfig(
-        destination = MsmpDestination.AuditDashboard,
-        title = "Audit Dashboard",
-        subtitle = "Independent Municipal Audit & Assurance",
-        summary = "Auditor workspace for reviewing immutable audit trails, control testing evidence, and assurance findings across modules.",
-        plannedCapabilities = listOf(
-            "Module 8: Audit Log Inspection & Security Verification",
-            "Module 14: Assurance & Risk Findings"
-        )
-    ),
-    RoleDashboardConfig(
-        destination = MsmpDestination.SystemAdministrationDashboard,
-        title = "System Administration Dashboard",
-        subtitle = "Technical Identity, Security & Platform Configuration",
-        summary = "Technical system administration console scoped to identity configuration, security policies, and system health—separate from financial or operational business approvals.",
-        plannedCapabilities = listOf(
-            "Module 1: Technical Identity & Role Provisioning",
-            "Module 8: System Administration, Security & Audit Configuration"
-        )
-    )
-)
 
 @Composable
 fun MsmpNavHost(
@@ -327,6 +326,32 @@ fun MsmpNavHost(
     }
     val handleOpenProcurementPayables: () -> Unit = {
         navController.navigate(MsmpDestination.purchaseOrdersRoute(financeOnly = true)) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenComplianceRiskPerformance: () -> Unit = {
+        navController.navigate(MsmpDestination.ComplianceDashboard.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenWorkforceScheduling: () -> Unit = {
+        navController.navigate(MsmpDestination.WorkforceDashboard.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenIntegratedMaintenanceJob: (IntegratedMaintenanceJobItem) -> Unit = { job ->
+        val role = currentUser?.primaryRoleCode
+        val targetRoute = when {
+            role.equals(UserRoleType.TECHNICIAN.roleCode, ignoreCase = true) ->
+                MsmpDestination.technicianJobDetailRoute(job.requestId)
+            role.equals(UserRoleType.SUPERVISOR.roleCode, ignoreCase = true) &&
+                (job.statusCode == "COMPLETION_SUBMITTED" || job.statusCode == "VERIFICATION_REQUIRED") ->
+                MsmpDestination.supervisorVerificationRoute(job.requestId)
+            role.equals(UserRoleType.SUPERVISOR.roleCode, ignoreCase = true) ->
+                MsmpDestination.supervisorVerificationRoute(job.requestId)
+            else -> MsmpDestination.adminRequestDetailRoute(job.requestId)
+        }
+        navController.navigate(targetRoute) {
             launchSingleTop = true
         }
     }
@@ -814,6 +839,8 @@ fun MsmpNavHost(
                 onOpenInventory = handleOpenInventory,
                 onOpenProjects = handleOpenProjects,
                 onOpenProcurement = handleOpenProcurement,
+                onOpenComplianceRiskPerformance = handleOpenComplianceRiskPerformance,
+                onOpenWorkforceScheduling = handleOpenWorkforceScheduling,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -908,6 +935,7 @@ fun MsmpNavHost(
                 onOpenGisMap = handleOpenGisMap,
                 onOpenAssetRegister = handleOpenAssetRegister,
                 onOpenInventory = handleOpenInventory,
+                onOpenWorkforceScheduling = handleOpenWorkforceScheduling,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -981,6 +1009,7 @@ fun MsmpNavHost(
                 onOpenAssetRegister = handleOpenAssetRegister,
                 onOpenFleet = handleOpenFleet,
                 onOpenInventory = handleOpenInventory,
+                onOpenWorkforceScheduling = handleOpenWorkforceScheduling,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -1741,6 +1770,8 @@ fun MsmpNavHost(
                 onOpenInventory = handleOpenInventory,
                 onOpenProjects = handleOpenProjects,
                 onOpenProcurement = handleOpenProcurement,
+                onOpenComplianceRiskPerformance = handleOpenComplianceRiskPerformance,
+                onOpenWorkforceScheduling = handleOpenWorkforceScheduling,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -3352,42 +3383,466 @@ fun MsmpNavHost(
             )
         }
 
-        OTHER_ROLE_DASHBOARDS.forEach { config ->
-            composable(route = config.destination.route) {
-                val showGovernanceShortcut = config.destination == MsmpDestination.ComplianceDashboard ||
-                    config.destination == MsmpDestination.AuditDashboard
-                PlaceholderScreen(
-                    title = config.title,
-                    subtitle = config.subtitle,
-                    moduleSummary = config.summary,
-                    plannedItems = config.plannedCapabilities,
-                    authenticatedUser = currentUser,
-                    onOpenProfile = {
-                        navController.navigate(MsmpDestination.Profile.route) {
-                            launchSingleTop = true
-                        }
-                    },
-                    onOpenNotifications = handleOpenNotifications,
-                    onOpenDocuments = handleOpenDocuments,
-                    primaryActionLabel = "Sign Out",
-                    onPrimaryAction = handleSignOut,
-                    secondaryActionLabel = if (showGovernanceShortcut) {
-                        "Open Complaints & Appeals Queue"
-                    } else {
-                        null
-                    },
-                    onSecondaryAction = if (showGovernanceShortcut) {
-                        {
-                            navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
-                                launchSingleTop = true
-                            }
-                        }
-                    } else {
-                        null
-                    }
+        // Batch 17: Compliance, Risk and Performance Management
+        composable(route = MsmpDestination.ComplianceDashboard.route) {
+            val complianceDashboardVm: ComplianceDashboardViewModel = viewModel(
+                factory = ComplianceDashboardViewModel.provideFactory(
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager
                 )
-            }
+            )
+            val isPrimaryComplianceDashboard = currentUser?.primaryRoleCode ==
+                UserRoleType.COMPLIANCE_OFFICER.roleCode
+            ComplianceDashboardScreen(
+                viewModel = complianceDashboardVm,
+                onOpenComplianceRegister = {
+                    navController.navigate(MsmpDestination.ComplianceRegister.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRequirementDetail = { reqId ->
+                    navController.navigate(MsmpDestination.complianceRequirementDetailRoute(reqId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRiskRegister = {
+                    navController.navigate(MsmpDestination.RiskRegister.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRiskDetail = { riskId ->
+                    navController.navigate(MsmpDestination.riskDetailRoute(riskId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenCorrectiveActions = {
+                    navController.navigate(MsmpDestination.CorrectiveActions.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPerformanceManagement = {
+                    navController.navigate(MsmpDestination.PerformanceManagement.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenReports = {
+                    navController.navigate(MsmpDestination.ComplianceReports.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenComplaintsQueue = {
+                    navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = if (isPrimaryComplianceDashboard) handleSignOut else null,
+                onNavigateBack = if (!isPrimaryComplianceDashboard) {
+                    { navController.popBackStack() }
+                } else {
+                    null
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.ComplianceRegister.route) {
+            val registerVm: ComplianceRegisterViewModel = viewModel(
+                factory = ComplianceRegisterViewModel.provideFactory(
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ComplianceRegisterScreen(
+                viewModel = registerVm,
+                onOpenRequirementDetail = { reqId ->
+                    navController.navigate(MsmpDestination.complianceRequirementDetailRoute(reqId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ComplianceRequirementDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_COMPLIANCE_REQUIREMENT_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val reqId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_COMPLIANCE_REQUIREMENT_ID) ?: -1L
+            val detailVm: ComplianceRequirementDetailViewModel = viewModel(
+                factory = ComplianceRequirementDetailViewModel.provideFactory(
+                    requirementId = reqId,
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            ComplianceRequirementDetailScreen(
+                viewModel = detailVm,
+                onOpenCorrectiveActions = {
+                    navController.navigate(MsmpDestination.CorrectiveActions.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.RiskRegister.route) {
+            val riskRegVm: RiskRegisterViewModel = viewModel(
+                factory = RiskRegisterViewModel.provideFactory(
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            RiskRegisterScreen(
+                viewModel = riskRegVm,
+                onOpenRiskDetail = { riskId ->
+                    navController.navigate(MsmpDestination.riskDetailRoute(riskId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.RiskDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_RISK_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val riskId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_RISK_ID) ?: -1L
+            val riskDetailVm: RiskDetailViewModel = viewModel(
+                factory = RiskDetailViewModel.provideFactory(
+                    riskId = riskId,
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            RiskDetailScreen(
+                viewModel = riskDetailVm,
+                onOpenCorrectiveActions = {
+                    navController.navigate(MsmpDestination.CorrectiveActions.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.CorrectiveActions.route) {
+            val actionsVm: CorrectiveActionsViewModel = viewModel(
+                factory = CorrectiveActionsViewModel.provideFactory(
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            CorrectiveActionsScreen(
+                viewModel = actionsVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.PerformanceManagement.route) {
+            val perfVm: PerformanceManagementViewModel = viewModel(
+                factory = PerformanceManagementViewModel.provideFactory(
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            PerformanceManagementScreen(
+                viewModel = perfVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.ComplianceReports.route) {
+            val reportsVm: ComplianceReportsViewModel = viewModel(
+                factory = ComplianceReportsViewModel.provideFactory(
+                    repository = appContainer.complianceRiskPerformanceRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ComplianceReportsScreen(
+                viewModel = reportsVm,
+                onOpenRequirementDetail = { reqId ->
+                    navController.navigate(MsmpDestination.complianceRequirementDetailRoute(reqId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRiskDetail = { riskId ->
+                    navController.navigate(MsmpDestination.riskDetailRoute(riskId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.WorkforceDashboard.route) {
+            val workforceDashVm: WorkforceDashboardViewModel = viewModel(
+                factory = WorkforceDashboardViewModel.provideFactory(
+                    repository = appContainer.workforceSchedulingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            WorkforceDashboardScreen(
+                viewModel = workforceDashVm,
+                onOpenShifts = {
+                    navController.navigate(MsmpDestination.ShiftScheduling.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAttendanceAndLeave = {
+                    navController.navigate(MsmpDestination.AttendanceAndLeave.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFieldTasks = {
+                    navController.navigate(MsmpDestination.FieldTasks.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFieldTaskDetail = { taskId ->
+                    navController.navigate(MsmpDestination.fieldTaskDetailRoute(taskId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenIntegratedMaintenanceJob = handleOpenIntegratedMaintenanceJob,
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.ShiftScheduling.route) {
+            val shiftVm: ShiftSchedulingViewModel = viewModel(
+                factory = ShiftSchedulingViewModel.provideFactory(
+                    repository = appContainer.workforceSchedulingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ShiftSchedulingScreen(
+                viewModel = shiftVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.AttendanceAndLeave.route) {
+            val attendanceVm: AttendanceAndLeaveViewModel = viewModel(
+                factory = AttendanceAndLeaveViewModel.provideFactory(
+                    repository = appContainer.workforceSchedulingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            AttendanceAndLeaveScreen(
+                viewModel = attendanceVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.FieldTasks.route) {
+            val tasksVm: FieldTasksViewModel = viewModel(
+                factory = FieldTasksViewModel.provideFactory(
+                    repository = appContainer.workforceSchedulingRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FieldTasksScreen(
+                viewModel = tasksVm,
+                onOpenFieldTaskDetail = { taskId ->
+                    navController.navigate(MsmpDestination.fieldTaskDetailRoute(taskId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenIntegratedMaintenanceJob = handleOpenIntegratedMaintenanceJob,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.FieldTaskDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_FIELD_TASK_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val taskId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_FIELD_TASK_ID) ?: -1L
+            val taskDetailVm: FieldTaskDetailViewModel = viewModel(
+                factory = FieldTaskDetailViewModel.provideFactory(
+                    taskId = taskId,
+                    repository = appContainer.workforceSchedulingRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            FieldTaskDetailScreen(
+                viewModel = taskDetailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.SystemAdministrationDashboard.route) {
+            val sysAdminDashVm: SystemAdminDashboardViewModel = viewModel(
+                factory = SystemAdminDashboardViewModel.provideFactory(
+                    repository = appContainer.systemAdminRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            val isPrimarySysAdmin = currentUser?.primaryRoleCode ==
+                UserRoleType.SYSTEM_ADMINISTRATOR.roleCode
+            SystemAdminDashboardScreen(
+                viewModel = sysAdminDashVm,
+                onOpenUserManagement = {
+                    navController.navigate(MsmpDestination.SystemAdminUsers.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAuditAndSecurityLogs = {
+                    navController.navigate(MsmpDestination.SystemAdminAuditAndSecurity.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSystemConfiguration = {
+                    navController.navigate(MsmpDestination.SystemAdminConfiguration.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSecurityReviewAndBackup = {
+                    navController.navigate(MsmpDestination.SystemAdminSecurityAndBackup.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments,
+                onSignOut = if (isPrimarySysAdmin) handleSignOut else null,
+                onNavigateBack = if (!isPrimarySysAdmin) {
+                    { navController.popBackStack() }
+                } else {
+                    null
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.SystemAdminUsers.route) {
+            val usersVm: UserManagementViewModel = viewModel(
+                factory = UserManagementViewModel.provideFactory(
+                    repository = appContainer.systemAdminRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            UserManagementScreen(
+                viewModel = usersVm,
+                onOpenUserDetail = { userId ->
+                    navController.navigate(MsmpDestination.systemAdminUserDetailRoute(userId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.SystemAdminUserDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_TARGET_USER_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val targetUserId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_TARGET_USER_ID) ?: -1L
+            val detailVm: UserSecurityDetailViewModel = viewModel(
+                factory = UserSecurityDetailViewModel.provideFactory(
+                    targetUserId = targetUserId,
+                    repository = appContainer.systemAdminRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            UserSecurityDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.SystemAdminAuditAndSecurity.route) {
+            val auditVm: AuditAndSecurityLogViewModel = viewModel(
+                factory = AuditAndSecurityLogViewModel.provideFactory(
+                    repository = appContainer.systemAdminRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            AuditAndSecurityLogScreen(
+                viewModel = auditVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.SystemAdminConfiguration.route) {
+            val configVm: SystemConfigurationViewModel = viewModel(
+                factory = SystemConfigurationViewModel.provideFactory(
+                    repository = appContainer.systemAdminRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            SystemConfigurationScreen(
+                viewModel = configVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.SystemAdminSecurityAndBackup.route) {
+            val reviewBackupVm: SecurityReviewAndBackupViewModel = viewModel(
+                factory = SecurityReviewAndBackupViewModel.provideFactory(
+                    repository = appContainer.systemAdminRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            SecurityReviewAndBackupScreen(
+                viewModel = reviewBackupVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.AuditDashboard.route) {
+            val auditDashVm: AuditAndSecurityLogViewModel = viewModel(
+                factory = AuditAndSecurityLogViewModel.provideFactory(
+                    repository = appContainer.systemAdminRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            AuditDashboardScreen(
+                viewModel = auditDashVm,
+                onOpenAuditAndSecurityLogs = {
+                    navController.navigate(MsmpDestination.SystemAdminAuditAndSecurity.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSecurityReview = {
+                    navController.navigate(MsmpDestination.SystemAdminSecurityAndBackup.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenComplianceRiskPerformance = handleOpenComplianceRiskPerformance,
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments,
+                onSignOut = handleSignOut
+            )
         }
     }
 }
+
 

@@ -3,6 +3,7 @@ package com.municipal.msmp.data.repository
 import androidx.room.withTransaction
 import com.municipal.msmp.core.storage.AttachmentStorageManager
 import com.municipal.msmp.core.util.ValidationUtils
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.BookingAvailabilityHoldEntity
@@ -29,6 +30,7 @@ import com.municipal.msmp.data.local.entity.PaymentVerificationEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
 import com.municipal.msmp.data.local.relation.FacilityBookingWithDetails
 import com.municipal.msmp.data.local.relation.FacilityWithDetails
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.BookingAvailabilityHold
 import com.municipal.msmp.domain.model.BookingCancellationRequest
@@ -915,6 +917,21 @@ class FacilityBookingRepositoryImpl(
                     changedAtEpochMillis = now
                 )
             )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = officerUserId,
+                actionType = when (decision) {
+                    BookingReviewDecision.APPROVED -> AuditActionType.BOOKING_APPROVED
+                    BookingReviewDecision.REJECTED -> AuditActionType.BOOKING_REJECTED
+                    else -> AuditActionType.RECORD_UPDATED
+                },
+                moduleCode = "MOD_03_FACILITY_BOOKING",
+                recordReference = booking.bookingReference,
+                summary = "Booking ${booking.bookingReference} review: ${decision.displayName}.",
+                details = historyText,
+                targetUserId = booking.citizenUserId,
+                timestampEpochMillis = now
+            )
         }
 
         FacilityBookingActionResult.Success("Review decision saved (${decision.displayName}).")
@@ -1399,6 +1416,17 @@ class FacilityBookingRepositoryImpl(
                     isCitizenVisible = true,
                     changedAtEpochMillis = now
                 )
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = actingUserId,
+                actionType = AuditActionType.BOOKING_CONFIRMED,
+                moduleCode = "MOD_03_FACILITY_BOOKING",
+                recordReference = booking.bookingReference,
+                summary = "Booking ${booking.bookingReference} confirmed after Finance payment verification.",
+                details = "Confirmed via Finance Officer verification.",
+                targetUserId = booking.citizenUserId,
+                timestampEpochMillis = now
             )
         }
 

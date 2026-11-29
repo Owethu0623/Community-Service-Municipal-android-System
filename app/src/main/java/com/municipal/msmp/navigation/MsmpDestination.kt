@@ -116,6 +116,13 @@ sealed class MsmpDestination(val route: String) {
     data object ProjectFinancials : MsmpDestination("project_financials")
     data object PublicProjects : MsmpDestination("citizen_public_projects")
     data object ComplianceDashboard : MsmpDestination("compliance_dashboard")
+    data object ComplianceRegister : MsmpDestination("compliance_register")
+    data object ComplianceRequirementDetail : MsmpDestination("compliance_requirement_detail/{requirementId}")
+    data object RiskRegister : MsmpDestination("risk_register")
+    data object RiskDetail : MsmpDestination("risk_detail/{riskId}")
+    data object CorrectiveActions : MsmpDestination("corrective_actions")
+    data object PerformanceManagement : MsmpDestination("performance_management")
+    data object ComplianceReports : MsmpDestination("compliance_reports")
     data object AuditDashboard : MsmpDestination("audit_dashboard")
     data object DepartmentManagementDashboard : MsmpDestination("department_management_dashboard")
     data object FleetDashboard : MsmpDestination("fleet_dashboard")
@@ -131,7 +138,17 @@ sealed class MsmpDestination(val route: String) {
     data object InventoryMovements : MsmpDestination("inventory_movements")
     data object InventoryStockRequests : MsmpDestination("inventory_stock_requests")
     data object InventoryProcurementPrep : MsmpDestination("inventory_procurement_prep")
+    data object WorkforceDashboard : MsmpDestination("workforce_dashboard")
+    data object ShiftScheduling : MsmpDestination("workforce_shifts")
+    data object AttendanceAndLeave : MsmpDestination("workforce_attendance_leave")
+    data object FieldTasks : MsmpDestination("workforce_field_tasks")
+    data object FieldTaskDetail : MsmpDestination("workforce_field_task_detail/{taskId}")
     data object SystemAdministrationDashboard : MsmpDestination("system_administration_dashboard")
+    data object SystemAdminUsers : MsmpDestination("sys_admin_users")
+    data object SystemAdminUserDetail : MsmpDestination("sys_admin_user_detail/{targetUserId}")
+    data object SystemAdminAuditAndSecurity : MsmpDestination("sys_admin_audit_security")
+    data object SystemAdminConfiguration : MsmpDestination("sys_admin_configuration")
+    data object SystemAdminSecurityAndBackup : MsmpDestination("sys_admin_security_backup")
 
     companion object {
         const val ARG_CATEGORY_ID = "categoryId"
@@ -166,6 +183,10 @@ sealed class MsmpDestination(val route: String) {
         const val ARG_PROCUREMENT_REQUEST_ID = "procurementRequestId"
         const val ARG_FINANCE_ONLY = "financeOnly"
         const val ARG_PURCHASE_ORDER_ID = "purchaseOrderId"
+        const val ARG_COMPLIANCE_REQUIREMENT_ID = "requirementId"
+        const val ARG_RISK_ID = "riskId"
+        const val ARG_FIELD_TASK_ID = "taskId"
+        const val ARG_TARGET_USER_ID = "targetUserId"
 
         fun submitMaintenanceRequestRoute(
             categoryId: Long? = null,
@@ -342,6 +363,18 @@ sealed class MsmpDestination(val route: String) {
 
         fun purchaseOrderDetailRoute(purchaseOrderId: Long): String =
             "procurement_po_detail/$purchaseOrderId"
+
+        fun complianceRequirementDetailRoute(requirementId: Long): String =
+            "compliance_requirement_detail/$requirementId"
+
+        fun riskDetailRoute(riskId: Long): String =
+            "risk_detail/$riskId"
+
+        fun fieldTaskDetailRoute(taskId: Long): String =
+            "workforce_field_task_detail/$taskId"
+
+        fun systemAdminUserDetailRoute(targetUserId: Long): String =
+            "sys_admin_user_detail/$targetUserId"
 
         fun dashboardForRole(role: UserRoleType): MsmpDestination = when (role) {
             UserRoleType.CITIZEN -> CitizenDashboard

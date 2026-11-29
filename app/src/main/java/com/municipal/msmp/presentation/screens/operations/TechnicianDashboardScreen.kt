@@ -59,6 +59,7 @@ fun TechnicianDashboardScreen(
     onOpenGisMap: () -> Unit = {},
     onOpenAssetRegister: () -> Unit = {},
     onOpenInventory: () -> Unit = {},
+    onOpenWorkforceScheduling: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -180,10 +181,21 @@ fun TechnicianDashboardScreen(
                         )
                     }
 
-                    MsmpOutlinedButton(
-                        text = "Stores & Stock Requests",
-                        onClick = onOpenInventory
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Stores & Stock",
+                            onClick = onOpenInventory,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Shifts & Field Ops",
+                            onClick = onOpenWorkforceScheduling,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     if (uiState.notifications.isNotEmpty()) {
                         MsmpCard {

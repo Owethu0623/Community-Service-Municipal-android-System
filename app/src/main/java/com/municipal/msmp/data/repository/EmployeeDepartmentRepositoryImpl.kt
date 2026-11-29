@@ -2,6 +2,7 @@ package com.municipal.msmp.data.repository
 
 import androidx.room.withTransaction
 import com.municipal.msmp.core.util.ValidationUtils
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.DepartmentEntity
@@ -15,6 +16,7 @@ import com.municipal.msmp.data.local.entity.JobTitleEntity
 import com.municipal.msmp.data.local.entity.ReportingRelationshipEntity
 import com.municipal.msmp.data.local.relation.EmployeeFullRecordRelation
 import com.municipal.msmp.domain.model.AccountStatus
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.AddEmployeeCertificationInput
 import com.municipal.msmp.domain.model.AddEmployeeQualificationInput
 import com.municipal.msmp.domain.model.AddEmployeeSkillInput
@@ -38,6 +40,8 @@ import com.municipal.msmp.domain.model.OrganisationOverviewSummary
 import com.municipal.msmp.domain.model.RecordTransferOrPromotionInput
 import com.municipal.msmp.domain.model.ReportingRelationshipRecord
 import com.municipal.msmp.domain.model.ReportingRelationshipType
+import com.municipal.msmp.domain.model.SecurityEventType
+import com.municipal.msmp.domain.model.SecuritySeverity
 import com.municipal.msmp.domain.model.TransferActionType
 import com.municipal.msmp.domain.model.UpsertDepartmentInput
 import com.municipal.msmp.domain.model.UpsertEmployeeInput
@@ -468,6 +472,16 @@ class EmployeeDepartmentRepositoryImpl(
                     updatedAtEpochMillis = now
                 )
             )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = actorUserId,
+                actionType = AuditActionType.DEPARTMENT_CONFIG_UPDATED,
+                moduleCode = "MOD_06_HR_ORG",
+                recordReference = cleanCode,
+                summary = "Created department $cleanName ($cleanCode).",
+                details = "Location=${cleanOffice.ifBlank { "Unspecified" }}",
+                timestampEpochMillis = now
+            )
             OrganisationActionResult.Success("Created department $cleanName ($cleanCode).", newId)
         } else {
             val existing = database.departmentDao().getDepartmentById(input.departmentId)
@@ -482,6 +496,16 @@ class EmployeeDepartmentRepositoryImpl(
                 officeLocation = cleanOffice,
                 contactEmail = cleanEmail,
                 updatedAtEpochMillis = now
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = actorUserId,
+                actionType = AuditActionType.DEPARTMENT_CONFIG_UPDATED,
+                moduleCode = "MOD_06_HR_ORG",
+                recordReference = cleanCode,
+                summary = "Updated department $cleanName ($cleanCode).",
+                details = "Location=${cleanOffice.ifBlank { "Unspecified" }}",
+                timestampEpochMillis = now
             )
             OrganisationActionResult.Success("Updated department $cleanName.", existing.departmentId)
         }
@@ -499,12 +523,23 @@ class EmployeeDepartmentRepositoryImpl(
         val department = database.departmentDao().getDepartmentById(departmentId)
             ?: return@withContext OrganisationActionResult.Failure("Department record not found.")
 
+        val now = System.currentTimeMillis()
         database.departmentDao().setDepartmentActive(
             departmentId = departmentId,
             isActive = isActive,
-            updatedAtEpochMillis = System.currentTimeMillis()
+            updatedAtEpochMillis = now
         )
         val label = if (isActive) "activated" else "deactivated"
+        AuditSecurityLogger.recordAuditByActorId(
+            database = database,
+            actorUserId = actorUserId,
+            actionType = AuditActionType.DEPARTMENT_CONFIG_UPDATED,
+            moduleCode = "MOD_06_HR_ORG",
+            recordReference = department.departmentCode,
+            summary = "${department.name} department $label.",
+            details = "isActive=$isActive",
+            timestampEpochMillis = now
+        )
         OrganisationActionResult.Success("${department.name} department $label.", departmentId)
     }
 
@@ -1100,6 +1135,20 @@ class EmployeeDepartmentRepositoryImpl(
         targetUserId: Long,
         requestedRole: UserRoleType
     ): OrganisationActionResult = withContext(Dispatchers.IO) {
+        val actorRel = database.userDao().getUserWithRolesById(actorUserId)
+        val actorEmail = actorRel?.user?.email ?: "user#$actorUserId"
+        val actorRole = actorRel?.roles?.firstOrNull()?.roleCode ?: "UNKNOWN"
+        AuditSecurityLogger.recordSecurityEvent(
+            database = database,
+            eventType = SecurityEventType.PRIVILEGE_ESCALATION_BLOCKED,
+            severity = SecuritySeverity.HIGH,
+            actorUserId = actorUserId,
+            actorIdentifier = actorEmail,
+            actorRoleCode = actorRole,
+            moduleCode = "MOD_08_SECURITY",
+            recordReference = "USER-$targetUserId-${requestedRole.roleCode}",
+            description = "Blocked unauthorised attempt to grant ${requestedRole.roleCode} to userId=$targetUserId from Organisation module."
+        )
         if (actorUserId == targetUserId) {
             return@withContext OrganisationActionResult.Failure(
                 "Security policy violation: users cannot grant themselves privileged roles (${requestedRole.displayName})."

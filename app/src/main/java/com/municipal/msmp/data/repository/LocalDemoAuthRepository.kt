@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.municipal.msmp.core.preferences.AuthPreferences
 import com.municipal.msmp.core.security.PasswordHasher
 import com.municipal.msmp.core.util.ValidationUtils
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.CitizenProfileEntity
@@ -16,11 +17,14 @@ import com.municipal.msmp.data.local.entity.UserRoleEntity
 import com.municipal.msmp.data.local.entity.UserSessionEntity
 import com.municipal.msmp.data.local.relation.UserWithRoles
 import com.municipal.msmp.domain.model.AccountStatus
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.AuthResult
 import com.municipal.msmp.domain.model.AuthenticatedUser
 import com.municipal.msmp.domain.model.DemoProvisionResult
 import com.municipal.msmp.domain.model.PasswordResetResult
 import com.municipal.msmp.domain.model.RegistrationResult
+import com.municipal.msmp.domain.model.SecurityEventType
+import com.municipal.msmp.domain.model.SecuritySeverity
 import com.municipal.msmp.domain.model.UserRoleType
 import com.municipal.msmp.domain.repository.AuthRepository
 import java.time.LocalDate
@@ -150,6 +154,19 @@ class LocalDemoAuthRepository(
                     )
                 )
 
+                AuditSecurityLogger.recordAuditByActorId(
+                    database = database,
+                    actorUserId = userId,
+                    actionType = AuditActionType.ACCOUNT_REGISTERED,
+                    moduleCode = MODULE_IDENTITY,
+                    recordReference = "USER-$normalizedEmail",
+                    summary = "Citizen account $normalizedEmail registered locally.",
+                    details = "Public self-registration assigned CITIZEN role only.",
+                    targetUserId = userId,
+                    isDemonstrationData = true,
+                    timestampEpochMillis = now
+                )
+
                 userId
             }
 
@@ -200,6 +217,19 @@ class LocalDemoAuthRepository(
                         attemptedAtEpochMillis = now
                     )
                 )
+                AuditSecurityLogger.recordSecurityEvent(
+                    database = database,
+                    eventType = SecurityEventType.FAILED_LOGIN,
+                    severity = SecuritySeverity.LOW,
+                    actorUserId = null,
+                    actorIdentifier = normalizedEmail,
+                    actorRoleCode = "UNAUTHENTICATED",
+                    moduleCode = MODULE_IDENTITY,
+                    recordReference = "LOGIN-$normalizedEmail",
+                    description = "Failed sign-in attempt for unknown local email $normalizedEmail.",
+                    isDemonstrationData = true,
+                    timestampEpochMillis = now
+                )
                 return@withContext AuthResult.InvalidCredentials()
             }
 
@@ -209,16 +239,55 @@ class LocalDemoAuthRepository(
             // Reject suspended or deactivated accounts before credential session creation.
             if (status == AccountStatus.SUSPENDED || (!user.isActive && status == AccountStatus.ACTIVE)) {
                 recordAttempt(normalizedEmail, user.userId, false, "ACCOUNT_SUSPENDED", now)
+                AuditSecurityLogger.recordSecurityEvent(
+                    database = database,
+                    eventType = SecurityEventType.UNAUTHORIZED_ACCESS_ATTEMPT,
+                    severity = SecuritySeverity.MEDIUM,
+                    actorUserId = user.userId,
+                    actorIdentifier = normalizedEmail,
+                    actorRoleCode = userWithRoles.roles.firstOrNull()?.roleCode ?: "UNKNOWN",
+                    moduleCode = MODULE_IDENTITY,
+                    recordReference = "LOGIN-$normalizedEmail",
+                    description = "Sign-in blocked because account $normalizedEmail is SUSPENDED.",
+                    isDemonstrationData = true,
+                    timestampEpochMillis = now
+                )
                 return@withContext AuthResult.AccountSuspended
             }
             if (status == AccountStatus.DEACTIVATED) {
                 recordAttempt(normalizedEmail, user.userId, false, "ACCOUNT_DEACTIVATED", now)
+                AuditSecurityLogger.recordSecurityEvent(
+                    database = database,
+                    eventType = SecurityEventType.UNAUTHORIZED_ACCESS_ATTEMPT,
+                    severity = SecuritySeverity.MEDIUM,
+                    actorUserId = user.userId,
+                    actorIdentifier = normalizedEmail,
+                    actorRoleCode = userWithRoles.roles.firstOrNull()?.roleCode ?: "UNKNOWN",
+                    moduleCode = MODULE_IDENTITY,
+                    recordReference = "LOGIN-$normalizedEmail",
+                    description = "Sign-in blocked because account $normalizedEmail is DEACTIVATED.",
+                    isDemonstrationData = true,
+                    timestampEpochMillis = now
+                )
                 return@withContext AuthResult.AccountDeactivated
             }
             if (status == AccountStatus.LOCKED) {
                 val lockedUntil = user.lockedUntilEpochMillis
                 if (lockedUntil == null || lockedUntil > now) {
                     recordAttempt(normalizedEmail, user.userId, false, "ACCOUNT_LOCKED", now)
+                    AuditSecurityLogger.recordSecurityEvent(
+                        database = database,
+                        eventType = SecurityEventType.ACCOUNT_LOCKOUT,
+                        severity = SecuritySeverity.MEDIUM,
+                        actorUserId = user.userId,
+                        actorIdentifier = normalizedEmail,
+                        actorRoleCode = userWithRoles.roles.firstOrNull()?.roleCode ?: "UNKNOWN",
+                        moduleCode = MODULE_IDENTITY,
+                        recordReference = "LOGIN-$normalizedEmail",
+                        description = "Sign-in blocked while account $normalizedEmail is LOCKED.",
+                        isDemonstrationData = true,
+                        timestampEpochMillis = now
+                    )
                     return@withContext AuthResult.AccountLocked(lockedUntil)
                 }
             }
@@ -262,6 +331,39 @@ class LocalDemoAuthRepository(
                             )
                         )
                     }
+                    AuditSecurityLogger.recordAuditByActorId(
+                        database = database,
+                        actorUserId = user.userId,
+                        actionType = if (shouldLock) AuditActionType.ACCOUNT_LOCKED else AuditActionType.LOGIN_FAILED,
+                        moduleCode = MODULE_IDENTITY,
+                        recordReference = "LOGIN-$normalizedEmail",
+                        summary = if (shouldLock) {
+                            "Account $normalizedEmail locked after $updatedAttempts failed attempts."
+                        } else {
+                            "Failed sign-in attempt #$updatedAttempts for $normalizedEmail."
+                        },
+                        details = "Local demonstration credential verification failed.",
+                        targetUserId = user.userId,
+                        isDemonstrationData = true,
+                        timestampEpochMillis = now
+                    )
+                    AuditSecurityLogger.recordSecurityEvent(
+                        database = database,
+                        eventType = if (shouldLock) SecurityEventType.ACCOUNT_LOCKOUT else SecurityEventType.FAILED_LOGIN,
+                        severity = if (shouldLock) SecuritySeverity.HIGH else SecuritySeverity.LOW,
+                        actorUserId = user.userId,
+                        actorIdentifier = normalizedEmail,
+                        actorRoleCode = userWithRoles.roles.firstOrNull()?.roleCode ?: "UNKNOWN",
+                        moduleCode = MODULE_IDENTITY,
+                        recordReference = "LOGIN-$normalizedEmail",
+                        description = if (shouldLock) {
+                            "Account $normalizedEmail locked after $MAX_FAILED_LOGIN_ATTEMPTS consecutive failed attempts."
+                        } else {
+                            "Invalid password entered for $normalizedEmail (attempt $updatedAttempts of $MAX_FAILED_LOGIN_ATTEMPTS)."
+                        },
+                        isDemonstrationData = true,
+                        timestampEpochMillis = now
+                    )
                 }
 
                 return@withContext if (shouldLock) {
@@ -308,6 +410,18 @@ class LocalDemoAuthRepository(
                         summary = "Signed in to ${primaryRole.displayName} portal via local demonstration.",
                         createdAtEpochMillis = now
                     )
+                )
+                AuditSecurityLogger.recordAuditByActorId(
+                    database = database,
+                    actorUserId = user.userId,
+                    actionType = AuditActionType.LOGIN_SUCCESS,
+                    moduleCode = MODULE_IDENTITY,
+                    recordReference = "LOGIN-$normalizedEmail",
+                    summary = "Signed in as ${primaryRole.displayName} ($normalizedEmail).",
+                    details = "Local demonstration session started (rememberMe=$rememberMe).",
+                    targetUserId = user.userId,
+                    isDemonstrationData = true,
+                    timestampEpochMillis = now
                 )
             }
 
@@ -437,6 +551,18 @@ class LocalDemoAuthRepository(
                     summary = "Password updated through local demonstration recovery flow.",
                     createdAtEpochMillis = now
                 )
+            )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = user.userId,
+                actionType = AuditActionType.PASSWORD_RESET_COMPLETED,
+                moduleCode = MODULE_IDENTITY,
+                recordReference = "USER-$normalizedEmail",
+                summary = "Local demonstration password reset completed for $normalizedEmail.",
+                details = "All previous sessions invalidated and PBKDF2 hash rotated.",
+                targetUserId = user.userId,
+                isDemonstrationData = true,
+                timestampEpochMillis = now
             )
         }
 
@@ -584,6 +710,18 @@ class LocalDemoAuthRepository(
                         createdAtEpochMillis = now
                     )
                 )
+                AuditSecurityLogger.recordAuditByActorId(
+                    database = database,
+                    actorUserId = userId,
+                    actionType = AuditActionType.ACCOUNT_REGISTERED,
+                    moduleCode = MODULE_IDENTITY,
+                    recordReference = "USER-$normalizedEmail",
+                    summary = "Local demonstration account provisioned ($normalizedEmail, role ${roleType.roleCode}).",
+                    details = "Account status=${accountStatus.code}. Provisioned locally for single-device demonstration.",
+                    targetUserId = userId,
+                    isDemonstrationData = true,
+                    timestampEpochMillis = now
+                )
                 userId
             }
 
@@ -681,5 +819,6 @@ class LocalDemoAuthRepository(
     companion object {
         const val MAX_FAILED_LOGIN_ATTEMPTS = 5
         const val LOCKOUT_DURATION_MILLIS = 5 * 60 * 1000L
+        private const val MODULE_IDENTITY = "MOD_01_IDENTITY"
     }
 }

@@ -68,6 +68,8 @@ fun AdminMaintenanceDashboardScreen(
     onOpenInventory: () -> Unit = {},
     onOpenProjects: () -> Unit = {},
     onOpenProcurement: () -> Unit = {},
+    onOpenComplianceRiskPerformance: () -> Unit = {},
+    onOpenWorkforceScheduling: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -293,6 +295,22 @@ fun AdminMaintenanceDashboardScreen(
                         MsmpOutlinedButton(
                             text = "Procurement (Mod 14)",
                             onClick = onOpenProcurement,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Compliance & Risk (Mod 15)",
+                            onClick = onOpenComplianceRiskPerformance,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Workforce & Field Ops (Mod 16)",
+                            onClick = onOpenWorkforceScheduling,
                             modifier = Modifier.weight(1f)
                         )
                     }

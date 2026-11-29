@@ -1,8 +1,10 @@
 package com.municipal.msmp.data.repository
 
 import androidx.room.withTransaction
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.data.local.entity.FinanceAuditEntity
 import com.municipal.msmp.data.local.entity.GoodsReceiptEntity
 import com.municipal.msmp.data.local.entity.GoodsReceiptItemEntity
@@ -710,6 +712,17 @@ class ProcurementRepositoryImpl(
                     changedAtEpochMillis = now
                 )
             )
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actor,
+                actionType = AuditActionType.PROCUREMENT_DECISION,
+                moduleCode = "MOD_14_PROCUREMENT",
+                recordReference = req.requestReference,
+                summary = "Procurement ${req.requestReference} ${stage.displayLabel}: ${decision.displayLabel}.",
+                details = cleanComments,
+                targetUserId = req.requestedByUserId,
+                timestampEpochMillis = now
+            )
             ProcurementMutationResult.Success(Unit, "${req.requestReference} updated to ${nextStatus.displayLabel}.")
         }
     }
@@ -1076,6 +1089,17 @@ class ProcurementRepositoryImpl(
                     changedAtEpochMillis = now
                 )
             )
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actor,
+                actionType = AuditActionType.PROCUREMENT_DECISION,
+                moduleCode = "MOD_14_PROCUREMENT",
+                recordReference = req.requestReference,
+                summary = "Awarded ${req.requestReference} to ${supplier.name} (Score ${latestEval.totalWeightedScore}/100).",
+                details = cleanJustification,
+                targetUserId = req.requestedByUserId,
+                timestampEpochMillis = now
+            )
             ProcurementMutationResult.Success(
                 Unit,
                 "${req.requestReference} awarded to ${supplier.name} (${latestEval.totalWeightedScore}/100)."
@@ -1269,6 +1293,17 @@ class ProcurementRepositoryImpl(
                     )
                 )
             }
+            AuditSecurityLogger.recordAudit(
+                database = database,
+                actor = actor,
+                actionType = AuditActionType.PROCUREMENT_DECISION,
+                moduleCode = "MOD_14_PROCUREMENT",
+                recordReference = po.poNumber,
+                summary = "Authorised and issued Purchase Order ${po.poNumber}.",
+                details = cleanComments,
+                targetUserId = req.requestedByUserId,
+                timestampEpochMillis = now
+            )
             ProcurementMutationResult.Success(Unit, "${po.poNumber} authorised and ordered.")
         }
     }

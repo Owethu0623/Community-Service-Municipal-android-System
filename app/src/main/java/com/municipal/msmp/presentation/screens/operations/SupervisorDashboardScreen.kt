@@ -54,6 +54,7 @@ fun SupervisorDashboardScreen(
     onOpenAssetRegister: () -> Unit = {},
     onOpenFleet: () -> Unit = {},
     onOpenInventory: () -> Unit = {},
+    onOpenWorkforceScheduling: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -199,6 +200,11 @@ fun SupervisorDashboardScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+
+                    MsmpOutlinedButton(
+                        text = "Workforce Scheduling & Field Operations (Mod 16)",
+                        onClick = onOpenWorkforceScheduling
+                    )
 
                     MsmpCard {
                         Row(

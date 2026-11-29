@@ -251,4 +251,50 @@ class MsmpDestinationTest {
         assertEquals("procurement_purchase_orders?financeOnly=true", MsmpDestination.purchaseOrdersRoute(financeOnly = true))
         assertEquals("procurement_po_detail/31", MsmpDestination.purchaseOrderDetailRoute(31L))
     }
+
+    @Test
+    fun batch17ComplianceRiskPerformanceRoutes_generateExpectedPathsAndDashboard() {
+        assertEquals(
+            MsmpDestination.ComplianceDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.COMPLIANCE_OFFICER)
+        )
+        assertEquals("compliance_dashboard", MsmpDestination.ComplianceDashboard.route)
+        assertEquals("compliance_register", MsmpDestination.ComplianceRegister.route)
+        assertEquals("compliance_requirement_detail/41", MsmpDestination.complianceRequirementDetailRoute(41L))
+        assertEquals("risk_register", MsmpDestination.RiskRegister.route)
+        assertEquals("risk_detail/19", MsmpDestination.riskDetailRoute(19L))
+        assertEquals("corrective_actions", MsmpDestination.CorrectiveActions.route)
+        assertEquals("performance_management", MsmpDestination.PerformanceManagement.route)
+        assertEquals("compliance_reports", MsmpDestination.ComplianceReports.route)
+    }
+
+    @Test
+    fun batch18WorkforceAndFieldOperationsRoutes_generateExpectedPaths() {
+        assertEquals("workforce_dashboard", MsmpDestination.WorkforceDashboard.route)
+        assertEquals("workforce_shifts", MsmpDestination.ShiftScheduling.route)
+        assertEquals("workforce_attendance_leave", MsmpDestination.AttendanceAndLeave.route)
+        assertEquals("workforce_field_tasks", MsmpDestination.FieldTasks.route)
+        assertEquals("workforce_field_task_detail/{taskId}", MsmpDestination.FieldTaskDetail.route)
+        assertEquals("workforce_field_task_detail/73", MsmpDestination.fieldTaskDetailRoute(73L))
+    }
+
+    @Test
+    fun batch19SystemAdminAndAuditRoutes_generateExpectedPathsAndDashboards() {
+        assertEquals(
+            MsmpDestination.SystemAdministrationDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.SYSTEM_ADMINISTRATOR)
+        )
+        assertEquals(
+            MsmpDestination.AuditDashboard,
+            MsmpDestination.dashboardForRole(UserRoleType.AUDITOR)
+        )
+        assertEquals("system_administration_dashboard", MsmpDestination.SystemAdministrationDashboard.route)
+        assertEquals("audit_dashboard", MsmpDestination.AuditDashboard.route)
+        assertEquals("sys_admin_users", MsmpDestination.SystemAdminUsers.route)
+        assertEquals("sys_admin_user_detail/{targetUserId}", MsmpDestination.SystemAdminUserDetail.route)
+        assertEquals("sys_admin_user_detail/42", MsmpDestination.systemAdminUserDetailRoute(42L))
+        assertEquals("sys_admin_audit_security", MsmpDestination.SystemAdminAuditAndSecurity.route)
+        assertEquals("sys_admin_configuration", MsmpDestination.SystemAdminConfiguration.route)
+        assertEquals("sys_admin_security_backup", MsmpDestination.SystemAdminSecurityAndBackup.route)
+    }
 }

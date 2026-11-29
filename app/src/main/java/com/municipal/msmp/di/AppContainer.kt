@@ -9,6 +9,7 @@ import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.repository.CitizenDashboardRepositoryImpl
 import com.municipal.msmp.data.repository.ComplaintsAppealsRepositoryImpl
+import com.municipal.msmp.data.repository.ComplianceRiskPerformanceRepositoryImpl
 import com.municipal.msmp.data.repository.DocumentRepositoryImpl
 import com.municipal.msmp.data.repository.EmployeeDepartmentRepositoryImpl
 import com.municipal.msmp.data.repository.FacilityBookingRepositoryImpl
@@ -24,9 +25,12 @@ import com.municipal.msmp.data.repository.NotificationRepositoryImpl
 import com.municipal.msmp.data.repository.ProcurementRepositoryImpl
 import com.municipal.msmp.data.repository.ProjectRepositoryImpl
 import com.municipal.msmp.data.repository.RecruitmentRepositoryImpl
+import com.municipal.msmp.data.repository.SystemAdminRepositoryImpl
+import com.municipal.msmp.data.repository.WorkforceSchedulingRepositoryImpl
 import com.municipal.msmp.domain.repository.AuthRepository
 import com.municipal.msmp.domain.repository.CitizenDashboardRepository
 import com.municipal.msmp.domain.repository.ComplaintsAppealsRepository
+import com.municipal.msmp.domain.repository.ComplianceRiskPerformanceRepository
 import com.municipal.msmp.domain.repository.DocumentRepository
 import com.municipal.msmp.domain.repository.EmployeeDepartmentRepository
 import com.municipal.msmp.domain.repository.FacilityBookingRepository
@@ -41,6 +45,8 @@ import com.municipal.msmp.domain.repository.NotificationRepository
 import com.municipal.msmp.domain.repository.ProcurementRepository
 import com.municipal.msmp.domain.repository.ProjectRepository
 import com.municipal.msmp.domain.repository.RecruitmentRepository
+import com.municipal.msmp.domain.repository.SystemAdminRepository
+import com.municipal.msmp.domain.repository.WorkforceSchedulingRepository
 
 /**
  * Application-scoped dependency container for MSMP.
@@ -204,6 +210,28 @@ class AppContainer(context: Context) {
         ProcurementRepositoryImpl(
             database = database,
             seeder = databaseSeeder
+        )
+    }
+
+    val complianceRiskPerformanceRepository: ComplianceRiskPerformanceRepository by lazy {
+        ComplianceRiskPerformanceRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder
+        )
+    }
+
+    val workforceSchedulingRepository: WorkforceSchedulingRepository by lazy {
+        WorkforceSchedulingRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder
+        )
+    }
+
+    val systemAdminRepository: SystemAdminRepository by lazy {
+        SystemAdminRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder,
+            passwordHasher = passwordHasher
         )
     }
 }

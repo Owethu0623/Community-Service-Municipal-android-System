@@ -3,6 +3,7 @@ package com.municipal.msmp.data.repository
 import androidx.room.withTransaction
 import com.municipal.msmp.core.storage.AttachmentStorageManager
 import com.municipal.msmp.core.util.ValidationUtils
+import com.municipal.msmp.data.local.AuditSecurityLogger
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.local.entity.BookingStatusHistoryEntity
@@ -18,6 +19,7 @@ import com.municipal.msmp.data.local.relation.InvoiceWithDetails
 import com.municipal.msmp.data.local.relation.PaymentWithDetails
 import com.municipal.msmp.data.local.relation.RefundRequestWithDetails
 import com.municipal.msmp.domain.model.AccountStatus
+import com.municipal.msmp.domain.model.AuditActionType
 import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.BookingConfirmationStatus
 import com.municipal.msmp.domain.model.BookingPaymentStatus
@@ -1053,6 +1055,17 @@ class FinanceRepositoryImpl(
                                     changedAtEpochMillis = now
                                 )
                             )
+                            AuditSecurityLogger.recordAuditByActorId(
+                                database = database,
+                                actorUserId = actingUserId,
+                                actionType = AuditActionType.BOOKING_CONFIRMED,
+                                moduleCode = "MOD_03_FACILITY_BOOKING",
+                                recordReference = booking.bookingReference,
+                                summary = "Facility booking ${booking.bookingReference} confirmed after payment settlement (${payment.paymentReference}).",
+                                details = "Invoice=${invoice.invoiceNumber}",
+                                targetUserId = booking.citizenUserId,
+                                timestampEpochMillis = now
+                            )
                         } else {
                             val hasMorePending = allPayments.any {
                                 it.verificationStatus == PaymentVerificationStatus.PENDING_VERIFICATION.code
@@ -1100,6 +1113,17 @@ class FinanceRepositoryImpl(
                         },
                         createdAtEpochMillis = now
                     )
+                )
+                AuditSecurityLogger.recordAuditByActorId(
+                    database = database,
+                    actorUserId = actingUserId,
+                    actionType = AuditActionType.PAYMENT_VERIFIED,
+                    moduleCode = "MOD_07_FINANCE",
+                    recordReference = payment.paymentReference,
+                    summary = "Verified payment ${payment.paymentReference} (${formatCurrencyCents(payment.amountCents)}) for ${invoice.invoiceNumber}.",
+                    details = "InvoiceStatus=${newInvoiceStatus.displayName}; Reason=$cleanReason",
+                    targetUserId = invoice.citizenUserId,
+                    timestampEpochMillis = now
                 )
 
                 message = buildString {
@@ -1162,6 +1186,17 @@ class FinanceRepositoryImpl(
                         details = cleanReason,
                         createdAtEpochMillis = now
                     )
+                )
+                AuditSecurityLogger.recordAuditByActorId(
+                    database = database,
+                    actorUserId = actingUserId,
+                    actionType = AuditActionType.PAYMENT_REJECTED,
+                    moduleCode = "MOD_07_FINANCE",
+                    recordReference = payment.paymentReference,
+                    summary = "Rejected payment ${payment.paymentReference} on ${invoice.invoiceNumber}.",
+                    details = cleanReason,
+                    targetUserId = invoice.citizenUserId,
+                    timestampEpochMillis = now
                 )
                 message = "Payment ${payment.paymentReference} rejected."
             }
