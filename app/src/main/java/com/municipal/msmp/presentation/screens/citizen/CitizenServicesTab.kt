@@ -14,6 +14,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Construction
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,6 +40,8 @@ fun CitizenServicesTab(
     shortcuts: List<CitizenServiceShortcut>,
     onShortcutClick: (CitizenServiceShortcut) -> Unit,
     onOpenInvoices: () -> Unit = {},
+    onOpenPublicParticipation: () -> Unit = {},
+    onOpenGisMap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val grouped = shortcuts.groupBy { it.categoryLabel }
@@ -71,7 +75,7 @@ fun CitizenServicesTab(
             MsmpNoticeBanner(
                 icon = Icons.Outlined.Construction,
                 title = "Module Rollout Schedule",
-                message = "Account & Identity (Module 1), Citizen Home (Batch 3), Public Announcements, Maintenance Requests (Module 2), Facility Bookings (Module 3), HR & Recruitment (Module 4), Organisation & Departments, Notifications & Document Management (Module 6), and Municipal Invoices & Payments (Module 7 · Local Prototype) are active.",
+                message = "Account & Identity (Module 1), Citizen Home (Batch 3), Public Announcements, Maintenance Requests (Module 2), Facility Bookings (Module 3), HR & Recruitment (Module 4), Organisation & Departments, Municipal Invoices & Payments (Module 7), Notifications & Documents (Module 6), and Complaints, Appeals & Public Participation (Module 9 · Local Prototype) are active.",
                 containerColor = WarningContainer,
                 contentColor = WarningAmber
             )
@@ -99,6 +103,58 @@ fun CitizenServicesTab(
                 MsmpOutlinedButton(
                     text = "Open My Invoices & Payments",
                     onClick = onOpenInvoices
+                )
+            }
+
+            MsmpCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.Forum, contentDescription = null, tint = NavyPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Public Participation & Consultations",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavyPrimary
+                        )
+                        Text(
+                            text = "Browse municipal consultations, public meetings, surveys, service feedback, and civic proposals without exposing personal resident details.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                MsmpOutlinedButton(
+                    text = "Open Public Participation",
+                    onClick = onOpenPublicParticipation
+                )
+            }
+
+            MsmpCard {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Outlined.Map, contentDescription = null, tint = NavyPrimary)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Municipal GIS & Infrastructure Directory",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = NavyPrimary
+                        )
+                        Text(
+                            text = "Explore municipal wards, suburbs, public facilities, roads, water/electricity infrastructure, and waste sites.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                }
+                MsmpOutlinedButton(
+                    text = "Open GIS Location Explorer",
+                    onClick = onOpenGisMap
                 )
             }
 

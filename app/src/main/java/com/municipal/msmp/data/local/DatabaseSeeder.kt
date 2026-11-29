@@ -1,7 +1,11 @@
 package com.municipal.msmp.data.local
 
 import androidx.room.withTransaction
+import com.municipal.msmp.data.local.entity.AssetCategoryEntity
+import com.municipal.msmp.data.local.entity.AssetConditionHistoryEntity
+import com.municipal.msmp.data.local.entity.AssetLocationEntity
 import com.municipal.msmp.data.local.entity.BookingRequirementEntity
+import com.municipal.msmp.data.local.entity.ComplaintCategoryEntity
 import com.municipal.msmp.data.local.entity.DepartmentEntity
 import com.municipal.msmp.data.local.entity.DocumentCategoryEntity
 import com.municipal.msmp.data.local.entity.EmployeeCertificationEntity
@@ -15,15 +19,34 @@ import com.municipal.msmp.data.local.entity.FacilityEntity
 import com.municipal.msmp.data.local.entity.FacilityImageEntity
 import com.municipal.msmp.data.local.entity.FacilityOperatingHoursEntity
 import com.municipal.msmp.data.local.entity.FacilityRateEntity
+import com.municipal.msmp.data.local.entity.FuelTransactionEntity
+import com.municipal.msmp.data.local.entity.GeographicReferenceEntity
 import com.municipal.msmp.data.local.entity.JobTitleEntity
 import com.municipal.msmp.data.local.entity.JobVacancyEntity
 import com.municipal.msmp.data.local.entity.MaintenanceCategoryEntity
 import com.municipal.msmp.data.local.entity.MaintenanceCompletionChecklistEntity
+import com.municipal.msmp.data.local.entity.MunicipalAssetEntity
+import com.municipal.msmp.data.local.entity.MunicipalSuburbEntity
+import com.municipal.msmp.data.local.entity.MunicipalWardEntity
 import com.municipal.msmp.data.local.entity.PermissionEntity
+import com.municipal.msmp.data.local.entity.PublicAnnouncementEntity
+import com.municipal.msmp.data.local.entity.PublicConsultationEntity
 import com.municipal.msmp.data.local.entity.ReportingRelationshipEntity
 import com.municipal.msmp.data.local.entity.RoleEntity
+import com.municipal.msmp.data.local.entity.VehicleAssignmentEntity
+import com.municipal.msmp.data.local.entity.VehicleDriverEntity
+import com.municipal.msmp.data.local.entity.VehicleEntity
+import com.municipal.msmp.data.local.entity.VehicleMaintenanceEntity
+import com.municipal.msmp.data.local.entity.VehicleServiceEntity
+import com.municipal.msmp.data.local.entity.VehicleStatusHistoryEntity
+import com.municipal.msmp.data.local.entity.VehicleTripEntity
 import com.municipal.msmp.domain.model.AccountStatus
+import com.municipal.msmp.domain.model.AssetCategoryCode
+import com.municipal.msmp.domain.model.AssetConditionRating
+import com.municipal.msmp.domain.model.AssetOperationalStatus
+import com.municipal.msmp.domain.model.ComplaintCategoryCode
 import com.municipal.msmp.domain.model.DocumentCategoryCode
+import com.municipal.msmp.domain.model.LocationCaptureSource
 import com.municipal.msmp.domain.model.UserRoleType
 import java.time.LocalDate
 import java.util.Locale
@@ -53,6 +76,9 @@ class DatabaseSeeder(
             seedHrRecruitmentFoundationIfNeeded(now)
             seedEmployeeAndDepartmentFoundationIfNeeded(now)
             seedDocumentCategoriesIfNeeded(now)
+            seedComplaintsAppealsAndParticipationIfNeeded(now)
+            seedGisAndAssetsFoundationIfNeeded(now)
+            seedFleetFoundationIfNeeded(now)
         }
     }
 
@@ -392,6 +418,102 @@ class DatabaseSeeder(
             permissionName = "Manage Document Access Grants",
             moduleCode = MODULE_NOTIFICATIONS_DOCUMENTS,
             description = "Allows document owners and delegated managers to grant or revoke per-user and per-role access."
+        ),
+        PermissionEntity(
+            permissionCode = "COMPLAINT_SUBMIT",
+            permissionName = "Submit Municipal Complaints",
+            moduleCode = MODULE_COMPLAINTS_APPEALS,
+            description = "Allows registered users to submit complaints and track public updates on their own cases."
+        ),
+        PermissionEntity(
+            permissionCode = "COMPLAINT_REVIEW_MANAGE",
+            permissionName = "Review, Assign & Resolve Complaints",
+            moduleCode = MODULE_COMPLAINTS_APPEALS,
+            description = "Authorizes designated municipal officers to assign departments, request information, record private internal investigation notes, escalate, and resolve complaints."
+        ),
+        PermissionEntity(
+            permissionCode = "APPEAL_SUBMIT",
+            permissionName = "Submit Administrative Appeals",
+            moduleCode = MODULE_COMPLAINTS_APPEALS,
+            description = "Allows users to appeal eligible municipal complaint, maintenance, booking, recruitment, or finance decisions."
+        ),
+        PermissionEntity(
+            permissionCode = "APPEAL_DECIDE",
+            permissionName = "Review & Decide Appeals",
+            moduleCode = MODULE_COMPLAINTS_APPEALS,
+            description = "Authorizes Administrators, Compliance Officers, and Department Managers to review and decide independent appeals."
+        ),
+        PermissionEntity(
+            permissionCode = "PUBLIC_PARTICIPATION_RESPOND",
+            permissionName = "Participate in Public Consultations",
+            moduleCode = MODULE_COMPLAINTS_APPEALS,
+            description = "Allows citizens to view municipal notices and submit feedback or survey responses on open consultations."
+        ),
+        PermissionEntity(
+            permissionCode = "PUBLIC_PARTICIPATION_MANAGE",
+            permissionName = "Publish Consultations & Announcements",
+            moduleCode = MODULE_COMPLAINTS_APPEALS,
+            description = "Authorizes designated governance officers to publish civic announcements, meetings, surveys, and consultations."
+        ),
+        PermissionEntity(
+            permissionCode = "ASSET_REGISTER_MANAGE",
+            permissionName = "Register & Update Municipal Assets",
+            moduleCode = MODULE_GIS_ASSETS,
+            description = "Authorizes designated staff to register new municipal assets, edit specifications, and update GIS locations."
+        ),
+        PermissionEntity(
+            permissionCode = "ASSET_INSPECT",
+            permissionName = "Record Municipal Asset Inspections",
+            moduleCode = MODULE_GIS_ASSETS,
+            description = "Authorizes operational and technical staff to record field inspections against municipal assets."
+        ),
+        PermissionEntity(
+            permissionCode = "ASSET_DAMAGE_REPORT",
+            permissionName = "Report Municipal Asset Damage",
+            moduleCode = MODULE_GIS_ASSETS,
+            description = "Authorizes municipal staff to report asset damage and update condition ratings and operational status."
+        ),
+        PermissionEntity(
+            permissionCode = "ASSET_MAINTENANCE_LINK",
+            permissionName = "Record Asset Maintenance & Link Requests",
+            moduleCode = MODULE_GIS_ASSETS,
+            description = "Authorizes municipal staff to record asset maintenance work and link existing maintenance requests without duplicating requests."
+        ),
+        PermissionEntity(
+            permissionCode = "GIS_REPORTS_VIEW",
+            permissionName = "View Municipal GIS & Asset Reports",
+            moduleCode = MODULE_GIS_ASSETS,
+            description = "Authorizes staff and auditors to inspect ward/category asset breakdowns, damaged asset lists, and maintenance hotspots."
+        ),
+        PermissionEntity(
+            permissionCode = "FLEET_REGISTER_MANAGE",
+            permissionName = "Manage Municipal Vehicle & Driver Register",
+            moduleCode = MODULE_FLEET,
+            description = "Authorizes designated Fleet Officers and managers to register/update municipal vehicles and drivers."
+        ),
+        PermissionEntity(
+            permissionCode = "FLEET_ASSIGNMENTS_MANAGE",
+            permissionName = "Assign Vehicles & Log Returns/Trips",
+            moduleCode = MODULE_FLEET,
+            description = "Authorizes Fleet Officers and supervisors to assign vehicles/drivers, record returns, and verify trip logs."
+        ),
+        PermissionEntity(
+            permissionCode = "FLEET_MAINTENANCE_MANAGE",
+            permissionName = "Record Vehicle Servicing & Repairs",
+            moduleCode = MODULE_FLEET,
+            description = "Authorizes Fleet Officers and technicians to log scheduled vehicle servicing, repairs, downtime, and maintenance costs."
+        ),
+        PermissionEntity(
+            permissionCode = "FLEET_FUEL_MANAGE",
+            permissionName = "Record Fleet Fuel Transactions",
+            moduleCode = MODULE_FLEET,
+            description = "Authorizes Fleet Officers and field staff to record municipal fuel purchases and odometer readings."
+        ),
+        PermissionEntity(
+            permissionCode = "FLEET_REPORTS_VIEW",
+            permissionName = "View Fleet Utilisation & Cost Reports",
+            moduleCode = MODULE_FLEET,
+            description = "Authorizes Fleet Officers, managers, finance, and auditors to inspect fleet availability, fuel, maintenance, and expiry reports."
         )
     )
 
@@ -1729,6 +1851,1024 @@ class DatabaseSeeder(
         database.documentManagementDao().insertCategories(categories)
     }
 
+    private suspend fun seedComplaintsAppealsAndParticipationIfNeeded(now: Long) {
+        val dao = database.complaintsAppealsDao()
+        val categories = ComplaintCategoryCode.entries.map { cat ->
+            ComplaintCategoryEntity(
+                categoryCode = cat.code,
+                displayName = cat.displayName,
+                description = cat.description,
+                defaultDepartmentCode = cat.defaultDepartmentCode,
+                displayOrder = cat.displayOrder,
+                isActive = true,
+                createdAtEpochMillis = now
+            )
+        }
+        dao.insertCategories(categories)
+
+        if (dao.countPublicAnnouncements() == 0) {
+            dao.insertPublicAnnouncements(
+                listOf(
+                    PublicAnnouncementEntity(
+                        announcementCode = "DEMO-ANN-001",
+                        title = "Scheduled Reservoir Valve Maintenance (Demo)",
+                        summary = "Water & Sanitation crews will replace main isolation valves in Sector 4 this Thursday from 09:00 to 14:00.",
+                        body = "Demonstration municipal service notice: Water pressure may fluctuate across Ward 4, Ward 5, and adjacent commercial blocks during scheduled valve replacement. Water tankers will be stationed at the Ward 4 Civic Hall forecourt.",
+                        category = "Water Services",
+                        departmentName = "Water & Sanitation",
+                        publishedDateLabel = "Today",
+                        publishedByUserId = null,
+                        isActive = true,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 3_600_000L,
+                        updatedAtEpochMillis = now - 3_600_000L
+                    ),
+                    PublicAnnouncementEntity(
+                        announcementCode = "DEMO-ANN-002",
+                        title = "Annual Budget & Tariff Consultation Schedule (Demo)",
+                        summary = "Residents are invited to review proposed municipal rates and utility tariffs and submit feedback via Public Participation.",
+                        body = "Demonstration municipal governance notice: The Draft Integrated Development Plan (IDP) and Municipal Budget are open for written public comment for 30 days. Submissions are stored locally in this offline prototype.",
+                        category = "Public Participation",
+                        departmentName = "Administration & Finance",
+                        publishedDateLabel = "This Week",
+                        publishedByUserId = null,
+                        isActive = true,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 86_400_000L,
+                        updatedAtEpochMillis = now - 86_400_000L
+                    ),
+                    PublicAnnouncementEntity(
+                        announcementCode = "DEMO-ANN-003",
+                        title = "Community Facility Extended Operating Hours (Demo)",
+                        summary = "Municipal halls and sports grounds now accept evening community bookings until 22:00 on Fridays and Saturdays.",
+                        body = "Demonstration facility operations notice: Updated venue tariff schedules and safety conditions apply to evening reservations submitted through the Facility Bookings portal.",
+                        category = "Community Facilities",
+                        departmentName = "Community Services",
+                        publishedDateLabel = "May 2026",
+                        publishedByUserId = null,
+                        isActive = true,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 172_800_000L,
+                        updatedAtEpochMillis = now - 172_800_000L
+                    ),
+                    PublicAnnouncementEntity(
+                        announcementCode = "DEMO-ANN-004",
+                        title = "Digital Service Desk & Appeals Charter Update (Demo)",
+                        summary = "Citizens can now lodge formal service complaints, upload supporting evidence, and submit independent administrative appeals.",
+                        body = "Demonstration governance notice: Service complaints follow an eight-stage lifecycle from submission through investigation and resolution. Eligible municipal decisions may be appealed with supporting evidence.",
+                        category = "Governance & Compliance",
+                        departmentName = "Compliance & Governance",
+                        publishedDateLabel = "Current",
+                        publishedByUserId = null,
+                        isActive = true,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 259_200_000L,
+                        updatedAtEpochMillis = now - 259_200_000L
+                    )
+                )
+            )
+        }
+
+        if (dao.countPublicConsultations() == 0) {
+            val today = LocalDate.now().toEpochDay()
+            dao.insertPublicConsultations(
+                listOf(
+                    PublicConsultationEntity(
+                        consultationReference = "DEMO-PART-001",
+                        participationType = "CONSULTATION",
+                        title = "Draft 2026/27 Municipal Budget & Utility Tariff Review (Demo)",
+                        summary = "Public comment period on proposed water, electricity, and municipal property rate adjustments.",
+                        fullDetails = "Demonstration public consultation: The Municipality invites residents, ratepayers, and civic organisations to submit written comments on proposed service tariff bands, indigent subsidy thresholds, and capital ward allocations.",
+                        departmentName = "Finance & Administration",
+                        wardOrScope = "All Municipal Wards",
+                        meetingScheduleLabel = null,
+                        status = "OPEN",
+                        allowCitizenResponses = true,
+                        opensAtEpochDay = today - 5L,
+                        closesAtEpochDay = today + 30L,
+                        createdByUserId = null,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 432_000_000L,
+                        updatedAtEpochMillis = now - 432_000_000L
+                    ),
+                    PublicConsultationEntity(
+                        consultationReference = "DEMO-PART-002",
+                        participationType = "MEETING",
+                        title = "Ward 4 & 5 Infrastructure & Stormwater Town Hall Meeting (Demo)",
+                        summary = "Public ward meeting covering stormwater drainage upgrades, pothole rehabilitation, and streetlighting rollout.",
+                        fullDetails = "Demonstration public meeting notice: Engineering Services and Ward Committees will present project timelines at Civic Hall Auditorium (18:00–20:00). Residents unable to attend in person can log agenda questions or comments below.",
+                        departmentName = "Infrastructure & Roads",
+                        wardOrScope = "Wards 4 & 5",
+                        meetingScheduleLabel = "Next Thursday · 18:00 · Main Civic Hall",
+                        status = "OPEN",
+                        allowCitizenResponses = true,
+                        opensAtEpochDay = today - 2L,
+                        closesAtEpochDay = today + 14L,
+                        createdByUserId = null,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 172_800_000L,
+                        updatedAtEpochMillis = now - 172_800_000L
+                    ),
+                    PublicConsultationEntity(
+                        consultationReference = "DEMO-PART-003",
+                        participationType = "SURVEY",
+                        title = "Municipal Refuse Collection & Cleansing Satisfaction Survey (Demo)",
+                        summary = "Short resident survey on kerbside refuse pickup reliability, recycling drop-off points, and street cleansing.",
+                        fullDetails = "Demonstration community survey: Responses help Waste Management reprioritise collection routes and illegal dumping hotspot monitoring. No personal identity details are displayed publicly.",
+                        departmentName = "Waste Management",
+                        wardOrScope = "Municipal-Wide",
+                        meetingScheduleLabel = null,
+                        status = "OPEN",
+                        allowCitizenResponses = true,
+                        opensAtEpochDay = today - 7L,
+                        closesAtEpochDay = today + 21L,
+                        createdByUserId = null,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 604_800_000L,
+                        updatedAtEpochMillis = now - 604_800_000L
+                    ),
+                    PublicConsultationEntity(
+                        consultationReference = "DEMO-PART-004",
+                        participationType = "FEEDBACK",
+                        title = "Community Parks & Sports Facility Upgrade Feedback (Demo)",
+                        summary = "Share maintenance priorities, accessibility suggestions, and lighting feedback for public parks and halls.",
+                        fullDetails = "Demonstration service feedback portal: Community Services collects resident observations on park playground safety, ablution upkeep, and community hall booking accessibility.",
+                        departmentName = "Community Services",
+                        wardOrScope = "Wards 1–8 Parks & Halls",
+                        meetingScheduleLabel = null,
+                        status = "OPEN",
+                        allowCitizenResponses = true,
+                        opensAtEpochDay = today - 3L,
+                        closesAtEpochDay = today + 25L,
+                        createdByUserId = null,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 259_200_000L,
+                        updatedAtEpochMillis = now - 259_200_000L
+                    ),
+                    PublicConsultationEntity(
+                        consultationReference = "DEMO-PART-005",
+                        participationType = "PROPOSAL",
+                        title = "Pedestrian Crossings & School Zone Traffic Calming Proposal (Demo)",
+                        summary = "Civic proposal to install raised pedestrian tables and solar flashing beacons near six municipal primary schools.",
+                        fullDetails = "Demonstration civic proposal: Transport & Town Planning invites residents to endorse, suggest alternate intersections, or raise safety concerns prior to Council committee approval.",
+                        departmentName = "Roads & Transport",
+                        wardOrScope = "School Zones · All Wards",
+                        meetingScheduleLabel = null,
+                        status = "OPEN",
+                        allowCitizenResponses = true,
+                        opensAtEpochDay = today - 1L,
+                        closesAtEpochDay = today + 20L,
+                        createdByUserId = null,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 86_400_000L,
+                        updatedAtEpochMillis = now - 86_400_000L
+                    ),
+                    PublicConsultationEntity(
+                        consultationReference = "DEMO-PART-006",
+                        participationType = "CONSULTATION",
+                        title = "2025/26 Municipal Street Naming Policy Review (Closed Demo)",
+                        summary = "Archived public consultation on municipal street and public facility naming criteria.",
+                        fullDetails = "Demonstration closed consultation: The public comment window has closed and Council adopted the updated naming policy criteria.",
+                        departmentName = "Administration",
+                        wardOrScope = "Municipal-Wide",
+                        meetingScheduleLabel = null,
+                        status = "CLOSED",
+                        allowCitizenResponses = false,
+                        opensAtEpochDay = today - 60L,
+                        closesAtEpochDay = today - 10L,
+                        createdByUserId = null,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now - 5_184_000_000L,
+                        updatedAtEpochMillis = now - 864_000_000L
+                    )
+                )
+            )
+        }
+    }
+
+    private suspend fun seedGisAndAssetsFoundationIfNeeded(now: Long) {
+        val gisDao = database.gisAssetDao()
+
+        val categories = AssetCategoryCode.entries.map { cat ->
+            AssetCategoryEntity(
+                categoryCode = cat.code,
+                displayName = cat.displayName,
+                description = cat.description,
+                defaultDepartmentCode = cat.defaultDepartmentCode,
+                mapLayerKey = cat.mapLayer.code,
+                displayOrder = cat.displayOrder,
+                isActive = true,
+                createdAtEpochMillis = now
+            )
+        }
+        gisDao.insertAssetCategories(categories)
+
+        if (gisDao.countWards() == 0) {
+            val demoWardSpecs = listOf(
+                Triple("WARD-01", "Ward 1", -26.20410 to 28.04730),
+                Triple("WARD-02", "Ward 2", -26.19150 to 28.05320),
+                Triple("WARD-03", "Ward 3", -26.18520 to 28.03410),
+                Triple("WARD-04", "Ward 4", -26.20890 to 28.04190),
+                Triple("WARD-05", "Ward 5", -26.21640 to 28.05810),
+                Triple("WARD-06", "Ward 6", -26.22410 to 28.03150),
+                Triple("WARD-07", "Ward 7", -26.23120 to 28.06480),
+                Triple("WARD-08", "Ward 8", -26.19980 to 28.07540),
+                Triple("WARD-09", "Ward 9", -26.24050 to 28.01960),
+                Triple("WARD-10", "Ward 10", -26.24820 to 28.05220),
+                Triple("WARD-11", "Ward 11", -26.17830 to 28.06210),
+                Triple("WARD-12", "Ward 12", -26.21240 to 28.08190)
+            )
+            gisDao.insertWards(
+                demoWardSpecs.mapIndexed { idx, (code, name, coords) ->
+                    MunicipalWardEntity(
+                        wardCode = code,
+                        wardName = name,
+                        councillorOfficeLabel = "$name Civic Desk (Demo)",
+                        centerLatitude = coords.first,
+                        centerLongitude = coords.second,
+                        isActive = true,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now
+                    )
+                }
+            )
+        }
+
+        val wardsByName = gisDao.getActiveWards().associateBy { it.wardName }
+
+        if (gisDao.countSuburbs() == 0) {
+            data class SeedSuburbSpec(
+                val code: String,
+                val wardName: String,
+                val name: String,
+                val postal: String,
+                val zone: String,
+                val lat: Double,
+                val lon: Double
+            )
+            val suburbSpecs = listOf(
+                SeedSuburbSpec("SUB-01", "Ward 1", "Civic Precinct", "2001", "CIVIC_CORE", -26.20410, 28.04730),
+                SeedSuburbSpec("SUB-02", "Ward 2", "North Park", "2092", "RESIDENTIAL_PARK", -26.19150, 28.05320),
+                SeedSuburbSpec("SUB-03", "Ward 3", "Westridge", "2093", "RESIDENTIAL", -26.18520, 28.03410),
+                SeedSuburbSpec("SUB-04", "Ward 4", "Central District", "2000", "COMMERCIAL_MIXED", -26.20890, 28.04190),
+                SeedSuburbSpec("SUB-05", "Ward 5", "Eastleigh", "2094", "MIXED_USE", -26.21640, 28.05810),
+                SeedSuburbSpec("SUB-06", "Ward 6", "Hillside", "2095", "RESIDENTIAL", -26.22410, 28.03150),
+                SeedSuburbSpec("SUB-07", "Ward 7", "Riverside", "2096", "RECREATIONAL_MIXED", -26.23120, 28.06480),
+                SeedSuburbSpec("SUB-08", "Ward 8", "Sunnyside", "2097", "RESIDENTIAL", -26.19980, 28.07540),
+                SeedSuburbSpec("SUB-09", "Ward 9", "Meadowlands", "1852", "RESIDENTIAL", -26.24050, 28.01960),
+                SeedSuburbSpec("SUB-10", "Ward 10", "Southgate", "2091", "INDUSTRIAL_UTILITY", -26.24820, 28.05220),
+                SeedSuburbSpec("SUB-11", "Ward 11", "Oaklands", "2192", "RESIDENTIAL", -26.17830, 28.06210),
+                SeedSuburbSpec("SUB-12", "Ward 12", "Industrial Sector", "2098", "INDUSTRIAL", -26.21240, 28.08190)
+            )
+            gisDao.insertSuburbs(
+                suburbSpecs.mapNotNull { spec ->
+                    val ward = wardsByName[spec.wardName] ?: return@mapNotNull null
+                    MunicipalSuburbEntity(
+                        suburbCode = spec.code,
+                        wardId = ward.wardId,
+                        suburbName = spec.name,
+                        postalCode = spec.postal,
+                        zoneType = spec.zone,
+                        centerLatitude = spec.lat,
+                        centerLongitude = spec.lon,
+                        isActive = true,
+                        isDemonstrationData = true,
+                        createdAtEpochMillis = now
+                    )
+                }
+            )
+        }
+
+        if (gisDao.countAssets() > 0) return
+
+        val categoriesByCode = gisDao.getActiveAssetCategories().associateBy { it.categoryCode }
+        val departmentsByCode = database.departmentDao().getAllDepartments().associateBy { it.departmentCode }
+        val suburbsByName = gisDao.getActiveSuburbsWithWard().associateBy { it.suburb.suburbName }
+        val hallFacility = database.facilityDao().getFacilityByCode("FAC-HALL-001")
+        val parkFacility = database.facilityDao().getFacilityByCode("FAC-REC-001")
+        val todayEpochDay = LocalDate.now().toEpochDay()
+
+        data class SeedAssetSpec(
+            val number: String,
+            val name: String,
+            val description: String,
+            val categoryCode: AssetCategoryCode,
+            val deptCode: String,
+            val linkedFacilityId: Long?,
+            val installAgeDays: Long,
+            val lifeYears: Int,
+            val condition: AssetConditionRating,
+            val status: AssetOperationalStatus,
+            val isDamaged: Boolean,
+            val damageSummary: String?,
+            val wardName: String,
+            val suburbName: String,
+            val street: String,
+            val landmark: String,
+            val locDesc: String,
+            val lat: Double?,
+            val lon: Double?,
+            val parcelCode: String
+        )
+
+        val assetSpecs = listOf(
+            SeedAssetSpec(
+                number = "AST-DEMO-RD-001",
+                name = "Civic Square Boulevard Arterial Roadway (Demo)",
+                description = "Four-lane asphalt municipal arterial corridor including kerbing and stormwater catchpits.",
+                categoryCode = AssetCategoryCode.ROADS,
+                deptCode = "ROADS_TRANSPORT",
+                linkedFacilityId = null,
+                installAgeDays = 1800L,
+                lifeYears = 25,
+                condition = AssetConditionRating.GOOD,
+                status = AssetOperationalStatus.OPERATIONAL,
+                isDamaged = false,
+                damageSummary = null,
+                wardName = "Ward 4",
+                suburbName = "Central District",
+                street = "Civic Square Boulevard",
+                landmark = "Opposite Civic Square Community Hall",
+                locDesc = "Main east-west carriageway between 1st Street and Market Avenue.",
+                lat = -26.20892,
+                lon = 28.04215,
+                parcelCode = "GIS-RD-W04-011"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-SL-002",
+                name = "Riverbend Road Streetlight Circuit 4B (Demo)",
+                description = "18-pole solar-assisted LED streetlighting feeder line along Riverbend Road.",
+                categoryCode = AssetCategoryCode.STREETLIGHTS,
+                deptCode = "ELECTRICITY",
+                linkedFacilityId = null,
+                installAgeDays = 900L,
+                lifeYears = 15,
+                condition = AssetConditionRating.POOR,
+                status = AssetOperationalStatus.MAINTENANCE_REQUIRED,
+                isDamaged = true,
+                damageSummary = "Three poles damaged by storm winds; feeder relay requires replacement (Demo).",
+                wardName = "Ward 7",
+                suburbName = "Riverside",
+                street = "88 Riverbend Road",
+                landmark = "Adjacent to Riverside Sports Complex entrance",
+                locDesc = "Northern lighting strip from Riverbend Bridge to Sports Complex Gate 1.",
+                lat = -26.23140,
+                lon = 28.06510,
+                parcelCode = "GIS-EL-W07-042"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-WT-003",
+                name = "North Park 300mm Potable Trunk Main & Valve (Demo)",
+                description = "Primary potable water supply steel pipeline and pressure isolation chamber serving Ward 2.",
+                categoryCode = AssetCategoryCode.WATER_PIPES,
+                deptCode = "WATER_SANITATION",
+                linkedFacilityId = null,
+                installAgeDays = 2400L,
+                lifeYears = 40,
+                condition = AssetConditionRating.FAIR,
+                status = AssetOperationalStatus.OPERATIONAL,
+                isDamaged = false,
+                damageSummary = null,
+                wardName = "Ward 2",
+                suburbName = "North Park",
+                street = "12 Reservoir Way",
+                landmark = "North Park Reservoir Gate",
+                locDesc = "Subsurface trunk chamber 30m west of Parkside Drive intersection.",
+                lat = -26.19125,
+                lon = 28.05360,
+                parcelCode = "GIS-WT-W02-007"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-SW-004",
+                name = "Riverside Sewer Pump Station PS-02 (Demo)",
+                description = "Dual-impeller municipal sewerage lift station and emergency overflow screen.",
+                categoryCode = AssetCategoryCode.SEWERAGE,
+                deptCode = "WATER_SANITATION",
+                linkedFacilityId = null,
+                installAgeDays = 1400L,
+                lifeYears = 30,
+                condition = AssetConditionRating.DAMAGED,
+                status = AssetOperationalStatus.MAINTENANCE_REQUIRED,
+                isDamaged = true,
+                damageSummary = "Primary pump #2 seal failure reported during flood surge (Demo).",
+                wardName = "Ward 7",
+                suburbName = "Riverside",
+                street = "4 Riverbank Service Lane",
+                landmark = "Below Riverside Weir",
+                locDesc = "Fenced municipal pump compound on lower riverbank access road.",
+                lat = -26.23280,
+                lon = 28.06620,
+                parcelCode = "GIS-SW-W07-019"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-EL-005",
+                name = "Meadowlands Mini-Substation MS-14 (Demo)",
+                description = "11kV/400V step-down municipal distribution mini-substation serving Ward 9.",
+                categoryCode = AssetCategoryCode.ELECTRICITY,
+                deptCode = "ELECTRICITY",
+                linkedFacilityId = null,
+                installAgeDays = 1100L,
+                lifeYears = 30,
+                condition = AssetConditionRating.GOOD,
+                status = AssetOperationalStatus.OPERATIONAL,
+                isDamaged = false,
+                damageSummary = null,
+                wardName = "Ward 9",
+                suburbName = "Meadowlands",
+                street = "204 Freedom Avenue",
+                landmark = "100m south of Ubuntu Community Centre",
+                locDesc = "Pad-mounted steel enclosure on municipal servitude corner.",
+                lat = -26.24085,
+                lon = 28.02010,
+                parcelCode = "GIS-EL-W09-014"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-BL-006",
+                name = "Civic Square Community Hall Building (Demo)",
+                description = "Registered municipal building asset for Civic Square Community Hall structural envelope and roof.",
+                categoryCode = AssetCategoryCode.BUILDINGS,
+                deptCode = "PUBLIC_FACILITIES",
+                linkedFacilityId = hallFacility?.facilityId,
+                installAgeDays = 3200L,
+                lifeYears = 50,
+                condition = AssetConditionRating.GOOD,
+                status = AssetOperationalStatus.OPERATIONAL,
+                isDamaged = false,
+                damageSummary = null,
+                wardName = "Ward 4",
+                suburbName = "Central District",
+                street = "14 Civic Square Boulevard",
+                landmark = "Main Civic Square Precinct",
+                locDesc = "Stand 142, Civic Square public assembly complex.",
+                lat = -26.20875,
+                lon = 28.04170,
+                parcelCode = "GIS-BL-W04-142"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-PK-007",
+                name = "Greenbelt Botanical Pavilion & Park Irrigation (Demo)",
+                description = "Municipal park pavilion structure, pathways, and automated parkland irrigation system.",
+                categoryCode = AssetCategoryCode.PARKS,
+                deptCode = "COMMUNITY_SERVICES",
+                linkedFacilityId = parkFacility?.facilityId,
+                installAgeDays = 760L,
+                lifeYears = 20,
+                condition = AssetConditionRating.EXCELLENT,
+                status = AssetOperationalStatus.OPERATIONAL,
+                isDamaged = false,
+                damageSummary = null,
+                wardName = "Ward 2",
+                suburbName = "North Park",
+                street = "5 Parkside Drive",
+                landmark = "Greenbelt Main Arboretum Entrance",
+                locDesc = "Central botanical lawns and timber pavilion precinct.",
+                lat = -26.19205,
+                lon = 28.05285,
+                parcelCode = "GIS-PK-W02-005"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-WS-008",
+                name = "Southgate Municipal Waste Transfer Station (Demo)",
+                description = "Public drop-off recycling bay, skip loading ramp, and weighbridge facility.",
+                categoryCode = AssetCategoryCode.WASTE_FACILITIES,
+                deptCode = "WASTE_MANAGEMENT",
+                linkedFacilityId = null,
+                installAgeDays = 1600L,
+                lifeYears = 25,
+                condition = AssetConditionRating.FAIR,
+                status = AssetOperationalStatus.OPERATIONAL,
+                isDamaged = false,
+                damageSummary = null,
+                wardName = "Ward 10",
+                suburbName = "Southgate",
+                street = "33 Depot Access Road",
+                landmark = "Southgate Environmental Services Yard",
+                locDesc = "Industrial waste handling compound off Southgate Arterial.",
+                lat = -26.24840,
+                lon = 28.05290,
+                parcelCode = "GIS-WS-W10-033"
+            ),
+            SeedAssetSpec(
+                number = "AST-DEMO-EQ-009",
+                name = "Civic Precinct Standby Generator GEN-01 (Demo)",
+                description = "250kVA diesel emergency power generator backing up Civic Precinct control rooms.",
+                categoryCode = AssetCategoryCode.EQUIPMENT,
+                deptCode = "INFRASTRUCTURE",
+                linkedFacilityId = null,
+                installAgeDays = 420L,
+                lifeYears = 15,
+                condition = AssetConditionRating.GOOD,
+                status = AssetOperationalStatus.OPERATIONAL,
+                isDamaged = false,
+                damageSummary = null,
+                wardName = "Ward 1",
+                suburbName = "Civic Precinct",
+                street = "1 Town Hall Plaza",
+                landmark = "Civic Centre Plant Enclosure North",
+                locDesc = "Acoustic plant bay adjacent to Town Hall service entrance.",
+                lat = -26.20415,
+                lon = 28.04755,
+                parcelCode = "GIS-EQ-W01-001"
+            )
+        )
+
+        val defaultDept = departmentsByCode["INFRASTRUCTURE"] ?: departmentsByCode.values.firstOrNull() ?: return
+        assetSpecs.forEach { spec ->
+            val category = categoriesByCode[spec.categoryCode.code] ?: return@forEach
+            val dept = departmentsByCode[spec.deptCode] ?: defaultDept
+            val ward = wardsByName[spec.wardName]
+            val suburb = suburbsByName[spec.suburbName]?.suburb
+
+            val assetId = gisDao.insertAssetIgnore(
+                MunicipalAssetEntity(
+                    assetNumber = spec.number,
+                    name = spec.name,
+                    description = spec.description,
+                    categoryId = category.categoryId,
+                    responsibleDepartmentId = dept.departmentId,
+                    linkedFacilityId = spec.linkedFacilityId,
+                    acquisitionOrInstallDateEpochDay = todayEpochDay - spec.installAgeDays,
+                    estimatedUsefulLifeYears = spec.lifeYears,
+                    conditionRating = spec.condition.code,
+                    operationalStatus = spec.status.code,
+                    isDamaged = spec.isDamaged,
+                    damageSummary = spec.damageSummary,
+                    lastInspectionAtEpochMillis = null,
+                    isDemonstrationData = true,
+                    createdByUserId = null,
+                    createdAtEpochMillis = now - 86_400_000L,
+                    updatedAtEpochMillis = now - 86_400_000L
+                )
+            )
+            if (assetId <= 0L) return@forEach
+
+            gisDao.upsertAssetLocation(
+                AssetLocationEntity(
+                    assetId = assetId,
+                    wardId = ward?.wardId,
+                    suburbId = suburb?.suburbId,
+                    wardName = spec.wardName,
+                    suburbName = spec.suburbName,
+                    streetAddress = spec.street,
+                    landmark = spec.landmark,
+                    locationDescription = spec.locDesc,
+                    latitude = spec.lat,
+                    longitude = spec.lon,
+                    locationSource = if (spec.lat != null && spec.lon != null) {
+                        LocationCaptureSource.MANUAL_WITH_GPS.code
+                    } else {
+                        LocationCaptureSource.MANUAL.code
+                    },
+                    gisParcelCode = spec.parcelCode,
+                    updatedAtEpochMillis = now - 86_400_000L
+                )
+            )
+
+            gisDao.insertConditionHistory(
+                AssetConditionHistoryEntity(
+                    assetId = assetId,
+                    previousCondition = null,
+                    newCondition = spec.condition.code,
+                    previousOperationalStatus = null,
+                    newOperationalStatus = spec.status.code,
+                    changedByUserId = null,
+                    changeSource = "REGISTRATION",
+                    reason = "Initial demonstration asset register baseline.",
+                    changedAtEpochMillis = now - 86_400_000L
+                )
+            )
+
+            gisDao.insertGeographicReferencesIgnore(
+                listOf(
+                    GeographicReferenceEntity(
+                        referenceCode = "GEO-${spec.number}",
+                        entityType = "ASSET",
+                        entityId = assetId,
+                        gisParcelCode = spec.parcelCode,
+                        wardName = spec.wardName,
+                        suburbName = spec.suburbName,
+                        streetAddress = spec.street,
+                        landmark = spec.landmark,
+                        latitude = spec.lat,
+                        longitude = spec.lon,
+                        coordinateSource = LocationCaptureSource.MANUAL_WITH_GPS.code,
+                        mapSdkReady = false,
+                        notes = "Seeded demonstration GIS coordinate reference.",
+                        updatedAtEpochMillis = now - 86_400_000L
+                    )
+                )
+            )
+        }
+    }
+
+    private suspend fun seedFleetFoundationIfNeeded(now: Long) {
+        val fleetDao = database.fleetDao()
+        if (fleetDao.countVehicles() > 0) return
+
+        val todayEpochDay = LocalDate.now().toEpochDay()
+        val departmentsByCode = database.departmentDao().getAllDepartments().associateBy { it.departmentCode }
+        val defaultDept = departmentsByCode["ROADS_TRANSPORT"] ?: departmentsByCode.values.firstOrNull() ?: return
+        val waterDept = departmentsByCode["WATER_SANITATION"] ?: defaultDept
+        val elecDept = departmentsByCode["ELECTRICITY"] ?: defaultDept
+        val wasteDept = departmentsByCode["WASTE_MANAGEMENT"] ?: defaultDept
+        val adminDept = departmentsByCode["ADMINISTRATION"] ?: defaultDept
+
+        val driverSpecs = listOf(
+            VehicleDriverEntity(
+                driverCode = "DRV-DEMO-001",
+                departmentId = defaultDept.departmentId,
+                fullName = "Mandla Khumalo (Demo)",
+                phoneNumber = "082 555 4101",
+                licenceNumber = "EC-448910-GP",
+                licenceCode = "C1",
+                licenceExpiryEpochDay = todayEpochDay + 420L,
+                prdpExpiryEpochDay = todayEpochDay + 240L,
+                driverStatus = "ACTIVE",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            ),
+            VehicleDriverEntity(
+                driverCode = "DRV-DEMO-002",
+                departmentId = waterDept.departmentId,
+                fullName = "Pieter van der Merwe (Demo)",
+                phoneNumber = "082 555 4102",
+                licenceNumber = "B-781203-GP",
+                licenceCode = "B",
+                licenceExpiryEpochDay = todayEpochDay + 22L,
+                prdpExpiryEpochDay = null,
+                driverStatus = "ACTIVE",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            ),
+            VehicleDriverEntity(
+                driverCode = "DRV-DEMO-003",
+                departmentId = wasteDept.departmentId,
+                fullName = "Zanele Sithole (Demo)",
+                phoneNumber = "082 555 4103",
+                licenceNumber = "EC-990124-GP",
+                licenceCode = "EC",
+                licenceExpiryEpochDay = todayEpochDay + 310L,
+                prdpExpiryEpochDay = todayEpochDay + 190L,
+                driverStatus = "ACTIVE",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            ),
+            VehicleDriverEntity(
+                driverCode = "DRV-DEMO-004",
+                departmentId = elecDept.departmentId,
+                fullName = "Sibusiso Dlamini (Demo)",
+                phoneNumber = "082 555 4104",
+                licenceNumber = "C1-552019-GP",
+                licenceCode = "C1",
+                licenceExpiryEpochDay = todayEpochDay + 185L,
+                prdpExpiryEpochDay = todayEpochDay + 90L,
+                driverStatus = "ACTIVE",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            )
+        )
+
+        val driverIds = driverSpecs.map { spec ->
+            val inserted = fleetDao.insertDriverIgnore(spec)
+            if (inserted > 0L) inserted else fleetDao.getDriverByCode(spec.driverCode)?.driverId ?: 0L
+        }
+        val driver1Id = driverIds.getOrNull(0)?.takeIf { it > 0L }
+        val driver2Id = driverIds.getOrNull(1)?.takeIf { it > 0L }
+
+        // Seed 5 demo vehicles covering Available, Assigned, In Maintenance, Overdue Service, and Expiring Licence
+        val v1Id = fleetDao.insertVehicleIgnore(
+            VehicleEntity(
+                fleetNumber = "FLT-DEMO-001",
+                registrationNumber = "MP-RD-101GP",
+                vehicleType = "BAKKIE",
+                make = "Toyota",
+                model = "Hilux 2.4 GD-6 Single Cab",
+                modelYear = 2023,
+                vinNumber = "AHTBB3CD001901001",
+                departmentId = defaultDept.departmentId,
+                assignedDriverId = driver1Id,
+                currentMileageKm = 48_620L,
+                fuelType = "DIESEL",
+                tankCapacityLitres = 80.0,
+                licenceExpiryEpochDay = todayEpochDay + 195L,
+                insuranceExpiryEpochDay = todayEpochDay + 260L,
+                roadworthyExpiryEpochDay = todayEpochDay + 180L,
+                serviceIntervalKm = 15_000L,
+                serviceIntervalDays = 180,
+                lastServiceDateEpochDay = todayEpochDay - 90L,
+                lastServiceMileageKm = 42_000L,
+                nextServiceDueDateEpochDay = todayEpochDay + 90L,
+                nextServiceDueMileageKm = 57_000L,
+                conditionRating = "GOOD",
+                operationalStatus = "ASSIGNED",
+                homeDepot = "Works Yard East · Depot 1",
+                notes = "Demonstration assigned roads inspection bakkie with 2 full fuel logs.",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 60L * 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            )
+        )
+        if (v1Id > 0L) {
+            fleetDao.insertStatusHistoryIgnore(
+                VehicleStatusHistoryEntity(
+                    vehicleId = v1Id,
+                    previousStatus = "AVAILABLE",
+                    newStatus = "ASSIGNED",
+                    previousCondition = "GOOD",
+                    newCondition = "GOOD",
+                    mileageAtChangeKm = 48_100L,
+                    changeSource = "ASSIGNMENT",
+                    reason = "Assigned to Roads & Transport patrol crew (Demo).",
+                    changedAtEpochMillis = now - 3L * 86_400_000L
+                )
+            )
+            if (driver1Id != null) {
+                val asg1 = fleetDao.insertAssignmentIgnore(
+                    VehicleAssignmentEntity(
+                        assignmentReference = "FLT-ASG-DEMO-001",
+                        vehicleId = v1Id,
+                        driverId = driver1Id,
+                        departmentId = defaultDept.departmentId,
+                        purpose = "Ward 1–4 pothole inspection & signage patrol (Demo)",
+                        assignedAtEpochMillis = now - 3L * 86_400_000L,
+                        expectedReturnEpochDay = todayEpochDay + 4L,
+                        startMileageKm = 48_100L,
+                        assignmentStatus = "ACTIVE",
+                        createdAtEpochMillis = now - 3L * 86_400_000L,
+                        updatedAtEpochMillis = now - 3L * 86_400_000L
+                    )
+                )
+                if (asg1 > 0L) {
+                    fleetDao.insertTripIgnore(
+                        VehicleTripEntity(
+                            tripReference = "FLT-TRP-DEMO-001",
+                            assignmentId = asg1,
+                            vehicleId = v1Id,
+                            driverId = driver1Id,
+                            purpose = "Elm Street & Commissioner Road patching verification (Demo)",
+                            originLocation = "Works Yard East Depot",
+                            destinationLocation = "Ward 4 Elm Street",
+                            startedAtEpochMillis = now - 2L * 86_400_000L,
+                            endedAtEpochMillis = now - 2L * 86_400_000L + 10_800_000L,
+                            startMileageKm = 48_100L,
+                            endMileageKm = 48_360L,
+                            distanceKm = 260L,
+                            tripStatus = "COMPLETED",
+                            notes = "Completed route with no vehicle faults.",
+                            createdAtEpochMillis = now - 2L * 86_400_000L
+                        )
+                    )
+                }
+                // 3 chronological fuel transactions on v1 so consumption L/100km has sufficient data
+                fleetDao.insertFuelTransactionIgnore(
+                    FuelTransactionEntity(
+                        vehicleId = v1Id,
+                        driverId = driver1Id,
+                        receiptReference = "FUEL-DEMO-1001",
+                        fuelType = "DIESEL",
+                        quantityLitres = 58.0,
+                        costCents = 133_400L,
+                        odometerMileageKm = 47_500L,
+                        stationName = "Civic Municipal Depot Pump A",
+                        transactionDateEpochDay = todayEpochDay - 14L,
+                        isFullTank = true,
+                        notes = "Baseline full-tank demonstration fill.",
+                        createdAtEpochMillis = now - 14L * 86_400_000L
+                    )
+                )
+                fleetDao.insertFuelTransactionIgnore(
+                    FuelTransactionEntity(
+                        vehicleId = v1Id,
+                        driverId = driver1Id,
+                        receiptReference = "FUEL-DEMO-1002",
+                        fuelType = "DIESEL",
+                        quantityLitres = 52.4,
+                        costCents = 120_520L,
+                        odometerMileageKm = 48_060L,
+                        stationName = "Northgate Engen Fleet Card",
+                        transactionDateEpochDay = todayEpochDay - 5L,
+                        isFullTank = true,
+                        notes = "Mid-week refuel (Demo).",
+                        createdAtEpochMillis = now - 5L * 86_400_000L
+                    )
+                )
+                fleetDao.insertFuelTransactionIgnore(
+                    FuelTransactionEntity(
+                        vehicleId = v1Id,
+                        driverId = driver1Id,
+                        receiptReference = "FUEL-DEMO-1003",
+                        fuelType = "DIESEL",
+                        quantityLitres = 54.0,
+                        costCents = 124_200L,
+                        odometerMileageKm = 48_620L,
+                        stationName = "Civic Municipal Depot Pump A",
+                        transactionDateEpochDay = todayEpochDay - 1L,
+                        isFullTank = true,
+                        notes = "Latest full-tank demonstration fill.",
+                        createdAtEpochMillis = now - 86_400_000L
+                    )
+                )
+            }
+            fleetDao.insertServiceIgnore(
+                VehicleServiceEntity(
+                    vehicleId = v1Id,
+                    serviceType = "SCHEDULED_MINOR",
+                    serviceDateEpochDay = todayEpochDay - 90L,
+                    serviceMileageKm = 42_000L,
+                    providerName = "Municipal Central Workshop (Demo)",
+                    costCents = 485_000L,
+                    downtimeDays = 1,
+                    nextServiceDateEpochDay = todayEpochDay + 90L,
+                    nextServiceMileageKm = 57_000L,
+                    notes = "42,000km oil, filters, and brake inspection.",
+                    createdAtEpochMillis = now - 90L * 86_400_000L
+                )
+            )
+        }
+
+        val v2Id = fleetDao.insertVehicleIgnore(
+            VehicleEntity(
+                fleetNumber = "FLT-DEMO-002",
+                registrationNumber = "MP-WS-204GP",
+                vehicleType = "VACUUM_TANKER",
+                make = "Isuzu",
+                model = "FTR 850 Sewer Vacuum Tanker",
+                modelYear = 2021,
+                vinNumber = "JAANPR75L2021002",
+                departmentId = waterDept.departmentId,
+                assignedDriverId = null,
+                currentMileageKm = 94_300L,
+                fuelType = "DIESEL",
+                tankCapacityLitres = 200.0,
+                licenceExpiryEpochDay = todayEpochDay + 14L, // Upcoming licence expiry within 30 days
+                insuranceExpiryEpochDay = todayEpochDay + 120L,
+                roadworthyExpiryEpochDay = todayEpochDay + 14L,
+                serviceIntervalKm = 15_000L,
+                serviceIntervalDays = 180,
+                lastServiceDateEpochDay = todayEpochDay - 205L,
+                lastServiceMileageKm = 78_000L,
+                nextServiceDueDateEpochDay = todayEpochDay - 25L, // Overdue service
+                nextServiceDueMileageKm = 93_000L, // Overdue by mileage too
+                conditionRating = "FAIR",
+                operationalStatus = "AVAILABLE",
+                homeDepot = "Waterworks Depot · Sector 2",
+                notes = "Demonstration tanker flagged for overdue servicing and upcoming licence renewal.",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 60L * 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            )
+        )
+        if (v2Id > 0L) {
+            fleetDao.insertStatusHistoryIgnore(
+                VehicleStatusHistoryEntity(
+                    vehicleId = v2Id,
+                    previousStatus = null,
+                    newStatus = "AVAILABLE",
+                    previousCondition = null,
+                    newCondition = "FAIR",
+                    mileageAtChangeKm = 94_300L,
+                    changeSource = "REGISTRATION",
+                    reason = "Initial demonstration fleet baseline.",
+                    changedAtEpochMillis = now - 60L * 86_400_000L
+                )
+            )
+            // Single fuel transaction on v2 (insufficient for L/100km consumption summary)
+            fleetDao.insertFuelTransactionIgnore(
+                FuelTransactionEntity(
+                    vehicleId = v2Id,
+                    driverId = driver2Id,
+                    receiptReference = "FUEL-DEMO-2001",
+                    fuelType = "DIESEL",
+                    quantityLitres = 145.0,
+                    costCents = 333_500L,
+                    odometerMileageKm = 94_300L,
+                    stationName = "Southgate Bulk Diesel",
+                    transactionDateEpochDay = todayEpochDay - 6L,
+                    isFullTank = true,
+                    notes = "Single baseline fuel entry (insufficient data for L/100km).",
+                    createdAtEpochMillis = now - 6L * 86_400_000L
+                )
+            )
+        }
+
+        val v3Id = fleetDao.insertVehicleIgnore(
+            VehicleEntity(
+                fleetNumber = "FLT-DEMO-003",
+                registrationNumber = "MP-EL-309GP",
+                vehicleType = "AERIAL_BUCKET_TRUCK",
+                make = "UD Trucks",
+                model = "Croner MKE Streetlight Hoist",
+                modelYear = 2020,
+                vinNumber = "JPCZK30A0202003",
+                departmentId = elecDept.departmentId,
+                assignedDriverId = null,
+                currentMileageKm = 112_800L,
+                fuelType = "DIESEL",
+                tankCapacityLitres = 180.0,
+                licenceExpiryEpochDay = todayEpochDay + 110L,
+                insuranceExpiryEpochDay = todayEpochDay + 19L, // Upcoming insurance expiry
+                roadworthyExpiryEpochDay = todayEpochDay + 110L,
+                serviceIntervalKm = 15_000L,
+                serviceIntervalDays = 180,
+                lastServiceDateEpochDay = todayEpochDay - 60L,
+                lastServiceMileageKm = 109_000L,
+                nextServiceDueDateEpochDay = todayEpochDay + 120L,
+                nextServiceDueMileageKm = 124_000L,
+                conditionRating = "POOR",
+                operationalStatus = "IN_MAINTENANCE",
+                homeDepot = "Electrical Control Yard · Northgate",
+                notes = "Demonstration bucket truck currently in workshop for hydraulic boom cylinder reseal.",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 60L * 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            )
+        )
+        if (v3Id > 0L) {
+            fleetDao.insertMaintenanceIgnore(
+                VehicleMaintenanceEntity(
+                    vehicleId = v3Id,
+                    maintenanceType = "CORRECTIVE_REPAIR",
+                    issueSummary = "Hydraulic elevation cylinder oil weep (Demo)",
+                    workPerformed = "Stripping boom seal kit and pressure-testing relief valves.",
+                    providerName = "Highveld Hydraulics & Fleet Workshop",
+                    costCents = 1_850_000L,
+                    odometerMileageKm = 112_800L,
+                    startedDateEpochDay = todayEpochDay - 4L,
+                    completedDateEpochDay = null,
+                    downtimeDays = 4,
+                    maintenanceStatus = "IN_PROGRESS",
+                    createdAtEpochMillis = now - 4L * 86_400_000L,
+                    updatedAtEpochMillis = now - 86_400_000L
+                )
+            )
+            fleetDao.insertStatusHistoryIgnore(
+                VehicleStatusHistoryEntity(
+                    vehicleId = v3Id,
+                    previousStatus = "AVAILABLE",
+                    newStatus = "IN_MAINTENANCE",
+                    previousCondition = "FAIR",
+                    newCondition = "POOR",
+                    mileageAtChangeKm = 112_800L,
+                    changeSource = "MAINTENANCE",
+                    reason = "Booked into hydraulic workshop (Demo).",
+                    changedAtEpochMillis = now - 4L * 86_400_000L
+                )
+            )
+        }
+
+        val v4Id = fleetDao.insertVehicleIgnore(
+            VehicleEntity(
+                fleetNumber = "FLT-DEMO-004",
+                registrationNumber = "MP-AD-412GP",
+                vehicleType = "SEDAN",
+                make = "Volkswagen",
+                model = "Polo Sedan 1.6 Inspector Pool",
+                modelYear = 2024,
+                vinNumber = "AAVZZZ60Z2024004",
+                departmentId = adminDept.departmentId,
+                assignedDriverId = null,
+                currentMileageKm = 18_450L,
+                fuelType = "PETROL",
+                tankCapacityLitres = 45.0,
+                licenceExpiryEpochDay = todayEpochDay + 240L,
+                insuranceExpiryEpochDay = todayEpochDay + 240L,
+                roadworthyExpiryEpochDay = todayEpochDay + 300L,
+                serviceIntervalKm = 15_000L,
+                serviceIntervalDays = 365,
+                lastServiceDateEpochDay = todayEpochDay - 45L,
+                lastServiceMileageKm = 15_000L,
+                nextServiceDueDateEpochDay = todayEpochDay + 320L,
+                nextServiceDueMileageKm = 30_000L,
+                conditionRating = "EXCELLENT",
+                operationalStatus = "AVAILABLE",
+                homeDepot = "Civic Centre Basement Pool",
+                notes = "Available demonstration pool sedan for building & compliance inspections.",
+                isDemonstrationData = true,
+                createdAtEpochMillis = now - 60L * 86_400_000L,
+                updatedAtEpochMillis = now - 86_400_000L
+            )
+        )
+        if (v4Id > 0L) {
+            fleetDao.insertStatusHistoryIgnore(
+                VehicleStatusHistoryEntity(
+                    vehicleId = v4Id,
+                    previousStatus = null,
+                    newStatus = "AVAILABLE",
+                    previousCondition = null,
+                    newCondition = "EXCELLENT",
+                    mileageAtChangeKm = 18_450L,
+                    changeSource = "REGISTRATION",
+                    reason = "Initial demonstration fleet baseline.",
+                    changedAtEpochMillis = now - 60L * 86_400_000L
+                )
+            )
+        }
+    }
+
     private companion object {
         const val MODULE_IDENTITY = "MOD_01_IDENTITY"
         const val MODULE_MAINTENANCE = "MOD_02_MAINTENANCE"
@@ -1738,5 +2878,8 @@ class DatabaseSeeder(
         const val MODULE_NOTIFICATIONS_DOCUMENTS = "MOD_06_NOTIFICATIONS_DOCS"
         const val MODULE_FINANCE = "MOD_07_FINANCE"
         const val MODULE_SYSTEM_ADMIN = "MOD_08_SYSTEM_ADMIN"
+        const val MODULE_COMPLAINTS_APPEALS = "MOD_09_COMPLAINTS_APPEALS"
+        const val MODULE_GIS_ASSETS = "MOD_10_GIS_ASSETS"
+        const val MODULE_FLEET = "MOD_11_FLEET"
     }
 }

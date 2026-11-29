@@ -42,6 +42,10 @@ interface JobApplicationDao {
     fun observeApplicationsForApplicant(applicantUserId: Long): Flow<List<JobApplicationWithDetails>>
 
     @Transaction
+    @Query("SELECT * FROM job_applications WHERE applicant_user_id = :applicantUserId ORDER BY updated_at_epoch_millis DESC, applicationId DESC")
+    suspend fun getApplicationsForApplicant(applicantUserId: Long): List<JobApplicationWithDetails>
+
+    @Transaction
     @Query("SELECT * FROM job_applications ORDER BY updated_at_epoch_millis DESC, applicationId DESC")
     fun observeAllApplications(): Flow<List<JobApplicationWithDetails>>
 

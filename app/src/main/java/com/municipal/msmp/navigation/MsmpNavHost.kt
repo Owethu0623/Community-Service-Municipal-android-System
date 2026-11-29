@@ -13,6 +13,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.municipal.msmp.di.AppContainer
+import com.municipal.msmp.domain.model.AppealSourceModule
 import com.municipal.msmp.domain.model.DocumentCategoryCode
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementScreen
 import com.municipal.msmp.presentation.screens.bookingadmin.BookingApplicationManagementViewModel
@@ -32,6 +33,28 @@ import com.municipal.msmp.presentation.screens.citizen.CitizenAccountSettingsScr
 import com.municipal.msmp.presentation.screens.citizen.CitizenDashboardScreen
 import com.municipal.msmp.presentation.screens.citizen.CitizenDashboardViewModel
 import com.municipal.msmp.presentation.screens.citizen.PublicAnnouncementsScreen
+import com.municipal.msmp.presentation.screens.complaints.AppealDetailScreen
+import com.municipal.msmp.presentation.screens.complaints.AppealDetailViewModel
+import com.municipal.msmp.presentation.screens.complaints.ComplaintDetailScreen
+import com.municipal.msmp.presentation.screens.complaints.ComplaintDetailViewModel
+import com.municipal.msmp.presentation.screens.complaints.ComplaintsPortalScreen
+import com.municipal.msmp.presentation.screens.complaints.ComplaintsPortalViewModel
+import com.municipal.msmp.presentation.screens.complaints.ConsultationDetailScreen
+import com.municipal.msmp.presentation.screens.complaints.ConsultationDetailViewModel
+import com.municipal.msmp.presentation.screens.complaints.OfficerAppealReviewScreen
+import com.municipal.msmp.presentation.screens.complaints.OfficerAppealReviewViewModel
+import com.municipal.msmp.presentation.screens.complaints.OfficerAppealsQueueScreen
+import com.municipal.msmp.presentation.screens.complaints.OfficerAppealsQueueViewModel
+import com.municipal.msmp.presentation.screens.complaints.OfficerComplaintReviewScreen
+import com.municipal.msmp.presentation.screens.complaints.OfficerComplaintReviewViewModel
+import com.municipal.msmp.presentation.screens.complaints.OfficerComplaintsQueueScreen
+import com.municipal.msmp.presentation.screens.complaints.OfficerComplaintsQueueViewModel
+import com.municipal.msmp.presentation.screens.complaints.PublicParticipationScreen
+import com.municipal.msmp.presentation.screens.complaints.PublicParticipationViewModel
+import com.municipal.msmp.presentation.screens.complaints.SubmitAppealScreen
+import com.municipal.msmp.presentation.screens.complaints.SubmitAppealViewModel
+import com.municipal.msmp.presentation.screens.complaints.SubmitComplaintScreen
+import com.municipal.msmp.presentation.screens.complaints.SubmitComplaintViewModel
 import com.municipal.msmp.presentation.screens.documents.DocumentCentreScreen
 import com.municipal.msmp.presentation.screens.documents.DocumentCentreViewModel
 import com.municipal.msmp.presentation.screens.documents.DocumentDetailScreen
@@ -70,8 +93,30 @@ import com.municipal.msmp.presentation.screens.finance.FinanceRefundsScreen
 import com.municipal.msmp.presentation.screens.finance.FinanceRefundsViewModel
 import com.municipal.msmp.presentation.screens.finance.FinanceReportsScreen
 import com.municipal.msmp.presentation.screens.finance.FinanceReportsViewModel
+import com.municipal.msmp.presentation.screens.fleet.FleetAssignmentsAndTripsScreen
+import com.municipal.msmp.presentation.screens.fleet.FleetAssignmentsAndTripsViewModel
+import com.municipal.msmp.presentation.screens.fleet.FleetDashboardScreen
+import com.municipal.msmp.presentation.screens.fleet.FleetDashboardViewModel
+import com.municipal.msmp.presentation.screens.fleet.FleetReportsScreen
+import com.municipal.msmp.presentation.screens.fleet.FleetReportsViewModel
+import com.municipal.msmp.presentation.screens.fleet.FleetVehiclesScreen
+import com.municipal.msmp.presentation.screens.fleet.FleetVehiclesViewModel
+import com.municipal.msmp.presentation.screens.fleet.RegisterOrEditVehicleScreen
+import com.municipal.msmp.presentation.screens.fleet.RegisterOrEditVehicleViewModel
+import com.municipal.msmp.presentation.screens.fleet.VehicleDetailScreen
+import com.municipal.msmp.presentation.screens.fleet.VehicleDetailViewModel
 import com.municipal.msmp.presentation.screens.forgotpassword.ForgotPasswordScreen
 import com.municipal.msmp.presentation.screens.forgotpassword.ForgotPasswordViewModel
+import com.municipal.msmp.presentation.screens.gis.AssetDetailScreen
+import com.municipal.msmp.presentation.screens.gis.AssetDetailViewModel
+import com.municipal.msmp.presentation.screens.gis.AssetRegisterScreen
+import com.municipal.msmp.presentation.screens.gis.AssetRegisterViewModel
+import com.municipal.msmp.presentation.screens.gis.GisAssetReportsScreen
+import com.municipal.msmp.presentation.screens.gis.GisAssetReportsViewModel
+import com.municipal.msmp.presentation.screens.gis.GisMapExplorerScreen
+import com.municipal.msmp.presentation.screens.gis.GisMapExplorerViewModel
+import com.municipal.msmp.presentation.screens.gis.RegisterOrEditAssetScreen
+import com.municipal.msmp.presentation.screens.gis.RegisterOrEditAssetViewModel
 import com.municipal.msmp.presentation.screens.hr.HrApplicantManagementScreen
 import com.municipal.msmp.presentation.screens.hr.HrApplicantManagementViewModel
 import com.municipal.msmp.presentation.screens.hr.HrApplicationReviewScreen
@@ -168,17 +213,6 @@ private data class CitizenModulePlaceholderConfig(
 
 private val CITIZEN_MODULE_PLACEHOLDERS = listOf(
     CitizenModulePlaceholderConfig(
-        destination = MsmpDestination.SubmitComplaintPlaceholder,
-        title = "Submit a Complaint",
-        subtitle = "Module 9 · Citizen Engagement, Complaints & Appeals",
-        summary = "Formal channel for submitting municipal service complaints, billing queries, and administrative appeals.",
-        plannedCapabilities = listOf(
-            "Log structured complaints and appeal references",
-            "Attach supporting correspondence",
-            "Monitor municipal resolution timelines"
-        )
-    ),
-    CitizenModulePlaceholderConfig(
         destination = MsmpDestination.MunicipalProjectsPlaceholder,
         title = "View Municipal Projects",
         subtitle = "Module 12 · Municipal Projects & Infrastructure Development",
@@ -232,15 +266,6 @@ private val OTHER_ROLE_DASHBOARDS = listOf(
         )
     ),
     RoleDashboardConfig(
-        destination = MsmpDestination.FleetDashboard,
-        title = "Fleet Dashboard",
-        subtitle = "Municipal Fleet, Equipment & Resource Control",
-        summary = "Fleet officer workspace for municipal vehicle assignments, preventative maintenance schedules, and fuel/equipment tracking.",
-        plannedCapabilities = listOf(
-            "Module 11: Municipal Fleet, Equipment & Resource Management"
-        )
-    ),
-    RoleDashboardConfig(
         destination = MsmpDestination.StoresAndInventoryDashboard,
         title = "Stores and Inventory Dashboard",
         subtitle = "Warehouse Stock & Material Issuance",
@@ -278,6 +303,21 @@ fun MsmpNavHost(
     }
     val handleOpenDocuments: () -> Unit = {
         navController.navigate(MsmpDestination.DocumentCentre.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenGisMap: () -> Unit = {
+        navController.navigate(MsmpDestination.GisMapExplorer.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenAssetRegister: () -> Unit = {
+        navController.navigate(MsmpDestination.AssetRegister.route) {
+            launchSingleTop = true
+        }
+    }
+    val handleOpenFleet: () -> Unit = {
+        navController.navigate(MsmpDestination.FleetDashboard.route) {
             launchSingleTop = true
         }
     }
@@ -463,6 +503,26 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenComplaintDetail = { complaintId ->
+                    navController.navigate(
+                        MsmpDestination.complaintDetailRoute(complaintId)
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAppealDetail = { appealId ->
+                    navController.navigate(
+                        MsmpDestination.appealDetailRoute(appealId)
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPublicParticipation = {
+                    navController.navigate(MsmpDestination.PublicParticipation.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenGisMap = handleOpenGisMap,
                 onOpenAnnouncements = {
                     navController.navigate(MsmpDestination.PublicAnnouncements.route) {
                         launchSingleTop = true
@@ -631,7 +691,12 @@ fun MsmpNavHost(
             )
             PublicAnnouncementsScreen(
                 viewModel = dashboardViewModel,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onOpenPublicParticipation = {
+                    navController.navigate(MsmpDestination.PublicParticipation.route) {
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 
@@ -719,6 +784,19 @@ fun MsmpNavHost(
                         launchSingleTop = true
                     }
                 },
+                onOpenComplaintsAppeals = {
+                    navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPublicParticipation = {
+                    navController.navigate(MsmpDestination.PublicParticipation.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenGisMap = handleOpenGisMap,
+                onOpenAssetRegister = handleOpenAssetRegister,
+                onOpenFleet = handleOpenFleet,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -810,6 +888,8 @@ fun MsmpNavHost(
                     }
                 },
                 onSignOut = handleSignOut,
+                onOpenGisMap = handleOpenGisMap,
+                onOpenAssetRegister = handleOpenAssetRegister,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -878,6 +958,9 @@ fun MsmpNavHost(
                     }
                 },
                 onSignOut = handleSignOut,
+                onOpenGisMap = handleOpenGisMap,
+                onOpenAssetRegister = handleOpenAssetRegister,
+                onOpenFleet = handleOpenFleet,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -1131,6 +1214,8 @@ fun MsmpNavHost(
                     }
                 },
                 onSignOut = handleSignOut,
+                onOpenGisMap = handleOpenGisMap,
+                onOpenAssetRegister = handleOpenAssetRegister,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -1620,6 +1705,19 @@ fun MsmpNavHost(
                     }
                 },
                 onSignOut = handleSignOut,
+                onOpenComplaintsAppeals = {
+                    navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPublicParticipation = {
+                    navController.navigate(MsmpDestination.PublicParticipation.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenGisMap = handleOpenGisMap,
+                onOpenAssetRegister = handleOpenAssetRegister,
+                onOpenFleet = handleOpenFleet,
                 onOpenNotifications = handleOpenNotifications,
                 onOpenDocuments = handleOpenDocuments
             )
@@ -2110,8 +2208,589 @@ fun MsmpNavHost(
             )
         }
 
+        // Batch 11: Complaints, Appeals & Public Participation
+        composable(route = MsmpDestination.ComplaintsPortal.route) {
+            val portalVm: ComplaintsPortalViewModel = viewModel(
+                factory = ComplaintsPortalViewModel.provideFactory(
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ComplaintsPortalScreen(
+                viewModel = portalVm,
+                onNavigateBack = { navController.popBackStack() },
+                onSubmitComplaint = {
+                    navController.navigate(MsmpDestination.SubmitComplaint.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSubmitAppeal = {
+                    navController.navigate(MsmpDestination.submitAppealRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenComplaintDetail = { complaintId ->
+                    navController.navigate(MsmpDestination.complaintDetailRoute(complaintId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAppealDetail = { appealId ->
+                    navController.navigate(MsmpDestination.appealDetailRoute(appealId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPublicParticipation = {
+                    navController.navigate(MsmpDestination.PublicParticipation.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenOfficerComplaintsQueue = {
+                    navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.SubmitComplaint.route) {
+            val submitVm: SubmitComplaintViewModel = viewModel(
+                factory = SubmitComplaintViewModel.provideFactory(
+                    repository = appContainer.complaintsAppealsRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            SubmitComplaintScreen(
+                viewModel = submitVm,
+                onNavigateBack = { navController.popBackStack() },
+                onComplaintSubmitted = { complaintId ->
+                    navController.navigate(MsmpDestination.complaintDetailRoute(complaintId)) {
+                        popUpTo(MsmpDestination.ComplaintsPortal.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ComplaintDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_COMPLAINT_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val complaintId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_COMPLAINT_ID) ?: -1L
+            val detailVm: ComplaintDetailViewModel = viewModel(
+                factory = ComplaintDetailViewModel.provideFactory(
+                    complaintId = complaintId,
+                    repository = appContainer.complaintsAppealsRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ComplaintDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onLodgeAppealForComplaint = { id ->
+                    navController.navigate(
+                        MsmpDestination.submitAppealRoute(
+                            sourceModule = AppealSourceModule.COMPLAINT.code,
+                            sourceRecordId = id
+                        )
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAppealDetail = { appealId ->
+                    navController.navigate(MsmpDestination.appealDetailRoute(appealId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.SubmitAppeal.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_SOURCE_MODULE) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                },
+                navArgument(MsmpDestination.ARG_SOURCE_RECORD_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawModule = backStackEntry.arguments?.getString(MsmpDestination.ARG_SOURCE_MODULE)
+            val rawId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_SOURCE_RECORD_ID) ?: -1L
+            val preselectedModule = rawModule?.takeIf { it.isNotBlank() }?.let { AppealSourceModule.fromCode(it) }
+            val preselectedId = rawId.takeIf { it > 0L }
+            val submitAppealVm: SubmitAppealViewModel = viewModel(
+                factory = SubmitAppealViewModel.provideFactory(
+                    sourceModule = preselectedModule,
+                    sourceRecordId = preselectedId,
+                    repository = appContainer.complaintsAppealsRepository,
+                    attachmentStorageManager = appContainer.attachmentStorageManager,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            SubmitAppealScreen(
+                viewModel = submitAppealVm,
+                onNavigateBack = { navController.popBackStack() },
+                onAppealSubmitted = { appealId ->
+                    navController.navigate(MsmpDestination.appealDetailRoute(appealId)) {
+                        popUpTo(MsmpDestination.ComplaintsPortal.route) { inclusive = false }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.AppealDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_APPEAL_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val appealId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_APPEAL_ID) ?: -1L
+            val appealDetailVm: AppealDetailViewModel = viewModel(
+                factory = AppealDetailViewModel.provideFactory(
+                    appealId = appealId,
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            AppealDetailScreen(
+                viewModel = appealDetailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.OfficerComplaintsQueue.route) {
+            val officerQueueVm: OfficerComplaintsQueueViewModel = viewModel(
+                factory = OfficerComplaintsQueueViewModel.provideFactory(
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            OfficerComplaintsQueueScreen(
+                viewModel = officerQueueVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenComplaintReview = { complaintId ->
+                    navController.navigate(MsmpDestination.officerComplaintReviewRoute(complaintId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAppealsQueue = {
+                    navController.navigate(MsmpDestination.OfficerAppealsQueue.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenPublicParticipation = {
+                    navController.navigate(MsmpDestination.PublicParticipation.route) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.OfficerComplaintReview.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_COMPLAINT_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val complaintId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_COMPLAINT_ID) ?: -1L
+            val reviewVm: OfficerComplaintReviewViewModel = viewModel(
+                factory = OfficerComplaintReviewViewModel.provideFactory(
+                    complaintId = complaintId,
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            OfficerComplaintReviewScreen(
+                viewModel = reviewVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.OfficerAppealsQueue.route) {
+            val appealsQueueVm: OfficerAppealsQueueViewModel = viewModel(
+                factory = OfficerAppealsQueueViewModel.provideFactory(
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            OfficerAppealsQueueScreen(
+                viewModel = appealsQueueVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenAppealReview = { appealId ->
+                    navController.navigate(MsmpDestination.officerAppealReviewRoute(appealId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.OfficerAppealReview.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_APPEAL_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val appealId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_APPEAL_ID) ?: -1L
+            val appealReviewVm: OfficerAppealReviewViewModel = viewModel(
+                factory = OfficerAppealReviewViewModel.provideFactory(
+                    appealId = appealId,
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            OfficerAppealReviewScreen(
+                viewModel = appealReviewVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.PublicParticipation.route) {
+            val participationVm: PublicParticipationViewModel = viewModel(
+                factory = PublicParticipationViewModel.provideFactory(
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            PublicParticipationScreen(
+                viewModel = participationVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenConsultationDetail = { consultationId ->
+                    navController.navigate(MsmpDestination.consultationDetailRoute(consultationId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.ConsultationDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_CONSULTATION_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val consultationId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_CONSULTATION_ID) ?: -1L
+            val detailVm: ConsultationDetailViewModel = viewModel(
+                factory = ConsultationDetailViewModel.provideFactory(
+                    consultationId = consultationId,
+                    repository = appContainer.complaintsAppealsRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            ConsultationDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(route = MsmpDestination.GisMapExplorer.route) {
+            val mapVm: GisMapExplorerViewModel = viewModel(
+                factory = GisMapExplorerViewModel.provideFactory(
+                    repository = appContainer.gisAssetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            GisMapExplorerScreen(
+                viewModel = mapVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenAssetRegister = handleOpenAssetRegister,
+                onOpenGisReports = {
+                    navController.navigate(MsmpDestination.GisAssetReports.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAssetDetail = { assetId ->
+                    navController.navigate(MsmpDestination.assetDetailRoute(assetId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFacilityDetail = { facilityId ->
+                    navController.navigate(MsmpDestination.facilityDetailsRoute(facilityId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMaintenanceRequestDetail = { requestId ->
+                    navController.navigate(MsmpDestination.adminRequestDetailRoute(requestId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.AssetRegister.route) {
+            val registerVm: AssetRegisterViewModel = viewModel(
+                factory = AssetRegisterViewModel.provideFactory(
+                    repository = appContainer.gisAssetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            AssetRegisterScreen(
+                viewModel = registerVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenMapExplorer = handleOpenGisMap,
+                onOpenGisReports = {
+                    navController.navigate(MsmpDestination.GisAssetReports.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenCreateAsset = {
+                    navController.navigate(MsmpDestination.registerOrEditAssetRoute(null)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAssetDetail = { assetId ->
+                    navController.navigate(MsmpDestination.assetDetailRoute(assetId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.RegisterOrEditAsset.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_ASSET_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawAssetId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_ASSET_ID) ?: -1L
+            val editAssetId = rawAssetId.takeIf { it > 0L }
+            val editorVm: RegisterOrEditAssetViewModel = viewModel(
+                factory = RegisterOrEditAssetViewModel.provideFactory(
+                    assetId = editAssetId,
+                    repository = appContainer.gisAssetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            RegisterOrEditAssetScreen(
+                viewModel = editorVm,
+                onNavigateBack = { navController.popBackStack() },
+                onAssetSaved = { savedId ->
+                    navController.navigate(MsmpDestination.assetDetailRoute(savedId)) {
+                        popUpTo(MsmpDestination.RegisterOrEditAsset.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.AssetDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_ASSET_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val assetId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_ASSET_ID) ?: -1L
+            val detailVm: AssetDetailViewModel = viewModel(
+                factory = AssetDetailViewModel.provideFactory(
+                    assetId = assetId,
+                    repository = appContainer.gisAssetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            AssetDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEditAsset = { id ->
+                    navController.navigate(MsmpDestination.registerOrEditAssetRoute(id)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMaintenanceRequestDetail = { requestId ->
+                    navController.navigate(MsmpDestination.adminRequestDetailRoute(requestId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.GisAssetReports.route) {
+            val reportsVm: GisAssetReportsViewModel = viewModel(
+                factory = GisAssetReportsViewModel.provideFactory(
+                    repository = appContainer.gisAssetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            GisAssetReportsScreen(
+                viewModel = reportsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenAssetDetail = { assetId ->
+                    navController.navigate(MsmpDestination.assetDetailRoute(assetId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenMaintenanceRequestDetail = { requestId ->
+                    navController.navigate(MsmpDestination.adminRequestDetailRoute(requestId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.FleetDashboard.route) {
+            val fleetVm: FleetDashboardViewModel = viewModel(
+                factory = FleetDashboardViewModel.provideFactory(
+                    repository = appContainer.fleetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            val canGoBack = navController.previousBackStackEntry != null
+            FleetDashboardScreen(
+                viewModel = fleetVm,
+                onOpenVehicleRegister = {
+                    navController.navigate(MsmpDestination.FleetVehicles.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRegisterVehicle = {
+                    navController.navigate(MsmpDestination.registerOrEditVehicleRoute()) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenVehicleDetail = { vehicleId ->
+                    navController.navigate(MsmpDestination.vehicleDetailRoute(vehicleId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAssignmentsAndTrips = {
+                    navController.navigate(MsmpDestination.FleetAssignmentsTrips.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenFleetReports = {
+                    navController.navigate(MsmpDestination.FleetReports.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenGisMap = handleOpenGisMap,
+                onOpenProfile = {
+                    navController.navigate(MsmpDestination.Profile.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onSignOut = handleSignOut,
+                onNavigateBack = if (canGoBack) ({ navController.popBackStack() }) else null,
+                onOpenNotifications = handleOpenNotifications,
+                onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.FleetVehicles.route) {
+            val vehiclesVm: FleetVehiclesViewModel = viewModel(
+                factory = FleetVehiclesViewModel.provideFactory(
+                    repository = appContainer.fleetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FleetVehiclesScreen(
+                viewModel = vehiclesVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenVehicleDetail = { vehicleId ->
+                    navController.navigate(MsmpDestination.vehicleDetailRoute(vehicleId)) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenRegisterVehicle = {
+                    navController.navigate(MsmpDestination.registerOrEditVehicleRoute()) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.RegisterOrEditVehicle.route,
+            arguments = listOf(
+                navArgument(MsmpDestination.ARG_VEHICLE_ID) {
+                    type = NavType.LongType
+                    defaultValue = -1L
+                }
+            )
+        ) { backStackEntry ->
+            val rawVehicleId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_VEHICLE_ID) ?: -1L
+            val editVehicleId = rawVehicleId.takeIf { it > 0L }
+            val editorVm: RegisterOrEditVehicleViewModel = viewModel(
+                factory = RegisterOrEditVehicleViewModel.provideFactory(
+                    vehicleId = editVehicleId,
+                    repository = appContainer.fleetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            RegisterOrEditVehicleScreen(
+                viewModel = editorVm,
+                onNavigateBack = { navController.popBackStack() },
+                onVehicleSaved = { savedId ->
+                    navController.navigate(MsmpDestination.vehicleDetailRoute(savedId)) {
+                        popUpTo(MsmpDestination.RegisterOrEditVehicle.route) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = MsmpDestination.VehicleDetail.route,
+            arguments = listOf(navArgument(MsmpDestination.ARG_VEHICLE_ID) { type = NavType.LongType })
+        ) { backStackEntry ->
+            val vehicleId = backStackEntry.arguments?.getLong(MsmpDestination.ARG_VEHICLE_ID) ?: -1L
+            val detailVm: VehicleDetailViewModel = viewModel(
+                factory = VehicleDetailViewModel.provideFactory(
+                    vehicleId = vehicleId,
+                    repository = appContainer.fleetRepository,
+                    sessionManager = appContainer.sessionManager,
+                    attachmentStorageManager = appContainer.attachmentStorageManager
+                )
+            )
+            VehicleDetailScreen(
+                viewModel = detailVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEditVehicle = { id ->
+                    navController.navigate(MsmpDestination.registerOrEditVehicleRoute(id)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.FleetAssignmentsTrips.route) {
+            val assignVm: FleetAssignmentsAndTripsViewModel = viewModel(
+                factory = FleetAssignmentsAndTripsViewModel.provideFactory(
+                    repository = appContainer.fleetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FleetAssignmentsAndTripsScreen(
+                viewModel = assignVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenVehicleDetail = { vehicleId ->
+                    navController.navigate(MsmpDestination.vehicleDetailRoute(vehicleId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
+        composable(route = MsmpDestination.FleetReports.route) {
+            val reportsVm: FleetReportsViewModel = viewModel(
+                factory = FleetReportsViewModel.provideFactory(
+                    repository = appContainer.fleetRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            FleetReportsScreen(
+                viewModel = reportsVm,
+                onNavigateBack = { navController.popBackStack() },
+                onOpenVehicleDetail = { vehicleId ->
+                    navController.navigate(MsmpDestination.vehicleDetailRoute(vehicleId)) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+
         OTHER_ROLE_DASHBOARDS.forEach { config ->
             composable(route = config.destination.route) {
+                val showGovernanceShortcut = config.destination == MsmpDestination.ComplianceDashboard ||
+                    config.destination == MsmpDestination.AuditDashboard
+                val showGisShortcut = config.destination == MsmpDestination.ProjectsDashboard
                 PlaceholderScreen(
                     title = config.title,
                     subtitle = config.subtitle,
@@ -2126,7 +2805,23 @@ fun MsmpNavHost(
                     onOpenNotifications = handleOpenNotifications,
                     onOpenDocuments = handleOpenDocuments,
                     primaryActionLabel = "Sign Out",
-                    onPrimaryAction = handleSignOut
+                    onPrimaryAction = handleSignOut,
+                    secondaryActionLabel = when {
+                        showGovernanceShortcut -> "Open Complaints & Appeals Queue"
+                        showGisShortcut -> "Open GIS Map & Asset Register"
+                        else -> null
+                    },
+                    onSecondaryAction = when {
+                        showGovernanceShortcut -> {
+                            {
+                                navController.navigate(MsmpDestination.OfficerComplaintsQueue.route) {
+                                    launchSingleTop = true
+                                }
+                            }
+                        }
+                        showGisShortcut -> handleOpenAssetRegister
+                        else -> null
+                    }
                 )
             }
         }

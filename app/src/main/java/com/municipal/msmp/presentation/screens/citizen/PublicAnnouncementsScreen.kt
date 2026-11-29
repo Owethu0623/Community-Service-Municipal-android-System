@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.domain.model.AnnouncementCategory
 import com.municipal.msmp.presentation.components.MsmpNoticeBanner
+import com.municipal.msmp.presentation.components.MsmpOutlinedButton
 import com.municipal.msmp.presentation.components.MsmpTopBar
 import com.municipal.msmp.presentation.components.PublicAnnouncementCard
 import com.municipal.msmp.presentation.theme.AccentBlueSurface
@@ -40,7 +41,8 @@ import com.municipal.msmp.presentation.theme.TextSecondary
 @Composable
 fun PublicAnnouncementsScreen(
     viewModel: CitizenDashboardViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onOpenPublicParticipation: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -111,10 +113,15 @@ fun PublicAnnouncementsScreen(
             ) {
                 MsmpNoticeBanner(
                     icon = Icons.Outlined.Info,
-                    title = "Local Demonstration Announcements",
-                    message = "These municipal notices are stored locally for demonstration and structured to connect to Module 6 (Notifications, Communication & Document Management) in an upcoming batch.",
+                    title = "Local Municipal Announcements",
+                    message = "Notices below combine Room-stored announcements and local demonstration items on this device. Join open consultations and surveys in Public Participation.",
                     containerColor = AccentBlueSurface,
                     contentColor = NavyPrimary
+                )
+
+                MsmpOutlinedButton(
+                    text = "Open Public Participation & Consultations",
+                    onClick = onOpenPublicParticipation
                 )
 
                 FlowRow(

@@ -56,6 +56,11 @@ fun DepartmentManagerDashboardScreen(
     onOpenOrganisationHierarchy: () -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenComplaintsAppeals: () -> Unit = {},
+    onOpenPublicParticipation: () -> Unit = {},
+    onOpenGisMap: () -> Unit = {},
+    onOpenAssetRegister: () -> Unit = {},
+    onOpenFleet: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -165,6 +170,41 @@ fun DepartmentManagerDashboardScreen(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Complaints & Appeals",
+                            onClick = onOpenComplaintsAppeals,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Public Participation",
+                            onClick = onOpenPublicParticipation,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "GIS Map Explorer",
+                            onClick = onOpenGisMap,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Asset Register",
+                            onClick = onOpenAssetRegister,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    MsmpOutlinedButton(
+                        text = "Fleet & Vehicle Management (Mod 11)",
+                        onClick = onOpenFleet
+                    )
 
                     Text(
                         text = "Active Municipal Departments",

@@ -7,6 +7,8 @@ import com.municipal.msmp.data.local.entity.NotificationEntity
 import com.municipal.msmp.data.local.entity.NotificationPreferenceEntity
 import com.municipal.msmp.data.local.entity.NotificationReadStateEntity
 import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
+import com.municipal.msmp.data.local.relation.AppealWithDetails
+import com.municipal.msmp.data.local.relation.ComplaintWithDetails
 import com.municipal.msmp.data.local.relation.FacilityBookingWithDetails
 import com.municipal.msmp.data.local.relation.JobApplicationWithDetails
 import com.municipal.msmp.data.local.relation.MaintenanceRequestWithDetails
@@ -14,6 +16,7 @@ import com.municipal.msmp.data.local.relation.NotificationWithReadState
 import com.municipal.msmp.data.local.relation.UserWithRoles
 import com.municipal.msmp.domain.model.AccountStatus
 import com.municipal.msmp.domain.model.AnnouncementCategory
+import com.municipal.msmp.domain.model.AppealStatus
 import com.municipal.msmp.domain.model.AuthenticatedUser
 import com.municipal.msmp.domain.model.BookingApplicationStatus
 import com.municipal.msmp.domain.model.CitizenActivityItem
@@ -23,6 +26,7 @@ import com.municipal.msmp.domain.model.CitizenNotificationItem
 import com.municipal.msmp.domain.model.CitizenServiceShortcut
 import com.municipal.msmp.domain.model.CitizenServiceShortcutId
 import com.municipal.msmp.domain.model.CitizenStatMetric
+import com.municipal.msmp.domain.model.ComplaintStatus
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.MaintenanceRequestFilter
 import com.municipal.msmp.domain.model.MaintenanceRequestStatus
@@ -92,9 +96,15 @@ class CitizenDashboardRepositoryImpl(
 
         val citizenDataFlow = combine(
             primaryDataFlow,
-            database.jobApplicationDao().observeApplicationsForApplicant(userId)
-        ) { bundle, jobApplications ->
-            bundle.copy(jobApplications = jobApplications)
+            database.jobApplicationDao().observeApplicationsForApplicant(userId),
+            database.complaintsAppealsDao().observeComplaintsForCitizen(userId),
+            database.complaintsAppealsDao().observeAppealsForUser(userId)
+        ) { bundle, jobApplications, complaints, appeals ->
+            bundle.copy(
+                jobApplications = jobApplications,
+                complaints = complaints,
+                appeals = appeals
+            )
         }
 
         val notificationsFlow = database.notificationCentreDao()
@@ -104,10 +114,38 @@ class CitizenDashboardRepositoryImpl(
                     .map { it.toCitizenNotificationItem() }
             }
 
+        val announcementsFlow = database.complaintsAppealsDao()
+            .observeActivePublicAnnouncements()
+            .map { rows ->
+                if (rows.isEmpty()) {
+                    demoAnnouncementsState.value
+                } else {
+                    rows.map { ann ->
+                        PublicAnnouncement(
+                            id = ann.announcementCode,
+                            title = ann.title,
+                            shortDescription = ann.summary,
+                            fullBody = ann.body,
+                            publishedDateLabel = ann.publishedDateLabel,
+                            category = when {
+                                ann.category.contains("Water", ignoreCase = true) -> AnnouncementCategory.UTILITIES
+                                ann.category.contains("Facilit", ignoreCase = true) -> AnnouncementCategory.FACILITIES
+                                ann.category.contains("Safety", ignoreCase = true) -> AnnouncementCategory.COMMUNITY_SAFETY
+                                ann.category.contains("Career", ignoreCase = true) -> AnnouncementCategory.CAREERS
+                                else -> AnnouncementCategory.GOVERNANCE
+                            },
+                            isUrgent = ann.category.contains("Water", ignoreCase = true),
+                            departmentSource = ann.departmentName,
+                            isDemonstrationData = ann.isDemonstrationData
+                        )
+                    }
+                }
+            }
+
         emitAll(
             combine(
                 citizenDataFlow,
-                demoAnnouncementsState,
+                announcementsFlow,
                 notificationsFlow
             ) { roomBundle, announcements, notifications ->
                 val activity = buildCombinedActivityFeed(
@@ -115,7 +153,9 @@ class CitizenDashboardRepositoryImpl(
                     loginAttempts = roomBundle.loginAttempts,
                     maintenanceRequests = roomBundle.maintenanceRequests,
                     facilityBookings = roomBundle.facilityBookings,
-                    jobApplications = roomBundle.jobApplications
+                    jobApplications = roomBundle.jobApplications,
+                    complaints = roomBundle.complaints,
+                    appeals = roomBundle.appeals
                 )
                 CitizenDashboardSnapshot(
                     citizen = roomBundle.citizen,
@@ -134,7 +174,31 @@ class CitizenDashboardRepositoryImpl(
     }.flowOn(Dispatchers.IO)
 
     override fun observeAnnouncements(): Flow<List<PublicAnnouncement>> =
-        demoAnnouncementsState.asStateFlow()
+        database.complaintsAppealsDao().observeActivePublicAnnouncements().map { rows ->
+            if (rows.isEmpty()) {
+                demoAnnouncementsState.value
+            } else {
+                rows.map { ann ->
+                    PublicAnnouncement(
+                        id = ann.announcementCode,
+                        title = ann.title,
+                        shortDescription = ann.summary,
+                        fullBody = ann.body,
+                        publishedDateLabel = ann.publishedDateLabel,
+                        category = when {
+                            ann.category.contains("Water", ignoreCase = true) -> AnnouncementCategory.UTILITIES
+                            ann.category.contains("Facilit", ignoreCase = true) -> AnnouncementCategory.FACILITIES
+                            ann.category.contains("Safety", ignoreCase = true) -> AnnouncementCategory.COMMUNITY_SAFETY
+                            ann.category.contains("Career", ignoreCase = true) -> AnnouncementCategory.CAREERS
+                            else -> AnnouncementCategory.GOVERNANCE
+                        },
+                        isUrgent = ann.category.contains("Water", ignoreCase = true),
+                        departmentSource = ann.departmentName,
+                        isDemonstrationData = ann.isDemonstrationData
+                    )
+                }
+            }
+        }.flowOn(Dispatchers.IO)
 
     override fun observeNotifications(): Flow<List<CitizenNotificationItem>> = flow {
         val targetUserId = resolveTargetUserId()
@@ -178,10 +242,10 @@ class CitizenDashboardRepositoryImpl(
         ),
         CitizenServiceShortcut(
             id = CitizenServiceShortcutId.SUBMIT_COMPLAINT,
-            title = "Submit a Complaint",
-            shortDescription = "File service complaints, escalations, or formal appeals.",
-            moduleReference = "Module 9 · Upcoming Batch",
-            isModuleImplemented = false,
+            title = "Complaints & Appeals",
+            shortDescription = "Submit service complaints, track progress, or lodge formal appeals.",
+            moduleReference = "Module 9 · Active",
+            isModuleImplemented = true,
             categoryLabel = "Core Service"
         ),
         CitizenServiceShortcut(
@@ -433,7 +497,9 @@ class CitizenDashboardRepositoryImpl(
         loginAttempts: List<LoginAttemptEntity>,
         maintenanceRequests: List<MaintenanceRequestWithDetails>,
         facilityBookings: List<FacilityBookingWithDetails>,
-        jobApplications: List<JobApplicationWithDetails>
+        jobApplications: List<JobApplicationWithDetails>,
+        complaints: List<ComplaintWithDetails>,
+        appeals: List<AppealWithDetails>
     ): List<CitizenActivityItem> {
         val maintenanceItems = maintenanceRequests.map { item ->
             val status = MaintenanceRequestStatus.fromCode(item.request.currentStatus)
@@ -486,6 +552,38 @@ class CitizenDashboardRepositoryImpl(
             )
         }
 
+        val complaintItems = complaints.map { item ->
+            val status = ComplaintStatus.fromCode(item.complaint.currentStatus)
+            CitizenActivityItem(
+                id = "complaint_${item.complaint.complaintId}",
+                title = "${item.complaint.complaintReference} · ${item.complaint.title}",
+                type = CitizenActivityType.COMPLAINT,
+                timestampEpochMillis = item.complaint.updatedAtEpochMillis,
+                statusLabel = status.displayName,
+                summary = "${item.category.displayName} at ${item.complaint.locationDescription}",
+                isRealStoredRecord = true,
+                hasDetailAction = true,
+                detailActionLabel = "View Complaint Details",
+                complaintId = item.complaint.complaintId
+            )
+        }
+
+        val appealItems = appeals.map { item ->
+            val status = AppealStatus.fromCode(item.appeal.currentStatus)
+            CitizenActivityItem(
+                id = "appeal_${item.appeal.appealId}",
+                title = "${item.appeal.appealReference} · Appeal vs ${item.appeal.sourceReference}",
+                type = CitizenActivityType.COMPLAINT,
+                timestampEpochMillis = item.appeal.updatedAtEpochMillis,
+                statusLabel = status.displayName,
+                summary = "Original decision: ${item.appeal.originalDecision}",
+                isRealStoredRecord = true,
+                hasDetailAction = true,
+                detailActionLabel = "View Appeal Details",
+                appealId = item.appeal.appealId
+            )
+        }
+
         val historyItems = historyRows
             .filterNot {
                 it.eventType == "MAINTENANCE_SUBMITTED" ||
@@ -523,7 +621,7 @@ class CitizenDashboardRepositoryImpl(
                 )
             }
 
-        return (maintenanceItems + bookingItems + jobItems + historyItems + failedSecurityItems)
+        return (maintenanceItems + bookingItems + jobItems + complaintItems + appealItems + historyItems + failedSecurityItems)
             .sortedByDescending { it.timestampEpochMillis }
     }
 
@@ -533,7 +631,9 @@ class CitizenDashboardRepositoryImpl(
         val loginAttempts: List<LoginAttemptEntity>,
         val maintenanceRequests: List<MaintenanceRequestWithDetails>,
         val facilityBookings: List<FacilityBookingWithDetails>,
-        val jobApplications: List<JobApplicationWithDetails> = emptyList()
+        val jobApplications: List<JobApplicationWithDetails> = emptyList(),
+        val complaints: List<ComplaintWithDetails> = emptyList(),
+        val appeals: List<AppealWithDetails> = emptyList()
     )
 
     private fun formatHistoryTitle(eventType: String): String = when (eventType) {

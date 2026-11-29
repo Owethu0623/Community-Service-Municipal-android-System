@@ -60,6 +60,11 @@ fun AdminMaintenanceDashboardScreen(
     onOpenDepartmentDirectory: () -> Unit = {},
     onOpenEmployeeDirectory: () -> Unit = {},
     onOpenOrganisationHierarchy: () -> Unit = {},
+    onOpenComplaintsAppeals: () -> Unit = {},
+    onOpenPublicParticipation: () -> Unit = {},
+    onOpenGisMap: () -> Unit = {},
+    onOpenAssetRegister: () -> Unit = {},
+    onOpenFleet: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -223,6 +228,43 @@ fun AdminMaintenanceDashboardScreen(
                     MsmpOutlinedButton(
                         text = "Organisational Hierarchy & Reporting",
                         onClick = onOpenOrganisationHierarchy
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "Complaints & Appeals (Mod 9)",
+                            onClick = onOpenComplaintsAppeals,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Public Participation",
+                            onClick = onOpenPublicParticipation,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "GIS Map Explorer (Mod 10)",
+                            onClick = onOpenGisMap,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Asset Register (Mod 10)",
+                            onClick = onOpenAssetRegister,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    MsmpOutlinedButton(
+                        text = "Fleet & Vehicle Management (Mod 11)",
+                        onClick = onOpenFleet
                     )
 
                     MsmpCard {

@@ -50,6 +50,9 @@ fun SupervisorDashboardScreen(
     onOpenTechnicianManagement: () -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenGisMap: () -> Unit = {},
+    onOpenAssetRegister: () -> Unit = {},
+    onOpenFleet: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -162,6 +165,27 @@ fun SupervisorDashboardScreen(
                     MsmpOutlinedButton(
                         text = "Manage Technicians & Reassignments",
                         onClick = onOpenTechnicianManagement
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "GIS Map Explorer",
+                            onClick = onOpenGisMap,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Asset Register",
+                            onClick = onOpenAssetRegister,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    MsmpOutlinedButton(
+                        text = "Fleet & Vehicle Management (Mod 11)",
+                        onClick = onOpenFleet
                     )
 
                     MsmpCard {

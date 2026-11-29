@@ -8,10 +8,13 @@ import com.municipal.msmp.core.storage.AttachmentStorageManager
 import com.municipal.msmp.data.local.DatabaseSeeder
 import com.municipal.msmp.data.local.MsmpDatabase
 import com.municipal.msmp.data.repository.CitizenDashboardRepositoryImpl
+import com.municipal.msmp.data.repository.ComplaintsAppealsRepositoryImpl
 import com.municipal.msmp.data.repository.DocumentRepositoryImpl
 import com.municipal.msmp.data.repository.EmployeeDepartmentRepositoryImpl
 import com.municipal.msmp.data.repository.FacilityBookingRepositoryImpl
 import com.municipal.msmp.data.repository.FinanceRepositoryImpl
+import com.municipal.msmp.data.repository.FleetRepositoryImpl
+import com.municipal.msmp.data.repository.GisAssetRepositoryImpl
 import com.municipal.msmp.data.repository.IdentityRepositoryImpl
 import com.municipal.msmp.data.repository.LocalDemoAuthRepository
 import com.municipal.msmp.data.repository.MaintenanceRepositoryImpl
@@ -20,10 +23,13 @@ import com.municipal.msmp.data.repository.NotificationRepositoryImpl
 import com.municipal.msmp.data.repository.RecruitmentRepositoryImpl
 import com.municipal.msmp.domain.repository.AuthRepository
 import com.municipal.msmp.domain.repository.CitizenDashboardRepository
+import com.municipal.msmp.domain.repository.ComplaintsAppealsRepository
 import com.municipal.msmp.domain.repository.DocumentRepository
 import com.municipal.msmp.domain.repository.EmployeeDepartmentRepository
 import com.municipal.msmp.domain.repository.FacilityBookingRepository
 import com.municipal.msmp.domain.repository.FinanceRepository
+import com.municipal.msmp.domain.repository.FleetRepository
+import com.municipal.msmp.domain.repository.GisAssetRepository
 import com.municipal.msmp.domain.repository.IdentityRepository
 import com.municipal.msmp.domain.repository.MaintenanceRepository
 import com.municipal.msmp.domain.repository.MaintenanceWorkflowRepository
@@ -145,6 +151,29 @@ class AppContainer(context: Context) {
 
     val documentRepository: DocumentRepository by lazy {
         DocumentRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder,
+            attachmentStorageManager = attachmentStorageManager
+        )
+    }
+
+    val complaintsAppealsRepository: ComplaintsAppealsRepository by lazy {
+        ComplaintsAppealsRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder,
+            attachmentStorageManager = attachmentStorageManager
+        )
+    }
+
+    val gisAssetRepository: GisAssetRepository by lazy {
+        GisAssetRepositoryImpl(
+            database = database,
+            seeder = databaseSeeder
+        )
+    }
+
+    val fleetRepository: FleetRepository by lazy {
+        FleetRepositoryImpl(
             database = database,
             seeder = databaseSeeder,
             attachmentStorageManager = attachmentStorageManager

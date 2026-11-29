@@ -66,6 +66,10 @@ fun CitizenDashboardScreen(
     onOpenMaintenanceRequestDetail: (Long) -> Unit,
     onOpenFacilityBookingDetail: (Long) -> Unit = {},
     onOpenJobApplicationDetail: (Long) -> Unit = {},
+    onOpenComplaintDetail: (Long) -> Unit = {},
+    onOpenAppealDetail: (Long) -> Unit = {},
+    onOpenPublicParticipation: () -> Unit = {},
+    onOpenGisMap: () -> Unit = {},
     onOpenAnnouncements: () -> Unit,
     onOpenAccountSettings: () -> Unit,
     onOpenInvoices: () -> Unit = {},
@@ -110,8 +114,15 @@ fun CitizenDashboardScreen(
                             onNavigateToShortcut(CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB)
                         }
                     }
-                    CitizenActivityType.COMPLAINT ->
-                        onNavigateToShortcut(CitizenServiceShortcutId.SUBMIT_COMPLAINT)
+                    CitizenActivityType.COMPLAINT -> {
+                        val appealId = item.appealId
+                        val complaintId = item.complaintId
+                        when {
+                            appealId != null -> onOpenAppealDetail(appealId)
+                            complaintId != null -> onOpenComplaintDetail(complaintId)
+                            else -> onNavigateToShortcut(CitizenServiceShortcutId.SUBMIT_COMPLAINT)
+                        }
+                    }
                 }
             }
         )
@@ -278,7 +289,9 @@ fun CitizenDashboardScreen(
                 CitizenPortalTab.SERVICES -> CitizenServicesTab(
                     shortcuts = uiState.shortcuts,
                     onShortcutClick = { shortcut -> handleShortcutSelection(shortcut, onNavigateToShortcut, onOpenAnnouncements) },
-                    onOpenInvoices = onOpenInvoices
+                    onOpenInvoices = onOpenInvoices,
+                    onOpenPublicParticipation = onOpenPublicParticipation,
+                    onOpenGisMap = onOpenGisMap
                 )
 
                 CitizenPortalTab.ACTIVITY -> CitizenActivityTab(

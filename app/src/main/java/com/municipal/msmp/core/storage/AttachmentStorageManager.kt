@@ -48,6 +48,15 @@ class AttachmentStorageManager(
     private val baseDocumentCentreDir: File = File(appContext.filesDir, DOCUMENT_CENTRE_DIRECTORY_NAME).apply {
         mkdirs()
     }
+    private val baseComplaintEvidenceDir: File = File(appContext.filesDir, COMPLAINT_EVIDENCE_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
+    private val baseAppealEvidenceDir: File = File(appContext.filesDir, APPEAL_EVIDENCE_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
+    private val baseFleetDocsDir: File = File(appContext.filesDir, FLEET_DOCS_DIRECTORY_NAME).apply {
+        mkdirs()
+    }
 
     fun copyPickedImageToManagedStorage(uri: Uri): StoredAttachmentResult {
         val resolver = appContext.contentResolver
@@ -164,6 +173,75 @@ class AttachmentStorageManager(
         )
     }
 
+    fun copyPickedComplaintEvidenceToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "complaint_evidence_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported evidence format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "cmp_${UUID.randomUUID()}.$extension"
+        val relativePath = "$COMPLAINT_EVIDENCE_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_COMPLAINT_EVIDENCE_SIZE_BYTES,
+            limitLabel = "10 MB complaint evidence limit"
+        )
+    }
+
+    fun copyPickedAppealEvidenceToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "appeal_evidence_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported appeal evidence format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "apl_${UUID.randomUUID()}.$extension"
+        val relativePath = "$APPEAL_EVIDENCE_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_APPEAL_EVIDENCE_SIZE_BYTES,
+            limitLabel = "10 MB appeal evidence limit"
+        )
+    }
+
+    fun copyPickedFleetDocumentToManagedStorage(uri: Uri): StoredAttachmentResult {
+        val resolver = appContext.contentResolver
+        val rawMimeType = resolver.getType(uri)?.lowercase(Locale.US)
+        val originalName = queryDisplayName(uri) ?: "fleet_doc_${System.currentTimeMillis()}.pdf"
+        val resolvedMime = resolveSupportedDocumentMimeType(rawMimeType, originalName)
+            ?: return StoredAttachmentResult.ValidationError(
+                "Unsupported document format for \"$originalName\". Please choose PDF, JPG, PNG, WEBP, or TXT."
+            )
+
+        val extension = extensionForDocumentMime(resolvedMime)
+        val generatedName = "flt_${UUID.randomUUID()}.$extension"
+        val relativePath = "$FLEET_DOCS_DIRECTORY_NAME/$generatedName"
+        return copyStreamToRelativePath(
+            uri = uri,
+            originalName = originalName,
+            resolvedMime = resolvedMime,
+            extension = extension,
+            relativePath = relativePath,
+            maxBytes = MAX_FLEET_DOC_SIZE_BYTES,
+            limitLabel = "10 MB fleet document limit"
+        )
+    }
+
     private fun copyStreamToRelativePath(
         uri: Uri,
         originalName: String,
@@ -228,6 +306,9 @@ class AttachmentStorageManager(
             cleanRelative.startsWith("$RECRUITMENT_DOCS_DIRECTORY_NAME/") -> baseRecruitmentDocsDir
             cleanRelative.startsWith("$FINANCE_PROOFS_DIRECTORY_NAME/") -> baseFinanceProofsDir
             cleanRelative.startsWith("$DOCUMENT_CENTRE_DIRECTORY_NAME/") -> baseDocumentCentreDir
+            cleanRelative.startsWith("$COMPLAINT_EVIDENCE_DIRECTORY_NAME/") -> baseComplaintEvidenceDir
+            cleanRelative.startsWith("$APPEAL_EVIDENCE_DIRECTORY_NAME/") -> baseAppealEvidenceDir
+            cleanRelative.startsWith("$FLEET_DOCS_DIRECTORY_NAME/") -> baseFleetDocsDir
             else -> return null
         }
         val candidate = File(appContext.filesDir, cleanRelative)
@@ -261,11 +342,17 @@ class AttachmentStorageManager(
         const val RECRUITMENT_DOCS_DIRECTORY_NAME = "recruitment_documents"
         const val FINANCE_PROOFS_DIRECTORY_NAME = "finance_proofs"
         const val DOCUMENT_CENTRE_DIRECTORY_NAME = "managed_documents"
+        const val COMPLAINT_EVIDENCE_DIRECTORY_NAME = "complaint_evidence"
+        const val APPEAL_EVIDENCE_DIRECTORY_NAME = "appeal_evidence"
+        const val FLEET_DOCS_DIRECTORY_NAME = "fleet_documents"
         const val MAX_ATTACHMENT_SIZE_BYTES = 5L * 1024L * 1024L
         const val MAX_BOOKING_DOC_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_RECRUITMENT_DOC_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_FINANCE_PROOF_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_DOCUMENT_CENTRE_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_COMPLAINT_EVIDENCE_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_APPEAL_EVIDENCE_SIZE_BYTES = 10L * 1024L * 1024L
+        const val MAX_FLEET_DOC_SIZE_BYTES = 10L * 1024L * 1024L
         const val MAX_ATTACHMENTS_PER_REQUEST = 5
 
         private val SUPPORTED_MIMES = setOf("image/jpeg", "image/jpg", "image/png", "image/webp")
@@ -320,6 +407,21 @@ class AttachmentStorageManager(
         fun isValidManagedDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
             return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
                 fileSizeBytes in 1L..MAX_DOCUMENT_CENTRE_SIZE_BYTES
+        }
+
+        fun isValidComplaintEvidenceMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_COMPLAINT_EVIDENCE_SIZE_BYTES
+        }
+
+        fun isValidAppealEvidenceMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_APPEAL_EVIDENCE_SIZE_BYTES
+        }
+
+        fun isValidFleetDocumentMetadata(mimeType: String, fileSizeBytes: Long): Boolean {
+            return SUPPORTED_DOC_MIMES.contains(mimeType.lowercase(Locale.US)) &&
+                fileSizeBytes in 1L..MAX_FLEET_DOC_SIZE_BYTES
         }
 
         private fun extensionForMime(mimeType: String): String = when (mimeType) {

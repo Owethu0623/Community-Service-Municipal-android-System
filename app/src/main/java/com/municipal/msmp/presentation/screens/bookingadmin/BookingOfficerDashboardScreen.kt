@@ -66,6 +66,8 @@ fun BookingOfficerDashboardScreen(
     onOpenReview: (Long) -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenGisMap: () -> Unit = {},
+    onOpenAssetRegister: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -201,6 +203,22 @@ fun BookingOfficerDashboardScreen(
                         text = "View Booking Audit History (${uiState.activeHoldsCount} active holds)",
                         onClick = onOpenBookingHistory
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "GIS Map Explorer",
+                            onClick = onOpenGisMap,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Asset Register",
+                            onClick = onOpenAssetRegister,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     MsmpCard {
                         Row(

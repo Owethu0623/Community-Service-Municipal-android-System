@@ -9,6 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.municipal.msmp.data.local.dao.AssignmentReassignmentRequestDao
 import com.municipal.msmp.data.local.dao.BookingAvailabilityHoldDao
 import com.municipal.msmp.data.local.dao.BookingCancellationDao
+import com.municipal.msmp.data.local.dao.ComplaintsAppealsDao
 import com.municipal.msmp.data.local.dao.CompletionVerificationDao
 import com.municipal.msmp.data.local.dao.DepartmentDao
 import com.municipal.msmp.data.local.dao.DocumentManagementDao
@@ -20,6 +21,8 @@ import com.municipal.msmp.data.local.dao.FacilityCategoryDao
 import com.municipal.msmp.data.local.dao.FacilityClosureDao
 import com.municipal.msmp.data.local.dao.FacilityDao
 import com.municipal.msmp.data.local.dao.FinanceDao
+import com.municipal.msmp.data.local.dao.FleetDao
+import com.municipal.msmp.data.local.dao.GisAssetDao
 import com.municipal.msmp.data.local.dao.InterviewDao
 import com.municipal.msmp.data.local.dao.JobApplicationDao
 import com.municipal.msmp.data.local.dao.JobTitleDao
@@ -59,8 +62,24 @@ import com.municipal.msmp.data.local.entity.BookingRequirementEntity
 import com.municipal.msmp.data.local.entity.BookingRequirementResponseEntity
 import com.municipal.msmp.data.local.entity.BookingReviewEntity
 import com.municipal.msmp.data.local.entity.BookingStatusHistoryEntity
+import com.municipal.msmp.data.local.entity.AppealDecisionEntity
+import com.municipal.msmp.data.local.entity.AppealEntity
+import com.municipal.msmp.data.local.entity.AppealEvidenceEntity
+import com.municipal.msmp.data.local.entity.AssetCategoryEntity
+import com.municipal.msmp.data.local.entity.AssetConditionHistoryEntity
+import com.municipal.msmp.data.local.entity.AssetInspectionEntity
+import com.municipal.msmp.data.local.entity.AssetLocationEntity
+import com.municipal.msmp.data.local.entity.AssetMaintenanceHistoryEntity
 import com.municipal.msmp.data.local.entity.CitizenProfileEntity
+import com.municipal.msmp.data.local.entity.ComplaintAssignmentEntity
+import com.municipal.msmp.data.local.entity.ComplaintAttachmentEntity
+import com.municipal.msmp.data.local.entity.ComplaintCategoryEntity
+import com.municipal.msmp.data.local.entity.ComplaintEntity
+import com.municipal.msmp.data.local.entity.ComplaintInvestigationEntity
+import com.municipal.msmp.data.local.entity.ComplaintResolutionEntity
+import com.municipal.msmp.data.local.entity.ComplaintStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.CompletionVerificationEntity
+import com.municipal.msmp.data.local.entity.ConsultationResponseEntity
 import com.municipal.msmp.data.local.entity.DepartmentEntity
 import com.municipal.msmp.data.local.entity.DocumentAccessEntity
 import com.municipal.msmp.data.local.entity.DocumentCategoryEntity
@@ -81,6 +100,8 @@ import com.municipal.msmp.data.local.entity.FacilityOperatingHoursEntity
 import com.municipal.msmp.data.local.entity.FacilityRateEntity
 import com.municipal.msmp.data.local.entity.FinanceAuditEntity
 import com.municipal.msmp.data.local.entity.FinancialTransactionEntity
+import com.municipal.msmp.data.local.entity.FuelTransactionEntity
+import com.municipal.msmp.data.local.entity.GeographicReferenceEntity
 import com.municipal.msmp.data.local.entity.InterviewEntity
 import com.municipal.msmp.data.local.entity.InterviewEvaluationEntity
 import com.municipal.msmp.data.local.entity.InvoiceEntity
@@ -99,6 +120,9 @@ import com.municipal.msmp.data.local.entity.MaintenanceRequestCommentEntity
 import com.municipal.msmp.data.local.entity.MaintenanceRequestEntity
 import com.municipal.msmp.data.local.entity.MaintenanceUpdateEntity
 import com.municipal.msmp.data.local.entity.MaintenanceWorkNoteEntity
+import com.municipal.msmp.data.local.entity.MunicipalAssetEntity
+import com.municipal.msmp.data.local.entity.MunicipalSuburbEntity
+import com.municipal.msmp.data.local.entity.MunicipalWardEntity
 import com.municipal.msmp.data.local.entity.NotificationEntity
 import com.municipal.msmp.data.local.entity.NotificationPreferenceEntity
 import com.municipal.msmp.data.local.entity.NotificationReadStateEntity
@@ -107,6 +131,8 @@ import com.municipal.msmp.data.local.entity.PaymentEntity
 import com.municipal.msmp.data.local.entity.PaymentProofEntity
 import com.municipal.msmp.data.local.entity.PaymentVerificationEntity
 import com.municipal.msmp.data.local.entity.PermissionEntity
+import com.municipal.msmp.data.local.entity.PublicAnnouncementEntity
+import com.municipal.msmp.data.local.entity.PublicConsultationEntity
 import com.municipal.msmp.data.local.entity.RecruitmentDocumentEntity
 import com.municipal.msmp.data.local.entity.RecruitmentStatusHistoryEntity
 import com.municipal.msmp.data.local.entity.RefundRequestEntity
@@ -122,6 +148,14 @@ import com.municipal.msmp.data.local.entity.UserAccountHistoryEntity
 import com.municipal.msmp.data.local.entity.UserEntity
 import com.municipal.msmp.data.local.entity.UserRoleEntity
 import com.municipal.msmp.data.local.entity.UserSessionEntity
+import com.municipal.msmp.data.local.entity.VehicleAssignmentEntity
+import com.municipal.msmp.data.local.entity.VehicleDocumentEntity
+import com.municipal.msmp.data.local.entity.VehicleDriverEntity
+import com.municipal.msmp.data.local.entity.VehicleEntity
+import com.municipal.msmp.data.local.entity.VehicleMaintenanceEntity
+import com.municipal.msmp.data.local.entity.VehicleServiceEntity
+import com.municipal.msmp.data.local.entity.VehicleStatusHistoryEntity
+import com.municipal.msmp.data.local.entity.VehicleTripEntity
 
 /**
  * Central Room database for the Municipal Service Management Platform (MSMP).
@@ -211,7 +245,38 @@ import com.municipal.msmp.data.local.entity.UserSessionEntity
         DocumentCategoryEntity::class,
         DocumentEntity::class,
         DocumentVersionEntity::class,
-        DocumentAccessEntity::class
+        DocumentAccessEntity::class,
+        ComplaintCategoryEntity::class,
+        ComplaintEntity::class,
+        ComplaintAttachmentEntity::class,
+        ComplaintAssignmentEntity::class,
+        ComplaintStatusHistoryEntity::class,
+        ComplaintInvestigationEntity::class,
+        ComplaintResolutionEntity::class,
+        AppealEntity::class,
+        AppealEvidenceEntity::class,
+        AppealDecisionEntity::class,
+        PublicAnnouncementEntity::class,
+        PublicConsultationEntity::class,
+        ConsultationResponseEntity::class,
+        MunicipalWardEntity::class,
+        MunicipalSuburbEntity::class,
+        GeographicReferenceEntity::class,
+        AssetCategoryEntity::class,
+        MunicipalAssetEntity::class,
+        AssetLocationEntity::class,
+        AssetInspectionEntity::class,
+        AssetConditionHistoryEntity::class,
+        AssetMaintenanceHistoryEntity::class,
+        VehicleDriverEntity::class,
+        VehicleEntity::class,
+        VehicleAssignmentEntity::class,
+        VehicleTripEntity::class,
+        VehicleMaintenanceEntity::class,
+        VehicleServiceEntity::class,
+        FuelTransactionEntity::class,
+        VehicleDocumentEntity::class,
+        VehicleStatusHistoryEntity::class
     ],
     version = MsmpDatabase.DATABASE_VERSION,
     exportSchema = true
@@ -261,9 +326,12 @@ abstract class MsmpDatabase : RoomDatabase() {
     abstract fun financeDao(): FinanceDao
     abstract fun notificationCentreDao(): NotificationCentreDao
     abstract fun documentManagementDao(): DocumentManagementDao
+    abstract fun complaintsAppealsDao(): ComplaintsAppealsDao
+    abstract fun gisAssetDao(): GisAssetDao
+    abstract fun fleetDao(): FleetDao
 
     companion object {
-        const val DATABASE_VERSION = 9
+        const val DATABASE_VERSION = 12
         private const val DATABASE_NAME = "msmp_platform.db"
 
         @Volatile
@@ -2288,6 +2356,825 @@ object MsmpDatabaseMigrations {
         }
     }
 
+    val MIGRATION_9_10 = object : Migration(9, 10) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `complaint_categories` (
+                    `categoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `category_code` TEXT NOT NULL,
+                    `display_name` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `default_department_code` TEXT,
+                    `display_order` INTEGER NOT NULL DEFAULT 0,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `created_at_epoch_millis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_complaint_categories_category_code` ON `complaint_categories` (`category_code`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `complaints` (
+                    `complaintId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `complaint_reference` TEXT NOT NULL,
+                    `citizen_user_id` INTEGER NOT NULL,
+                    `category_id` INTEGER NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `related_reference` TEXT,
+                    `related_entity_type` TEXT,
+                    `related_entity_id` INTEGER,
+                    `location_description` TEXT NOT NULL,
+                    `municipal_ward` TEXT,
+                    `current_status` TEXT NOT NULL DEFAULT 'SUBMITTED',
+                    `assigned_department_id` INTEGER,
+                    `assigned_officer_user_id` INTEGER,
+                    `is_escalated` INTEGER NOT NULL DEFAULT 0,
+                    `escalation_reason` TEXT,
+                    `information_request_prompt` TEXT,
+                    `citizen_reply_text` TEXT,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `submitted_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    `closed_at_epoch_millis` INTEGER,
+                    FOREIGN KEY(`citizen_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`category_id`) REFERENCES `complaint_categories`(`categoryId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`assigned_officer_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_complaints_complaint_reference` ON `complaints` (`complaint_reference`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaints_citizen_user_id` ON `complaints` (`citizen_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaints_category_id` ON `complaints` (`category_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaints_current_status` ON `complaints` (`current_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaints_assigned_department_id` ON `complaints` (`assigned_department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaints_assigned_officer_user_id` ON `complaints` (`assigned_officer_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `complaint_attachments` (
+                    `attachmentId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `complaint_id` INTEGER NOT NULL,
+                    `uploaded_by_user_id` INTEGER NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `relative_storage_path` TEXT NOT NULL,
+                    `mime_type` TEXT NOT NULL,
+                    `file_size_bytes` INTEGER NOT NULL,
+                    `attachment_stage` TEXT NOT NULL DEFAULT 'INITIAL_SUBMISSION',
+                    `notes` TEXT,
+                    `uploaded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`complaint_id`) REFERENCES `complaints`(`complaintId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`uploaded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_attachments_complaint_id` ON `complaint_attachments` (`complaint_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_attachments_uploaded_by_user_id` ON `complaint_attachments` (`uploaded_by_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `complaint_assignments` (
+                    `assignmentId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `complaint_id` INTEGER NOT NULL,
+                    `department_id` INTEGER NOT NULL,
+                    `assigned_officer_user_id` INTEGER,
+                    `assigned_by_user_id` INTEGER NOT NULL,
+                    `assignment_reason` TEXT NOT NULL,
+                    `is_current` INTEGER NOT NULL DEFAULT 1,
+                    `assigned_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`complaint_id`) REFERENCES `complaints`(`complaintId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_officer_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`assigned_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_assignments_complaint_id` ON `complaint_assignments` (`complaint_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_assignments_department_id` ON `complaint_assignments` (`department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_assignments_assigned_officer_user_id` ON `complaint_assignments` (`assigned_officer_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_assignments_assigned_by_user_id` ON `complaint_assignments` (`assigned_by_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `complaint_status_history` (
+                    `statusHistoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `complaint_id` INTEGER NOT NULL,
+                    `previous_status` TEXT,
+                    `new_status` TEXT NOT NULL,
+                    `changed_by_user_id` INTEGER NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `is_citizen_visible` INTEGER NOT NULL DEFAULT 1,
+                    `changed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`complaint_id`) REFERENCES `complaints`(`complaintId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`changed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_status_history_complaint_id` ON `complaint_status_history` (`complaint_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_status_history_changed_by_user_id` ON `complaint_status_history` (`changed_by_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `complaint_investigations` (
+                    `investigationId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `complaint_id` INTEGER NOT NULL,
+                    `investigator_user_id` INTEGER NOT NULL,
+                    `finding_summary` TEXT NOT NULL,
+                    `internal_notes` TEXT NOT NULL,
+                    `evidence_reviewed_summary` TEXT,
+                    `recommended_action` TEXT,
+                    `is_private` INTEGER NOT NULL DEFAULT 1,
+                    `recorded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`complaint_id`) REFERENCES `complaints`(`complaintId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`investigator_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_investigations_complaint_id` ON `complaint_investigations` (`complaint_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_investigations_investigator_user_id` ON `complaint_investigations` (`investigator_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `complaint_resolutions` (
+                    `resolutionId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `complaint_id` INTEGER NOT NULL,
+                    `resolved_by_user_id` INTEGER NOT NULL,
+                    `outcome_status` TEXT NOT NULL,
+                    `resolution_summary` TEXT NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `corrective_action` TEXT,
+                    `is_appealable` INTEGER NOT NULL DEFAULT 1,
+                    `resolved_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`complaint_id`) REFERENCES `complaints`(`complaintId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`resolved_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_complaint_resolutions_complaint_id` ON `complaint_resolutions` (`complaint_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_complaint_resolutions_resolved_by_user_id` ON `complaint_resolutions` (`resolved_by_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `appeals` (
+                    `appealId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `appeal_reference` TEXT NOT NULL,
+                    `appellant_user_id` INTEGER NOT NULL,
+                    `source_module` TEXT NOT NULL,
+                    `source_record_id` INTEGER NOT NULL,
+                    `source_reference` TEXT NOT NULL,
+                    `original_decision` TEXT NOT NULL,
+                    `original_decision_summary` TEXT NOT NULL,
+                    `appeal_reason` TEXT NOT NULL,
+                    `requested_outcome` TEXT NOT NULL,
+                    `current_status` TEXT NOT NULL DEFAULT 'SUBMITTED',
+                    `assigned_reviewer_user_id` INTEGER,
+                    `final_outcome` TEXT,
+                    `final_outcome_reason` TEXT,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `submitted_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    `closed_at_epoch_millis` INTEGER,
+                    FOREIGN KEY(`appellant_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_reviewer_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_appeals_appeal_reference` ON `appeals` (`appeal_reference`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeals_appellant_user_id` ON `appeals` (`appellant_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeals_assigned_reviewer_user_id` ON `appeals` (`assigned_reviewer_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeals_current_status` ON `appeals` (`current_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeals_source_module_source_record_id` ON `appeals` (`source_module`, `source_record_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `appeal_evidence` (
+                    `evidenceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `appeal_id` INTEGER NOT NULL,
+                    `uploaded_by_user_id` INTEGER NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `relative_storage_path` TEXT NOT NULL,
+                    `mime_type` TEXT NOT NULL,
+                    `file_size_bytes` INTEGER NOT NULL,
+                    `notes` TEXT,
+                    `uploaded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`appeal_id`) REFERENCES `appeals`(`appealId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`uploaded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeal_evidence_appeal_id` ON `appeal_evidence` (`appeal_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeal_evidence_uploaded_by_user_id` ON `appeal_evidence` (`uploaded_by_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `appeal_decisions` (
+                    `decisionId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `appeal_id` INTEGER NOT NULL,
+                    `reviewer_user_id` INTEGER NOT NULL,
+                    `previous_status` TEXT,
+                    `new_status` TEXT NOT NULL,
+                    `decision_outcome` TEXT NOT NULL,
+                    `decision_reason` TEXT NOT NULL,
+                    `remedial_instructions` TEXT,
+                    `is_citizen_visible` INTEGER NOT NULL DEFAULT 1,
+                    `decided_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`appeal_id`) REFERENCES `appeals`(`appealId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`reviewer_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeal_decisions_appeal_id` ON `appeal_decisions` (`appeal_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_appeal_decisions_reviewer_user_id` ON `appeal_decisions` (`reviewer_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `public_announcements` (
+                    `announcementId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `announcement_code` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `summary` TEXT NOT NULL,
+                    `body` TEXT NOT NULL,
+                    `category` TEXT NOT NULL,
+                    `department_name` TEXT NOT NULL,
+                    `published_date_label` TEXT NOT NULL,
+                    `published_by_user_id` INTEGER,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`published_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_public_announcements_announcement_code` ON `public_announcements` (`announcement_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_public_announcements_published_by_user_id` ON `public_announcements` (`published_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_public_announcements_is_active` ON `public_announcements` (`is_active`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `public_consultations` (
+                    `consultationId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `consultation_reference` TEXT NOT NULL,
+                    `participation_type` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `summary` TEXT NOT NULL,
+                    `full_details` TEXT NOT NULL,
+                    `department_name` TEXT NOT NULL,
+                    `ward_or_scope` TEXT NOT NULL,
+                    `meeting_schedule_label` TEXT,
+                    `status` TEXT NOT NULL DEFAULT 'OPEN',
+                    `allow_citizen_responses` INTEGER NOT NULL DEFAULT 1,
+                    `opens_at_epoch_day` INTEGER NOT NULL,
+                    `closes_at_epoch_day` INTEGER NOT NULL,
+                    `created_by_user_id` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_public_consultations_consultation_reference` ON `public_consultations` (`consultation_reference`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_public_consultations_participation_type` ON `public_consultations` (`participation_type`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_public_consultations_status` ON `public_consultations` (`status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_public_consultations_created_by_user_id` ON `public_consultations` (`created_by_user_id`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `consultation_responses` (
+                    `responseId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `consultation_id` INTEGER NOT NULL,
+                    `respondent_user_id` INTEGER NOT NULL,
+                    `stance_or_rating` TEXT NOT NULL,
+                    `subject` TEXT NOT NULL,
+                    `response_text` TEXT NOT NULL,
+                    `ward_label` TEXT,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `submitted_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`consultation_id`) REFERENCES `public_consultations`(`consultationId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`respondent_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_consultation_responses_consultation_id` ON `consultation_responses` (`consultation_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_consultation_responses_respondent_user_id` ON `consultation_responses` (`respondent_user_id`)")
+        }
+    }
+
+    val MIGRATION_10_11 = object : Migration(10, 11) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `municipal_wards` (
+                    `wardId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `ward_code` TEXT NOT NULL,
+                    `ward_name` TEXT NOT NULL,
+                    `councillor_office_label` TEXT,
+                    `center_latitude` REAL,
+                    `center_longitude` REAL,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 1,
+                    `created_at_epoch_millis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_municipal_wards_ward_code` ON `municipal_wards` (`ward_code`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_municipal_wards_ward_name` ON `municipal_wards` (`ward_name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_wards_is_active` ON `municipal_wards` (`is_active`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `municipal_suburbs` (
+                    `suburbId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `suburb_code` TEXT NOT NULL,
+                    `ward_id` INTEGER NOT NULL,
+                    `suburb_name` TEXT NOT NULL,
+                    `postal_code` TEXT,
+                    `zone_type` TEXT NOT NULL DEFAULT 'URBAN_MIXED',
+                    `center_latitude` REAL,
+                    `center_longitude` REAL,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 1,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`ward_id`) REFERENCES `municipal_wards`(`wardId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_municipal_suburbs_suburb_code` ON `municipal_suburbs` (`suburb_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_suburbs_ward_id` ON `municipal_suburbs` (`ward_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_suburbs_suburb_name` ON `municipal_suburbs` (`suburb_name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_suburbs_is_active` ON `municipal_suburbs` (`is_active`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `geographic_references` (
+                    `geoRefId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `reference_code` TEXT NOT NULL,
+                    `entity_type` TEXT NOT NULL,
+                    `entity_id` INTEGER NOT NULL,
+                    `gis_parcel_code` TEXT,
+                    `ward_name` TEXT,
+                    `suburb_name` TEXT,
+                    `street_address` TEXT,
+                    `landmark` TEXT,
+                    `latitude` REAL,
+                    `longitude` REAL,
+                    `coordinate_source` TEXT NOT NULL DEFAULT 'MANUAL',
+                    `map_sdk_ready` INTEGER NOT NULL DEFAULT 0,
+                    `notes` TEXT,
+                    `updated_at_epoch_millis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_geographic_references_reference_code` ON `geographic_references` (`reference_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_geographic_references_entity_type_entity_id` ON `geographic_references` (`entity_type`, `entity_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_geographic_references_ward_name` ON `geographic_references` (`ward_name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_geographic_references_suburb_name` ON `geographic_references` (`suburb_name`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `asset_categories` (
+                    `categoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `category_code` TEXT NOT NULL,
+                    `display_name` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `default_department_code` TEXT,
+                    `map_layer_key` TEXT NOT NULL,
+                    `display_order` INTEGER NOT NULL DEFAULT 0,
+                    `is_active` INTEGER NOT NULL DEFAULT 1,
+                    `created_at_epoch_millis` INTEGER NOT NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_asset_categories_category_code` ON `asset_categories` (`category_code`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_categories_is_active` ON `asset_categories` (`is_active`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `municipal_assets` (
+                    `assetId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `asset_number` TEXT NOT NULL,
+                    `name` TEXT NOT NULL,
+                    `description` TEXT NOT NULL,
+                    `category_id` INTEGER NOT NULL,
+                    `responsible_department_id` INTEGER NOT NULL,
+                    `linked_facility_id` INTEGER,
+                    `acquisition_or_install_date_epoch_day` INTEGER NOT NULL,
+                    `estimated_useful_life_years` INTEGER,
+                    `condition_rating` TEXT NOT NULL DEFAULT 'GOOD',
+                    `operational_status` TEXT NOT NULL DEFAULT 'OPERATIONAL',
+                    `is_damaged` INTEGER NOT NULL DEFAULT 0,
+                    `damage_summary` TEXT,
+                    `last_inspection_at_epoch_millis` INTEGER,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`category_id`) REFERENCES `asset_categories`(`categoryId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`responsible_department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`linked_facility_id`) REFERENCES `facilities`(`facilityId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_municipal_assets_asset_number` ON `municipal_assets` (`asset_number`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_assets_category_id` ON `municipal_assets` (`category_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_assets_responsible_department_id` ON `municipal_assets` (`responsible_department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_assets_linked_facility_id` ON `municipal_assets` (`linked_facility_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_assets_created_by_user_id` ON `municipal_assets` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_assets_condition_rating` ON `municipal_assets` (`condition_rating`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_assets_operational_status` ON `municipal_assets` (`operational_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_municipal_assets_is_damaged` ON `municipal_assets` (`is_damaged`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `asset_locations` (
+                    `assetLocationId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `asset_id` INTEGER NOT NULL,
+                    `ward_id` INTEGER,
+                    `suburb_id` INTEGER,
+                    `ward_name` TEXT NOT NULL,
+                    `suburb_name` TEXT NOT NULL,
+                    `street_address` TEXT NOT NULL,
+                    `landmark` TEXT,
+                    `location_description` TEXT NOT NULL,
+                    `latitude` REAL,
+                    `longitude` REAL,
+                    `location_source` TEXT NOT NULL DEFAULT 'MANUAL',
+                    `gis_parcel_code` TEXT,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`asset_id`) REFERENCES `municipal_assets`(`assetId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`ward_id`) REFERENCES `municipal_wards`(`wardId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`suburb_id`) REFERENCES `municipal_suburbs`(`suburbId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_asset_locations_asset_id` ON `asset_locations` (`asset_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_locations_ward_id` ON `asset_locations` (`ward_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_locations_suburb_id` ON `asset_locations` (`suburb_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_locations_ward_name` ON `asset_locations` (`ward_name`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_locations_suburb_name` ON `asset_locations` (`suburb_name`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `asset_inspections` (
+                    `inspectionId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `asset_id` INTEGER NOT NULL,
+                    `inspector_user_id` INTEGER NOT NULL,
+                    `inspection_type` TEXT NOT NULL DEFAULT 'ROUTINE',
+                    `recorded_condition` TEXT NOT NULL,
+                    `recorded_operational_status` TEXT NOT NULL,
+                    `damage_reported` INTEGER NOT NULL DEFAULT 0,
+                    `findings_summary` TEXT NOT NULL,
+                    `recommended_action` TEXT,
+                    `latitude_at_inspection` REAL,
+                    `longitude_at_inspection` REAL,
+                    `inspected_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`asset_id`) REFERENCES `municipal_assets`(`assetId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`inspector_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE RESTRICT
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_inspections_asset_id` ON `asset_inspections` (`asset_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_inspections_inspector_user_id` ON `asset_inspections` (`inspector_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_inspections_inspected_at_epoch_millis` ON `asset_inspections` (`inspected_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `asset_condition_history` (
+                    `historyId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `asset_id` INTEGER NOT NULL,
+                    `previous_condition` TEXT,
+                    `new_condition` TEXT NOT NULL,
+                    `previous_operational_status` TEXT,
+                    `new_operational_status` TEXT NOT NULL,
+                    `changed_by_user_id` INTEGER,
+                    `change_source` TEXT NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `changed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`asset_id`) REFERENCES `municipal_assets`(`assetId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`changed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_condition_history_asset_id` ON `asset_condition_history` (`asset_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_condition_history_changed_by_user_id` ON `asset_condition_history` (`changed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_condition_history_changed_at_epoch_millis` ON `asset_condition_history` (`changed_at_epoch_millis`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `asset_maintenance_history` (
+                    `maintenanceHistoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `asset_id` INTEGER NOT NULL,
+                    `linked_maintenance_request_id` INTEGER,
+                    `maintenance_type` TEXT NOT NULL DEFAULT 'CORRECTIVE',
+                    `work_summary` TEXT NOT NULL,
+                    `work_performed_notes` TEXT NOT NULL,
+                    `cost_cents` INTEGER,
+                    `recorded_by_user_id` INTEGER,
+                    `performed_at_epoch_millis` INTEGER NOT NULL,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`asset_id`) REFERENCES `municipal_assets`(`assetId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`linked_maintenance_request_id`) REFERENCES `maintenance_requests`(`requestId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`recorded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_maintenance_history_asset_id` ON `asset_maintenance_history` (`asset_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_maintenance_history_linked_maintenance_request_id` ON `asset_maintenance_history` (`linked_maintenance_request_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_maintenance_history_recorded_by_user_id` ON `asset_maintenance_history` (`recorded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_asset_maintenance_history_performed_at_epoch_millis` ON `asset_maintenance_history` (`performed_at_epoch_millis`)")
+        }
+    }
+
+    val MIGRATION_11_12 = object : Migration(11, 12) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_drivers` (
+                    `driverId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `employee_profile_id` INTEGER,
+                    `department_id` INTEGER,
+                    `driver_code` TEXT NOT NULL,
+                    `full_name` TEXT NOT NULL,
+                    `phone_number` TEXT NOT NULL,
+                    `licence_number` TEXT NOT NULL,
+                    `licence_code` TEXT NOT NULL,
+                    `licence_expiry_epoch_day` INTEGER NOT NULL,
+                    `prdp_expiry_epoch_day` INTEGER,
+                    `driver_status` TEXT NOT NULL DEFAULT 'ACTIVE',
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`employee_profile_id`) REFERENCES `employee_profiles`(`employeeProfileId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vehicle_drivers_driver_code` ON `vehicle_drivers` (`driver_code`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vehicle_drivers_licence_number` ON `vehicle_drivers` (`licence_number`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_drivers_employee_profile_id` ON `vehicle_drivers` (`employee_profile_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_drivers_department_id` ON `vehicle_drivers` (`department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_drivers_driver_status` ON `vehicle_drivers` (`driver_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_drivers_licence_expiry_epoch_day` ON `vehicle_drivers` (`licence_expiry_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicles` (
+                    `vehicleId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `fleet_number` TEXT NOT NULL,
+                    `registration_number` TEXT NOT NULL,
+                    `vehicle_type` TEXT NOT NULL,
+                    `make` TEXT NOT NULL,
+                    `model` TEXT NOT NULL,
+                    `model_year` INTEGER NOT NULL,
+                    `vin_number` TEXT,
+                    `department_id` INTEGER NOT NULL,
+                    `assigned_driver_id` INTEGER,
+                    `current_mileage_km` INTEGER NOT NULL DEFAULT 0,
+                    `fuel_type` TEXT NOT NULL,
+                    `tank_capacity_litres` REAL,
+                    `licence_expiry_epoch_day` INTEGER NOT NULL,
+                    `insurance_expiry_epoch_day` INTEGER NOT NULL,
+                    `roadworthy_expiry_epoch_day` INTEGER,
+                    `service_interval_km` INTEGER NOT NULL DEFAULT 15000,
+                    `service_interval_days` INTEGER NOT NULL DEFAULT 180,
+                    `last_service_date_epoch_day` INTEGER,
+                    `last_service_mileage_km` INTEGER,
+                    `next_service_due_date_epoch_day` INTEGER,
+                    `next_service_due_mileage_km` INTEGER,
+                    `condition_rating` TEXT NOT NULL DEFAULT 'GOOD',
+                    `operational_status` TEXT NOT NULL DEFAULT 'AVAILABLE',
+                    `home_depot` TEXT NOT NULL DEFAULT 'Civic Fleet Depot',
+                    `notes` TEXT,
+                    `is_demonstration_data` INTEGER NOT NULL DEFAULT 0,
+                    `created_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_driver_id`) REFERENCES `vehicle_drivers`(`driverId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`created_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vehicles_fleet_number` ON `vehicles` (`fleet_number`)")
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vehicles_registration_number` ON `vehicles` (`registration_number`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_department_id` ON `vehicles` (`department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_assigned_driver_id` ON `vehicles` (`assigned_driver_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_created_by_user_id` ON `vehicles` (`created_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_operational_status` ON `vehicles` (`operational_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_condition_rating` ON `vehicles` (`condition_rating`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_licence_expiry_epoch_day` ON `vehicles` (`licence_expiry_epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_insurance_expiry_epoch_day` ON `vehicles` (`insurance_expiry_epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicles_next_service_due_date_epoch_day` ON `vehicles` (`next_service_due_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_assignments` (
+                    `assignmentId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `assignment_reference` TEXT NOT NULL,
+                    `vehicle_id` INTEGER NOT NULL,
+                    `driver_id` INTEGER NOT NULL,
+                    `department_id` INTEGER NOT NULL,
+                    `assigned_by_user_id` INTEGER,
+                    `returned_by_user_id` INTEGER,
+                    `purpose` TEXT NOT NULL,
+                    `assigned_at_epoch_millis` INTEGER NOT NULL,
+                    `expected_return_epoch_day` INTEGER,
+                    `returned_at_epoch_millis` INTEGER,
+                    `start_mileage_km` INTEGER NOT NULL,
+                    `end_mileage_km` INTEGER,
+                    `assignment_status` TEXT NOT NULL DEFAULT 'ACTIVE',
+                    `return_condition_notes` TEXT,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`vehicleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`driver_id`) REFERENCES `vehicle_drivers`(`driverId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`department_id`) REFERENCES `departments`(`departmentId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`assigned_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`returned_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vehicle_assignments_assignment_reference` ON `vehicle_assignments` (`assignment_reference`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_assignments_vehicle_id` ON `vehicle_assignments` (`vehicle_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_assignments_driver_id` ON `vehicle_assignments` (`driver_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_assignments_department_id` ON `vehicle_assignments` (`department_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_assignments_assigned_by_user_id` ON `vehicle_assignments` (`assigned_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_assignments_returned_by_user_id` ON `vehicle_assignments` (`returned_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_assignments_assignment_status` ON `vehicle_assignments` (`assignment_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_trips` (
+                    `tripId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `trip_reference` TEXT NOT NULL,
+                    `assignment_id` INTEGER,
+                    `vehicle_id` INTEGER NOT NULL,
+                    `driver_id` INTEGER NOT NULL,
+                    `linked_maintenance_request_id` INTEGER,
+                    `purpose` TEXT NOT NULL,
+                    `origin_location` TEXT NOT NULL,
+                    `destination_location` TEXT NOT NULL,
+                    `started_at_epoch_millis` INTEGER NOT NULL,
+                    `ended_at_epoch_millis` INTEGER,
+                    `start_mileage_km` INTEGER NOT NULL,
+                    `end_mileage_km` INTEGER,
+                    `distance_km` INTEGER,
+                    `trip_status` TEXT NOT NULL DEFAULT 'COMPLETED',
+                    `notes` TEXT,
+                    `recorded_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`assignment_id`) REFERENCES `vehicle_assignments`(`assignmentId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`vehicleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`driver_id`) REFERENCES `vehicle_drivers`(`driverId`) ON UPDATE NO ACTION ON DELETE RESTRICT,
+                    FOREIGN KEY(`linked_maintenance_request_id`) REFERENCES `maintenance_requests`(`requestId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`recorded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_vehicle_trips_trip_reference` ON `vehicle_trips` (`trip_reference`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_trips_assignment_id` ON `vehicle_trips` (`assignment_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_trips_vehicle_id` ON `vehicle_trips` (`vehicle_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_trips_driver_id` ON `vehicle_trips` (`driver_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_trips_linked_maintenance_request_id` ON `vehicle_trips` (`linked_maintenance_request_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_trips_recorded_by_user_id` ON `vehicle_trips` (`recorded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_trips_trip_status` ON `vehicle_trips` (`trip_status`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_maintenance` (
+                    `maintenanceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `vehicle_id` INTEGER NOT NULL,
+                    `maintenance_type` TEXT NOT NULL DEFAULT 'CORRECTIVE_REPAIR',
+                    `issue_summary` TEXT NOT NULL,
+                    `work_performed` TEXT NOT NULL,
+                    `provider_name` TEXT NOT NULL,
+                    `cost_cents` INTEGER NOT NULL DEFAULT 0,
+                    `odometer_mileage_km` INTEGER NOT NULL,
+                    `started_date_epoch_day` INTEGER NOT NULL,
+                    `completed_date_epoch_day` INTEGER,
+                    `downtime_days` INTEGER NOT NULL DEFAULT 0,
+                    `maintenance_status` TEXT NOT NULL DEFAULT 'COMPLETED',
+                    `recorded_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    `updated_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`vehicleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`recorded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_maintenance_vehicle_id` ON `vehicle_maintenance` (`vehicle_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_maintenance_recorded_by_user_id` ON `vehicle_maintenance` (`recorded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_maintenance_maintenance_status` ON `vehicle_maintenance` (`maintenance_status`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_maintenance_started_date_epoch_day` ON `vehicle_maintenance` (`started_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_services` (
+                    `serviceId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `vehicle_id` INTEGER NOT NULL,
+                    `service_type` TEXT NOT NULL DEFAULT 'SCHEDULED_MINOR',
+                    `service_date_epoch_day` INTEGER NOT NULL,
+                    `service_mileage_km` INTEGER NOT NULL,
+                    `provider_name` TEXT NOT NULL,
+                    `cost_cents` INTEGER NOT NULL DEFAULT 0,
+                    `downtime_days` INTEGER NOT NULL DEFAULT 0,
+                    `next_service_date_epoch_day` INTEGER NOT NULL,
+                    `next_service_mileage_km` INTEGER NOT NULL,
+                    `notes` TEXT,
+                    `recorded_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`vehicleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`recorded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_services_vehicle_id` ON `vehicle_services` (`vehicle_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_services_recorded_by_user_id` ON `vehicle_services` (`recorded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_services_service_date_epoch_day` ON `vehicle_services` (`service_date_epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_services_next_service_date_epoch_day` ON `vehicle_services` (`next_service_date_epoch_day`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `fuel_transactions` (
+                    `fuelTransactionId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `vehicle_id` INTEGER NOT NULL,
+                    `driver_id` INTEGER,
+                    `receipt_reference` TEXT NOT NULL,
+                    `fuel_type` TEXT NOT NULL,
+                    `quantity_litres` REAL NOT NULL,
+                    `cost_cents` INTEGER NOT NULL,
+                    `odometer_mileage_km` INTEGER NOT NULL,
+                    `station_name` TEXT NOT NULL,
+                    `transaction_date_epoch_day` INTEGER NOT NULL,
+                    `is_full_tank` INTEGER NOT NULL DEFAULT 1,
+                    `notes` TEXT,
+                    `recorded_by_user_id` INTEGER,
+                    `created_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`vehicleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`driver_id`) REFERENCES `vehicle_drivers`(`driverId`) ON UPDATE NO ACTION ON DELETE SET NULL,
+                    FOREIGN KEY(`recorded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_fuel_transactions_vehicle_id` ON `fuel_transactions` (`vehicle_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_fuel_transactions_driver_id` ON `fuel_transactions` (`driver_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_fuel_transactions_recorded_by_user_id` ON `fuel_transactions` (`recorded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_fuel_transactions_transaction_date_epoch_day` ON `fuel_transactions` (`transaction_date_epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_fuel_transactions_odometer_mileage_km` ON `fuel_transactions` (`odometer_mileage_km`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_documents` (
+                    `vehicleDocumentId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `vehicle_id` INTEGER NOT NULL,
+                    `document_type` TEXT NOT NULL,
+                    `title` TEXT NOT NULL,
+                    `file_name` TEXT NOT NULL,
+                    `relative_storage_path` TEXT NOT NULL,
+                    `mime_type` TEXT NOT NULL,
+                    `file_size_bytes` INTEGER NOT NULL,
+                    `expiry_date_epoch_day` INTEGER,
+                    `uploaded_by_user_id` INTEGER,
+                    `uploaded_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`vehicleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`uploaded_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_documents_vehicle_id` ON `vehicle_documents` (`vehicle_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_documents_uploaded_by_user_id` ON `vehicle_documents` (`uploaded_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_documents_document_type` ON `vehicle_documents` (`document_type`)")
+
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `vehicle_status_history` (
+                    `statusHistoryId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                    `vehicle_id` INTEGER NOT NULL,
+                    `previous_status` TEXT,
+                    `new_status` TEXT NOT NULL,
+                    `previous_condition` TEXT,
+                    `new_condition` TEXT NOT NULL,
+                    `mileage_at_change_km` INTEGER NOT NULL,
+                    `changed_by_user_id` INTEGER,
+                    `change_source` TEXT NOT NULL,
+                    `reason` TEXT NOT NULL,
+                    `changed_at_epoch_millis` INTEGER NOT NULL,
+                    FOREIGN KEY(`vehicle_id`) REFERENCES `vehicles`(`vehicleId`) ON UPDATE NO ACTION ON DELETE CASCADE,
+                    FOREIGN KEY(`changed_by_user_id`) REFERENCES `users`(`userId`) ON UPDATE NO ACTION ON DELETE SET NULL
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_status_history_vehicle_id` ON `vehicle_status_history` (`vehicle_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_status_history_changed_by_user_id` ON `vehicle_status_history` (`changed_by_user_id`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_vehicle_status_history_changed_at_epoch_millis` ON `vehicle_status_history` (`changed_at_epoch_millis`)")
+        }
+    }
+
     val ALL_MIGRATIONS: Array<Migration> = arrayOf(
         MIGRATION_1_2,
         MIGRATION_2_3,
@@ -2296,6 +3183,9 @@ object MsmpDatabaseMigrations {
         MIGRATION_5_6,
         MIGRATION_6_7,
         MIGRATION_7_8,
-        MIGRATION_8_9
+        MIGRATION_8_9,
+        MIGRATION_9_10,
+        MIGRATION_10_11,
+        MIGRATION_11_12
     )
 }

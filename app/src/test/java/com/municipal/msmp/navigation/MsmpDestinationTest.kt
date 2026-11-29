@@ -148,4 +148,40 @@ class MsmpDestinationTest {
             MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.VIEW_MY_DOCUMENTS).route
         )
     }
+
+    @Test
+    fun batch11ComplaintsAppealsAndParticipationRoutes_generateExpectedPaths() {
+        assertEquals(
+            MsmpDestination.ComplaintsPortal.route,
+            MsmpDestination.destinationForCitizenShortcut(CitizenServiceShortcutId.SUBMIT_COMPLAINT).route
+        )
+        assertEquals("citizen_complaints_portal", MsmpDestination.ComplaintsPortal.route)
+        assertEquals("citizen_submit_complaint", MsmpDestination.SubmitComplaint.route)
+        assertEquals("citizen_complaint_detail/14", MsmpDestination.complaintDetailRoute(14L))
+        assertEquals(
+            "citizen_submit_appeal?sourceModule=&sourceRecordId=-1",
+            MsmpDestination.submitAppealRoute()
+        )
+        assertEquals(
+            "citizen_submit_appeal?sourceModule=COMPLAINT&sourceRecordId=14",
+            MsmpDestination.submitAppealRoute("COMPLAINT", 14L)
+        )
+        assertEquals("citizen_appeal_detail/25", MsmpDestination.appealDetailRoute(25L))
+        assertEquals("officer_complaints_queue", MsmpDestination.OfficerComplaintsQueue.route)
+        assertEquals("officer_complaint_review/14", MsmpDestination.officerComplaintReviewRoute(14L))
+        assertEquals("officer_appeals_queue", MsmpDestination.OfficerAppealsQueue.route)
+        assertEquals("officer_appeal_review/25", MsmpDestination.officerAppealReviewRoute(25L))
+        assertEquals("public_participation", MsmpDestination.PublicParticipation.route)
+        assertEquals("public_consultation_detail/8", MsmpDestination.consultationDetailRoute(8L))
+    }
+
+    @Test
+    fun batch12GisAndAssetsRoutes_generateExpectedPaths() {
+        assertEquals("gis_map_explorer", MsmpDestination.GisMapExplorer.route)
+        assertEquals("gis_asset_register", MsmpDestination.AssetRegister.route)
+        assertEquals("gis_asset_editor?assetId=-1", MsmpDestination.registerOrEditAssetRoute())
+        assertEquals("gis_asset_editor?assetId=12", MsmpDestination.registerOrEditAssetRoute(12L))
+        assertEquals("gis_asset_detail/12", MsmpDestination.assetDetailRoute(12L))
+        assertEquals("gis_asset_reports", MsmpDestination.GisAssetReports.route)
+    }
 }

@@ -32,7 +32,19 @@ sealed class MsmpDestination(val route: String) {
     )
     data object MyFacilityBookings : MsmpDestination("citizen_my_bookings")
     data object BookingDetails : MsmpDestination("citizen_booking_detail/{bookingId}")
-    data object SubmitComplaintPlaceholder : MsmpDestination("citizen_submit_complaint")
+    data object ComplaintsPortal : MsmpDestination("citizen_complaints_portal")
+    data object SubmitComplaint : MsmpDestination("citizen_submit_complaint")
+    data object ComplaintDetail : MsmpDestination("citizen_complaint_detail/{complaintId}")
+    data object SubmitAppeal : MsmpDestination(
+        "citizen_submit_appeal?sourceModule={sourceModule}&sourceRecordId={sourceRecordId}"
+    )
+    data object AppealDetail : MsmpDestination("citizen_appeal_detail/{appealId}")
+    data object OfficerComplaintsQueue : MsmpDestination("officer_complaints_queue")
+    data object OfficerComplaintReview : MsmpDestination("officer_complaint_review/{complaintId}")
+    data object OfficerAppealsQueue : MsmpDestination("officer_appeals_queue")
+    data object OfficerAppealReview : MsmpDestination("officer_appeal_review/{appealId}")
+    data object PublicParticipation : MsmpDestination("public_participation")
+    data object ConsultationDetail : MsmpDestination("public_consultation_detail/{consultationId}")
     data object VacancyDirectory : MsmpDestination("citizen_vacancy_directory")
     data object VacancyDetail : MsmpDestination("citizen_vacancy_detail/{vacancyId}")
     data object ApplyForJob : MsmpDestination(
@@ -47,6 +59,11 @@ sealed class MsmpDestination(val route: String) {
     data object DocumentCentre : MsmpDestination("document_centre")
     data object UploadDocument : MsmpDestination("upload_document?categoryCode={categoryCode}")
     data object DocumentDetail : MsmpDestination("document_detail/{documentId}")
+    data object GisMapExplorer : MsmpDestination("gis_map_explorer")
+    data object AssetRegister : MsmpDestination("gis_asset_register")
+    data object RegisterOrEditAsset : MsmpDestination("gis_asset_editor?assetId={assetId}")
+    data object AssetDetail : MsmpDestination("gis_asset_detail/{assetId}")
+    data object GisAssetReports : MsmpDestination("gis_asset_reports")
 
     data object CandidateDashboard : MsmpDestination("candidate_dashboard")
     data object TechnicianDashboard : MsmpDestination("technician_dashboard")
@@ -91,6 +108,11 @@ sealed class MsmpDestination(val route: String) {
     data object AuditDashboard : MsmpDestination("audit_dashboard")
     data object DepartmentManagementDashboard : MsmpDestination("department_management_dashboard")
     data object FleetDashboard : MsmpDestination("fleet_dashboard")
+    data object FleetVehicles : MsmpDestination("fleet_vehicles")
+    data object RegisterOrEditVehicle : MsmpDestination("fleet_vehicle_editor?vehicleId={vehicleId}")
+    data object VehicleDetail : MsmpDestination("fleet_vehicle_detail/{vehicleId}")
+    data object FleetAssignmentsTrips : MsmpDestination("fleet_assignments_trips")
+    data object FleetReports : MsmpDestination("fleet_reports")
     data object StoresAndInventoryDashboard : MsmpDestination("stores_inventory_dashboard")
     data object SystemAdministrationDashboard : MsmpDestination("system_administration_dashboard")
 
@@ -113,6 +135,13 @@ sealed class MsmpDestination(val route: String) {
         const val ARG_NOTIFICATION_ID = "notificationId"
         const val ARG_DOCUMENT_ID = "documentId"
         const val ARG_CATEGORY_CODE = "categoryCode"
+        const val ARG_COMPLAINT_ID = "complaintId"
+        const val ARG_APPEAL_ID = "appealId"
+        const val ARG_SOURCE_MODULE = "sourceModule"
+        const val ARG_SOURCE_RECORD_ID = "sourceRecordId"
+        const val ARG_CONSULTATION_ID = "consultationId"
+        const val ARG_ASSET_ID = "assetId"
+        const val ARG_VEHICLE_ID = "vehicleId"
 
         fun submitMaintenanceRequestRoute(
             categoryId: Long? = null,
@@ -217,6 +246,46 @@ sealed class MsmpDestination(val route: String) {
         fun documentDetailRoute(documentId: Long): String =
             "document_detail/$documentId"
 
+        fun complaintDetailRoute(complaintId: Long): String =
+            "citizen_complaint_detail/$complaintId"
+
+        fun submitAppealRoute(
+            sourceModule: String? = null,
+            sourceRecordId: Long? = null
+        ): String {
+            val moduleArg = sourceModule.orEmpty()
+            val recordArg = sourceRecordId ?: -1L
+            return "citizen_submit_appeal?sourceModule=$moduleArg&sourceRecordId=$recordArg"
+        }
+
+        fun appealDetailRoute(appealId: Long): String =
+            "citizen_appeal_detail/$appealId"
+
+        fun officerComplaintReviewRoute(complaintId: Long): String =
+            "officer_complaint_review/$complaintId"
+
+        fun officerAppealReviewRoute(appealId: Long): String =
+            "officer_appeal_review/$appealId"
+
+        fun consultationDetailRoute(consultationId: Long): String =
+            "public_consultation_detail/$consultationId"
+
+        fun registerOrEditAssetRoute(assetId: Long? = null): String {
+            val aArg = assetId ?: -1L
+            return "gis_asset_editor?assetId=$aArg"
+        }
+
+        fun assetDetailRoute(assetId: Long): String =
+            "gis_asset_detail/$assetId"
+
+        fun registerOrEditVehicleRoute(vehicleId: Long? = null): String {
+            val vArg = vehicleId ?: -1L
+            return "fleet_vehicle_editor?vehicleId=$vArg"
+        }
+
+        fun vehicleDetailRoute(vehicleId: Long): String =
+            "fleet_vehicle_detail/$vehicleId"
+
         fun dashboardForRole(role: UserRoleType): MsmpDestination = when (role) {
             UserRoleType.CITIZEN -> CitizenDashboard
             UserRoleType.CANDIDATE -> CandidateDashboard
@@ -240,7 +309,7 @@ sealed class MsmpDestination(val route: String) {
             CitizenServiceShortcutId.REPORT_MAINTENANCE -> MaintenanceCategories
             CitizenServiceShortcutId.TRACK_SERVICE_REQUEST -> MyMaintenanceRequests
             CitizenServiceShortcutId.BOOK_FACILITY -> FacilityDirectory
-            CitizenServiceShortcutId.SUBMIT_COMPLAINT -> SubmitComplaintPlaceholder
+            CitizenServiceShortcutId.SUBMIT_COMPLAINT -> ComplaintsPortal
             CitizenServiceShortcutId.APPLY_MUNICIPAL_JOB -> VacancyDirectory
             CitizenServiceShortcutId.VIEW_MUNICIPAL_PROJECTS -> MunicipalProjectsPlaceholder
             CitizenServiceShortcutId.VIEW_PUBLIC_ANNOUNCEMENTS -> PublicAnnouncements

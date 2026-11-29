@@ -67,7 +67,9 @@ data class CitizenActivityItem(
     val detailActionLabel: String? = null,
     val maintenanceRequestId: Long? = null,
     val facilityBookingId: Long? = null,
-    val jobApplicationId: Long? = null
+    val jobApplicationId: Long? = null,
+    val complaintId: Long? = null,
+    val appealId: Long? = null
 )
 
 /**

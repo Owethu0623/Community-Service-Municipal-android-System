@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.presentation.components.MsmpCard
+import com.municipal.msmp.presentation.components.MsmpOutlinedButton
 import com.municipal.msmp.presentation.components.MsmpPrimaryButton
 import com.municipal.msmp.presentation.components.MsmpTopBar
 import com.municipal.msmp.presentation.theme.AccentBlueSurface
@@ -55,6 +56,8 @@ fun TechnicianDashboardScreen(
     onOpenJobDetail: (Long) -> Unit,
     onOpenProfile: () -> Unit,
     onSignOut: () -> Unit,
+    onOpenGisMap: () -> Unit = {},
+    onOpenAssetRegister: () -> Unit = {},
     onOpenNotifications: () -> Unit = {},
     onOpenDocuments: () -> Unit = {},
     modifier: Modifier = Modifier
@@ -159,6 +162,22 @@ fun TechnicianDashboardScreen(
                         text = "Open My Assigned Jobs (${uiState.stats.totalAssigned})",
                         onClick = onOpenAssignedJobs
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        MsmpOutlinedButton(
+                            text = "GIS Map Explorer",
+                            onClick = onOpenGisMap,
+                            modifier = Modifier.weight(1f)
+                        )
+                        MsmpOutlinedButton(
+                            text = "Asset Register",
+                            onClick = onOpenAssetRegister,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
 
                     if (uiState.notifications.isNotEmpty()) {
                         MsmpCard {
