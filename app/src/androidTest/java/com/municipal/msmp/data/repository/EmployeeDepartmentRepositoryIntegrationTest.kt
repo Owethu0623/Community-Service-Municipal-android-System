@@ -631,4 +631,82 @@ class EmployeeDepartmentRepositoryIntegrationTest {
         assertEquals(1, detailA.directReports.size)
         assertEquals("EMP-IT-902", detailA.directReports.first().employeeNumber)
     }
+
+    @Test
+    fun employeeCertifications_enforceDateOrderValidation_andPersistExpiryDates(): Unit = runBlocking {
+        val hrOfficer = (authRepository.provisionLocalDemoAccount(
+            "Palesa", "Dlamini", "hr.cert@msmp.gov", "0117000055", "HrCert1!",
+            UserRoleType.HR_OFFICER, AccountStatus.ACTIVE
+        ) as DemoProvisionResult.Success).user
+
+        val elecDept = employeeDeptRepo.observeAllDepartments().first().first { it.departmentCode == "ELECTRICITY" }
+        val today = LocalDate.now().toEpochDay()
+
+        val empId = (employeeDeptRepo.registerOrUpdateEmployee(
+            actorUserId = hrOfficer.userId,
+            input = UpsertEmployeeInput(
+                employeeNumber = "EMP-EL-777",
+                firstName = "Mandla",
+                lastName = "Zulu",
+                email = "mandla.zulu@msmp.local",
+                phoneNumber = "0117000777",
+                departmentId = elecDept.departmentId,
+                jobTitle = "Electrical Technician",
+                startDateEpochDay = today - 100L,
+                workLocation = "Substation North"
+            )
+        ) as OrganisationActionResult.Success).recordId!!
+
+        // Duplicate person email must fail even with a distinct employee number
+        val dupEmailRes = employeeDeptRepo.registerOrUpdateEmployee(
+            actorUserId = hrOfficer.userId,
+            input = UpsertEmployeeInput(
+                employeeNumber = "EMP-EL-778",
+                firstName = "Mandla",
+                lastName = "Zulu",
+                email = "mandla.zulu@msmp.local",
+                phoneNumber = "0117000778",
+                departmentId = elecDept.departmentId,
+                jobTitle = "Electrical Technician",
+                startDateEpochDay = today,
+                workLocation = "Substation North"
+            )
+        )
+        assertTrue(dupEmailRes is OrganisationActionResult.Failure)
+
+        // Expiry date earlier than issued date must be rejected
+        val invalidCertRes = employeeDeptRepo.addEmployeeCertification(
+            actorUserId = hrOfficer.userId,
+            input = AddEmployeeCertificationInput(
+                employeeProfileId = empId,
+                certificationName = "High Voltage Switching",
+                issuingAuthority = "ESKOM Academy",
+                certificateNumber = "HV-2026-1",
+                issuedDateEpochDay = today,
+                expiryDateEpochDay = today - 10L,
+                status = CertificationStatus.ACTIVE
+            )
+        )
+        assertTrue(invalidCertRes is OrganisationActionResult.Failure)
+
+        val validCertRes = employeeDeptRepo.addEmployeeCertification(
+            actorUserId = hrOfficer.userId,
+            input = AddEmployeeCertificationInput(
+                employeeProfileId = empId,
+                certificationName = "High Voltage Switching",
+                issuingAuthority = "ESKOM Academy",
+                certificateNumber = "HV-2026-1",
+                issuedDateEpochDay = today - 30L,
+                expiryDateEpochDay = today + 20L,
+                status = CertificationStatus.ACTIVE
+            )
+        )
+        assertTrue(validCertRes is OrganisationActionResult.Success)
+
+        val reloaded = employeeDeptRepo.observeEmployeeDetail(empId).first()!!
+        assertEquals(1, reloaded.certifications.size)
+        val cert = reloaded.certifications.first()
+        assertEquals(today + 20L, cert.expiryDateEpochDay)
+        assertEquals(today - 30L, cert.issuedDateEpochDay)
+    }
 }

@@ -169,7 +169,15 @@ fun CandidateProfileScreen(
                     )
                 }
 
-                if (uiState.isLoading) {
+                if (uiState.accessDeniedMessage != null) {
+                    MsmpNoticeBanner(
+                        icon = Icons.Outlined.ErrorOutline,
+                        title = "Access Restricted",
+                        message = uiState.accessDeniedMessage!!,
+                        containerColor = ErrorContainer,
+                        contentColor = ErrorRed
+                    )
+                } else if (uiState.isLoading) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -468,7 +476,10 @@ private fun ProfileQualificationDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Qualification") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Qualification Title *") }, singleLine = true)
                 OutlinedTextField(value = institution, onValueChange = { institution = it }, label = { Text("Institution *") }, singleLine = true)
                 OutlinedTextField(value = level, onValueChange = { level = it }, label = { Text("NQF / Level") }, singleLine = true)
@@ -511,7 +522,10 @@ private fun ProfileEmploymentDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Employment History") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(value = employer, onValueChange = { employer = it }, label = { Text("Employer Name *") }, singleLine = true)
                 OutlinedTextField(value = jobTitle, onValueChange = { jobTitle = it }, label = { Text("Job Title *") }, singleLine = true)
                 OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("Start (e.g. Jan 2021)") }, singleLine = true)
@@ -559,7 +573,10 @@ private fun ProfileSkillDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Skill") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Skill Name *") }, singleLine = true)
                 OutlinedTextField(value = level, onValueChange = { level = it }, label = { Text("Level (BEGINNER / INTERMEDIATE / ADVANCED)") }, singleLine = true)
                 OutlinedTextField(value = yearsText, onValueChange = { yearsText = it }, label = { Text("Years Experience") }, singleLine = true)
@@ -593,37 +610,51 @@ private fun ProfileLicenceDialog(
     var authority by remember { mutableStateOf("Department of Transport") }
     var number by remember { mutableStateOf("") }
     var expiryIso by remember { mutableStateOf("") }
+    val trimmedExpiry = expiryIso.trim()
+    val parsedExpiryEpochDay = trimmedExpiry.takeIf { it.isNotEmpty() }?.let { raw ->
+        runCatching { LocalDate.parse(raw).toEpochDay() }.getOrNull()
+    }
+    val isExpiryValid = trimmedExpiry.isEmpty() || parsedExpiryEpochDay != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Driving or Trade Licence") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(value = licenceName, onValueChange = { licenceName = it }, label = { Text("Licence Name *") }, singleLine = true)
                 OutlinedTextField(value = licenceCode, onValueChange = { licenceCode = it }, label = { Text("Code / Class (e.g. B, C1, PrDP)") }, singleLine = true)
                 OutlinedTextField(value = authority, onValueChange = { authority = it }, label = { Text("Issuing Authority *") }, singleLine = true)
                 OutlinedTextField(value = number, onValueChange = { number = it }, label = { Text("Licence Number (Optional)") }, singleLine = true)
-                OutlinedTextField(value = expiryIso, onValueChange = { expiryIso = it }, label = { Text("Expiry Date YYYY-MM-DD (Optional)") }, singleLine = true)
+                OutlinedTextField(
+                    value = expiryIso,
+                    onValueChange = { expiryIso = it },
+                    label = { Text("Expiry Date YYYY-MM-DD (Optional)") },
+                    isError = !isExpiryValid,
+                    supportingText = if (!isExpiryValid) {
+                        { Text("Use YYYY-MM-DD format (e.g. 2028-06-30).") }
+                    } else null,
+                    singleLine = true
+                )
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val expiryEpochDay = expiryIso.trim().takeIf { it.isNotEmpty() }?.let { raw ->
-                        runCatching { LocalDate.parse(raw).toEpochDay() }.getOrNull()
-                    }
                     onAdd(
                         CandidateLicence(
                             licenceName = licenceName,
                             licenceCode = licenceCode,
                             issuingAuthority = authority,
                             licenceNumber = number.trim().takeIf { it.isNotEmpty() },
-                            expiryDateEpochDay = expiryEpochDay,
-                            isActive = expiryEpochDay == null || expiryEpochDay >= LocalDate.now().toEpochDay()
+                            expiryDateEpochDay = parsedExpiryEpochDay,
+                            isActive = parsedExpiryEpochDay == null || parsedExpiryEpochDay >= LocalDate.now().toEpochDay()
                         )
                     )
                 },
-                enabled = licenceName.isNotBlank() && authority.isNotBlank()
+                enabled = licenceName.isNotBlank() && authority.isNotBlank() && isExpiryValid
             ) { Text("Add") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }

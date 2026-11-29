@@ -201,4 +201,81 @@ class Batch20RoleAccessMatrixTest {
             assertFalse(MsmpAccessControl.canViewAuditAndSecurityLogs(inactiveSysAdmin))
         }
     }
+
+    @Test
+    fun hrOfficer_holdsHrAndEmployeePermissions_andIsDeniedFinanceProcurementMaintenanceAndDepartmentAdmin() {
+        val hrOfficer = userWithRole(role = UserRoleType.HR_OFFICER)
+        listOf(
+            "IDENTITY_SELF_VIEW",
+            "DASHBOARD_HR_VIEW",
+            "HR_VACANCY_MANAGE",
+            "HR_RECRUITMENT_REVIEW",
+            "ORG_EMPLOYEE_MANAGE",
+            "ORG_HIERARCHY_VIEW",
+            "WORKFORCE_SCHEDULE_MANAGE",
+            "WORKFORCE_ATTENDANCE_RECORD"
+        ).forEach { expected ->
+            assertTrue("Expected HR_OFFICER to hold $expected", MsmpAccessControl.hasPermission(hrOfficer, expected))
+        }
+
+        listOf(
+            "FINANCE_INVOICE_MANAGE",
+            "FINANCE_PAYMENT_RECORD",
+            "FINANCE_PAYMENT_VERIFY",
+            "FINANCE_REFUND_MANAGE",
+            "FINANCE_REPORTS_VIEW",
+            "PROCUREMENT_APPROVE_AND_AWARD",
+            "MAINTENANCE_ADMIN_REVIEW",
+            "MAINTENANCE_SUPERVISOR_VERIFY",
+            "ORG_DEPARTMENT_MANAGE",
+            SystemAdminPermissionCodes.SYS_ADMIN_USERS_MANAGE,
+            SystemAdminPermissionCodes.SYS_ADMIN_ROLES_MANAGE
+        ).forEach { forbidden ->
+            assertFalse("HR_OFFICER must not hold $forbidden", MsmpAccessControl.hasPermission(hrOfficer, forbidden))
+        }
+        assertFalse(ProcurementPolicy.canAwardRequest(hrOfficer.roleCodes, hrOfficer.userId, 999L))
+
+        val suspendedHr = userWithRole(role = UserRoleType.HR_OFFICER, status = AccountStatus.SUSPENDED)
+        assertFalse(MsmpAccessControl.hasPermission(suspendedHr, "HR_VACANCY_MANAGE"))
+        assertFalse(MsmpAccessControl.hasPermission(suspendedHr, "HR_RECRUITMENT_REVIEW"))
+        assertFalse(MsmpAccessControl.hasPermission(suspendedHr, "ORG_EMPLOYEE_MANAGE"))
+    }
+
+    @Test
+    fun candidate_holdsApplicantAndSelfWorkspacePermissionsOnly_andIsDeniedWhenInactive() {
+        val candidate = userWithRole(role = UserRoleType.CANDIDATE)
+        listOf(
+            "IDENTITY_SELF_VIEW",
+            "DASHBOARD_CANDIDATE_VIEW",
+            "HR_APPLICATION_SUBMIT",
+            "NOTIFICATIONS_INBOX_VIEW",
+            "DOCUMENT_CENTRE_VIEW",
+            "DOCUMENT_CENTRE_UPLOAD",
+            "DOCUMENT_ACCESS_MANAGE"
+        ).forEach { expected ->
+            assertTrue("Expected CANDIDATE to hold $expected", MsmpAccessControl.hasPermission(candidate, expected))
+        }
+
+        listOf(
+            "DASHBOARD_HR_VIEW",
+            "DASHBOARD_CITIZEN_VIEW",
+            "DASHBOARD_FINANCE_VIEW",
+            "HR_VACANCY_MANAGE",
+            "HR_RECRUITMENT_REVIEW",
+            "ORG_EMPLOYEE_MANAGE",
+            "FINANCE_PAYMENT_VERIFY",
+            "PROCUREMENT_APPROVE_AND_AWARD",
+            "MAINTENANCE_SUPERVISOR_VERIFY",
+            SystemAdminPermissionCodes.SYS_ADMIN_USERS_MANAGE
+        ).forEach { forbidden ->
+            assertFalse("CANDIDATE must not hold $forbidden", MsmpAccessControl.hasPermission(candidate, forbidden))
+        }
+
+        listOf(AccountStatus.SUSPENDED, AccountStatus.DEACTIVATED, AccountStatus.LOCKED).forEach { blockedStatus ->
+            val blockedCandidate = userWithRole(role = UserRoleType.CANDIDATE, status = blockedStatus)
+            assertFalse(MsmpAccessControl.hasPermission(blockedCandidate, "DASHBOARD_CANDIDATE_VIEW"))
+            assertFalse(MsmpAccessControl.hasPermission(blockedCandidate, "HR_APPLICATION_SUBMIT"))
+            assertFalse(MsmpAccessControl.hasPermission(blockedCandidate, "NOTIFICATIONS_INBOX_VIEW"))
+        }
+    }
 }

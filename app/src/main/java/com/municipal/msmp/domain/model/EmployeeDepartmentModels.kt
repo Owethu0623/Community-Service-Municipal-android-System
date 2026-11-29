@@ -1,5 +1,7 @@
 package com.municipal.msmp.domain.model
 
+import java.time.LocalDate
+
 /**
  * Domain enums and models for Batch 8: Employee and Organisational Department Management.
  */
@@ -108,6 +110,29 @@ data class EmployeeCertificationRecord(
     val status: CertificationStatus,
     val recordedAtEpochMillis: Long
 )
+
+enum class CertificationExpiryState(val label: String) {
+    VALID("Valid"),
+    EXPIRING_SOON("Expiring Soon"),
+    EXPIRED("Expired"),
+    NO_EXPIRY("No Expiry Recorded")
+}
+
+fun EmployeeCertificationRecord.expiryState(
+    todayEpochDay: Long = LocalDate.now().toEpochDay(),
+    warningWindowDays: Long = 30L
+): CertificationExpiryState {
+    val expiry = expiryDateEpochDay ?: return if (status == CertificationStatus.EXPIRED) {
+        CertificationExpiryState.EXPIRED
+    } else {
+        CertificationExpiryState.NO_EXPIRY
+    }
+    return when {
+        status == CertificationStatus.EXPIRED || expiry < todayEpochDay -> CertificationExpiryState.EXPIRED
+        expiry <= todayEpochDay + warningWindowDays -> CertificationExpiryState.EXPIRING_SOON
+        else -> CertificationExpiryState.VALID
+    }
+}
 
 data class EmployeeEmploymentHistoryRecord(
     val historyId: Long,

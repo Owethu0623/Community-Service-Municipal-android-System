@@ -603,4 +603,180 @@ class FinanceRepositoryIntegrationTest {
         assertEquals(1, report.overdueInvoicesCount)
         assertEquals(15_000L, report.overdueTotalCents)
     }
+
+    @Test
+    fun creditNotesRefundSegregationAndAuditorReadOnly_enforcedInRepository(): Unit = runBlocking {
+        val citizen = (authRepository.registerCitizen(
+            "Sipho", "Mokoena", "sipho@citizen.org", "0825551111", null, "StrongPass1!"
+        ) as RegistrationResult.Success).user
+
+        val financeOfficer1 = (authRepository.provisionLocalDemoAccount(
+            "Amahle", "Khumalo", "finance1@msmp.gov", "0112224441", "FinancePass1!",
+            UserRoleType.FINANCE_OFFICER, AccountStatus.ACTIVE
+        ) as DemoProvisionResult.Success).user
+
+        val financeOfficer2 = (authRepository.provisionLocalDemoAccount(
+            "Bongani", "Zulu", "finance2@msmp.gov", "0112224442", "FinancePass2!",
+            UserRoleType.FINANCE_OFFICER, AccountStatus.ACTIVE
+        ) as DemoProvisionResult.Success).user
+
+        val auditor = (authRepository.provisionLocalDemoAccount(
+            "Zanele", "Ndlovu", "auditor@msmp.gov", "0112224443", "AuditorPass1!",
+            UserRoleType.AUDITOR, AccountStatus.ACTIVE
+        ) as DemoProvisionResult.Success).user
+
+        val today = LocalDate.now().toEpochDay()
+        val invRes = financeRepository.createOrUpdateInvoice(
+            actingUserId = financeOfficer1.userId,
+            input = CreateInvoiceInput(
+                citizenUserId = citizen.userId,
+                serviceType = InvoiceServiceType.PERMIT_FEE,
+                serviceReference = "PERMIT-CN-01",
+                title = "Event Permit Invoice",
+                notes = null,
+                issueDateEpochDay = today,
+                dueDateEpochDay = today + 14,
+                lineItems = listOf(InvoiceLineItemInput("Permit", InvoiceLineItemType.BASE_FEE, 1, 30_000L)),
+                issueImmediately = true
+            )
+        ) as FinanceInvoiceResult.Success
+
+        // Auditor has read-only access to reports and invoices, but cannot mutate
+        assertNotNull(financeRepository.generateReport(auditor.userId, today - 7, today, today))
+        assertTrue(
+            financeRepository.createOrUpdateInvoice(
+                actingUserId = auditor.userId,
+                input = CreateInvoiceInput(
+                    citizenUserId = citizen.userId,
+                    serviceType = InvoiceServiceType.OTHER_MUNICIPAL_SERVICE,
+                    serviceReference = "AUD-DENY-01",
+                    title = "Auditor Write Attempt",
+                    notes = null,
+                    issueDateEpochDay = today,
+                    dueDateEpochDay = today + 7,
+                    lineItems = listOf(InvoiceLineItemInput("Fee", InvoiceLineItemType.BASE_FEE, 1, 5_000L)),
+                    issueImmediately = true
+                )
+            ) is FinanceInvoiceResult.Failure
+        )
+        assertTrue(
+            financeRepository.issueCreditNoteOrReversal(
+                invoiceId = invRes.invoiceId,
+                actingUserId = auditor.userId,
+                amountCents = 5_000L,
+                reason = "Auditor attempting write"
+            ) is FinanceActionResult.Failure
+        )
+
+        // Over-credit rejected
+        assertTrue(
+            financeRepository.issueCreditNoteOrReversal(
+                invoiceId = invRes.invoiceId,
+                actingUserId = financeOfficer1.userId,
+                amountCents = 35_000L,
+                reason = "Exceeds invoice total"
+            ) is FinanceActionResult.Failure
+        )
+
+        // Partial credit note preserves original invoice total and lowers outstanding balance
+        assertTrue(
+            financeRepository.issueCreditNoteOrReversal(
+                invoiceId = invRes.invoiceId,
+                actingUserId = financeOfficer1.userId,
+                amountCents = 10_000L,
+                reason = "Approved partial fee adjustment"
+            ) is FinanceActionResult.Success
+        )
+        var inv = financeRepository.observeInvoiceDetail(invRes.invoiceId).first()!!
+        assertEquals(30_000L, inv.totalCents)
+        assertEquals(10_000L, inv.creditedTotalCents)
+        assertEquals(20_000L, inv.outstandingBalanceCents)
+        assertEquals(InvoiceStatus.ISSUED, inv.storedStatus)
+        assertEquals(1, inv.creditNotes.size)
+
+        // Pay and verify remaining R200
+        val payRes = financeRepository.recordOfficerPayment(
+            actingUserId = financeOfficer1.userId,
+            input = RecordPaymentInput(
+                invoiceId = invRes.invoiceId,
+                paymentReference = "EFT-CN-PAY-01",
+                amountCents = 20_000L,
+                paymentDateEpochDay = today,
+                paymentMethod = PaymentMethod.EFT_BANK_TRANSFER,
+                notes = null,
+                proof = null
+            )
+        ) as FinancePaymentResult.Success
+
+        assertTrue(
+            financeRepository.verifyOrRejectPayment(
+                payRes.paymentId,
+                financeOfficer1.userId,
+                PaymentVerificationStatus.VERIFIED,
+                "Settled net balance after partial credit note"
+            ) is FinanceActionResult.Success
+        )
+        inv = financeRepository.observeInvoiceDetail(invRes.invoiceId).first()!!
+        assertEquals(InvoiceStatus.PAID, inv.storedStatus)
+        assertEquals(0L, inv.outstandingBalanceCents)
+
+        // Finance Officer 1 submits refund request -> cannot self-approve -> Finance Officer 2 approves
+        assertTrue(
+            financeRepository.requestRefund(
+                paymentId = payRes.paymentId,
+                actingUserId = financeOfficer1.userId,
+                amountCents = 5_000L,
+                reason = "Overcharge refund requested by officer 1"
+            ) is FinanceActionResult.Success
+        )
+        val refund = financeRepository.observeAllRefundRequests().first()
+            .first { it.paymentId == payRes.paymentId }
+
+        assertTrue(
+            financeRepository.reviewRefundRequest(
+                refundRequestId = refund.refundRequestId,
+                actingUserId = financeOfficer1.userId,
+                approve = true,
+                reviewNotes = "Attempted self-approval"
+            ) is FinanceActionResult.Failure
+        )
+        assertTrue(
+            financeRepository.reviewRefundRequest(
+                refundRequestId = refund.refundRequestId,
+                actingUserId = financeOfficer2.userId,
+                approve = true,
+                reviewNotes = "Independent Finance Officer approval"
+            ) is FinanceActionResult.Success
+        )
+
+        // Full credit note reversal on an unpaid invoice moves it to CANCELLED while preserving ledger
+        val unpaidInvRes = financeRepository.createOrUpdateInvoice(
+            actingUserId = financeOfficer1.userId,
+            input = CreateInvoiceInput(
+                citizenUserId = citizen.userId,
+                serviceType = InvoiceServiceType.MUNICIPAL_HIRE,
+                serviceReference = "HIRE-REV-01",
+                title = "Reversible Municipal Hire",
+                notes = null,
+                issueDateEpochDay = today,
+                dueDateEpochDay = today + 10,
+                lineItems = listOf(InvoiceLineItemInput("Hall", InvoiceLineItemType.BASE_FEE, 1, 15_000L)),
+                issueImmediately = true
+            )
+        ) as FinanceInvoiceResult.Success
+
+        assertTrue(
+            financeRepository.issueCreditNoteOrReversal(
+                invoiceId = unpaidInvRes.invoiceId,
+                actingUserId = financeOfficer2.userId,
+                amountCents = 15_000L,
+                reason = "Full invoice reversal via credit note"
+            ) is FinanceActionResult.Success
+        )
+        val reversedInv = financeRepository.observeInvoiceDetail(unpaidInvRes.invoiceId).first()!!
+        assertEquals(InvoiceStatus.CANCELLED, reversedInv.storedStatus)
+        assertEquals(15_000L, reversedInv.creditedTotalCents)
+        assertEquals(0L, reversedInv.outstandingBalanceCents)
+        assertTrue(reversedInv.creditNotes.first().isFullReversal)
+    }
 }

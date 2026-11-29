@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Logout
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.CircularProgressIndicator
@@ -47,6 +48,7 @@ import com.municipal.msmp.presentation.theme.ErrorRed
 import com.municipal.msmp.presentation.theme.NavyPrimary
 import com.municipal.msmp.presentation.theme.SuccessContainer
 import com.municipal.msmp.presentation.theme.SuccessGreen
+import com.municipal.msmp.presentation.theme.SurfaceVariantGrey
 import com.municipal.msmp.presentation.theme.TextSecondary
 import com.municipal.msmp.presentation.theme.WarningAmber
 import com.municipal.msmp.presentation.theme.WarningContainer
@@ -75,11 +77,13 @@ fun HrDashboardScreen(
             MsmpTopBar(
                 title = "HR Recruitment Workspace",
                 actions = {
-                    IconButton(onClick = onOpenNotifications) {
-                        Icon(Icons.Outlined.Notifications, contentDescription = "Notification Centre")
-                    }
-                    IconButton(onClick = onOpenDocuments) {
-                        Icon(Icons.Outlined.FolderOpen, contentDescription = "Document Centre")
+                    if (uiState.hasAccess) {
+                        IconButton(onClick = onOpenNotifications) {
+                            Icon(Icons.Outlined.Notifications, contentDescription = "Notification Centre")
+                        }
+                        IconButton(onClick = onOpenDocuments) {
+                            Icon(Icons.Outlined.FolderOpen, contentDescription = "Document Centre")
+                        }
                     }
                     IconButton(onClick = onOpenProfile) {
                         Icon(Icons.Outlined.AccountCircle, contentDescription = "Profile")
@@ -106,132 +110,155 @@ fun HrDashboardScreen(
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                MsmpCard(containerColor = NavyPrimary, borderColor = NavyPrimary) {
-                    Text(
-                        text = "Welcome, ${uiState.officerName}",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimary
-                    )
-                    Text(
-                        text = "Module 4 Human Resources & Recruitment · Publish municipal vacancies, screen candidates, shortlist applicants, schedule interviews, and record final appointment outcomes.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
-                    )
-                }
-
-                MsmpNoticeBanner(
-                    icon = Icons.Outlined.Info,
-                    title = "Local Prototype Scope & Privacy Control",
-                    message = "Candidate personal contact details, internal HR notes, shortlisting rationales, and panel evaluation scores remain restricted to authorised HR_OFFICER accounts on this local Room database.",
-                    containerColor = AccentBlueSurface,
-                    contentColor = NavyPrimary
-                )
-
-                uiState.errorMessage?.let { err ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = "Error Loading Workspace",
-                        message = err,
-                        containerColor = ErrorContainer,
-                        contentColor = ErrorRed
-                    )
-                }
-
-                if (uiState.isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
+                when {
+                    uiState.isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
                     }
-                } else {
-                    val s = uiState.summary
-                    OperationalKpiGrid(
-                        metrics = listOf(
-                            KpiMetric("Published Vacancies", s.publishedVacanciesCount, AccentBlueSurface, NavyPrimary),
-                            KpiMetric("Total Applications", s.totalApplicationsCount, AccentBlueSurface, NavyPrimary),
-                            KpiMetric("Pending HR Review", s.pendingReviewCount, WarningContainer, WarningAmber),
-                            KpiMetric("Shortlisted", s.shortlistedCount, SuccessContainer, SuccessGreen)
+
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.Lock,
+                            title = "Access Denied",
+                            message = uiState.errorMessage
+                                ?: "Human Resources management requires an active HR_OFFICER session.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
                         )
-                    )
-
-                    MsmpPrimaryButton(
-                        text = "Manage Job Vacancies (${s.publishedVacanciesCount} Published)",
-                        onClick = onOpenVacancyManagement
-                    )
-                    MsmpOutlinedButton(
-                        text = "Review Applicants & Shortlisting (${s.totalApplicationsCount})",
-                        onClick = onOpenApplicantManagement
-                    )
-                    MsmpOutlinedButton(
-                        text = "Interview Schedule & Panel Outcomes (${s.scheduledInterviewsCount} Scheduled)",
-                        onClick = onOpenInterviewSchedule
-                    )
-                    MsmpOutlinedButton(
-                        text = "Staff & Employee Records (Module 5)",
-                        onClick = onOpenEmployeeDirectory
-                    )
-                    MsmpOutlinedButton(
-                        text = "Municipal Departments & Org Chart (Module 5)",
-                        onClick = onOpenDepartmentDirectory
-                    )
-                    MsmpOutlinedButton(
-                        text = "Organisational Hierarchy & Transfers",
-                        onClick = onOpenOrganisationHierarchy
-                    )
-
-                    Text(
-                        text = "Recent Candidate Applications",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    if (uiState.recentApplications.isEmpty()) {
-                        MsmpCard {
-                            Text(
-                                text = "No candidate applications received yet.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
-                    } else {
-                        uiState.recentApplications.forEach { app ->
-                            ApplicantApplicationCard(
-                                application = app,
-                                onClick = { onOpenApplicationReview(app.applicationId) }
-                            )
-                        }
                     }
 
-                    if (uiState.upcomingInterviews.isNotEmpty()) {
+                    else -> {
+                        MsmpCard(containerColor = NavyPrimary, borderColor = NavyPrimary) {
+                            Text(
+                                text = "Welcome, ${uiState.officerName}",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimary
+                            )
+                            Text(
+                                text = "Module 4 & 5 Human Resources · Publish municipal vacancies, screen and shortlist applicants, conduct interviews, issue offers, and maintain employee records.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.88f)
+                            )
+                        }
+
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.Info,
+                            title = "Local Prototype Scope & Privacy Control",
+                            message = "Data is stored locally in Room on this device (no cross-device sync or external email/SMS). Candidate ID numbers, CVs, private HR notes, shortlisting rationales, and panel evaluation scores remain restricted to active HR_OFFICER accounts.",
+                            containerColor = AccentBlueSurface,
+                            contentColor = NavyPrimary
+                        )
+
+                        uiState.errorMessage?.let { err ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.ErrorOutline,
+                                title = "Error Loading Workspace",
+                                message = err,
+                                containerColor = ErrorContainer,
+                                contentColor = ErrorRed
+                            )
+                        }
+
+                        val s = uiState.summary
+                        OperationalKpiGrid(
+                            metrics = listOf(
+                                KpiMetric("Published Vacancies", s.publishedVacanciesCount, AccentBlueSurface, NavyPrimary),
+                                KpiMetric("Draft Vacancies", s.draftVacanciesCount, SurfaceVariantGrey, TextSecondary),
+                                KpiMetric("Closed Vacancies", s.closedVacanciesCount, SurfaceVariantGrey, TextSecondary),
+                                KpiMetric("Total Applications", s.totalApplicationsCount, AccentBlueSurface, NavyPrimary)
+                            )
+                        )
+                        OperationalKpiGrid(
+                            metrics = listOf(
+                                KpiMetric("Pending Review", s.pendingReviewCount, WarningContainer, WarningAmber),
+                                KpiMetric("Shortlisted", s.shortlistedCount, SuccessContainer, SuccessGreen),
+                                KpiMetric("Scheduled Interviews", s.scheduledInterviewsCount, AccentBlueSurface, NavyPrimary),
+                                KpiMetric("Selected Candidates", s.selectedCount, SuccessContainer, SuccessGreen)
+                            )
+                        )
+
+                        MsmpPrimaryButton(
+                            text = "Manage Job Vacancies (${s.publishedVacanciesCount} Published · ${s.draftVacanciesCount} Draft)",
+                            onClick = onOpenVacancyManagement
+                        )
+                        MsmpOutlinedButton(
+                            text = "Review Applicants & Shortlisting (${s.pendingReviewCount} Pending)",
+                            onClick = onOpenApplicantManagement
+                        )
+                        MsmpOutlinedButton(
+                            text = "Interview Schedule & Panel Outcomes (${s.scheduledInterviewsCount} Scheduled)",
+                            onClick = onOpenInterviewSchedule
+                        )
+                        MsmpOutlinedButton(
+                            text = "Staff & Employee Records (Module 5)",
+                            onClick = onOpenEmployeeDirectory
+                        )
+                        MsmpOutlinedButton(
+                            text = "Municipal Departments & Org Chart (Module 5)",
+                            onClick = onOpenDepartmentDirectory
+                        )
+                        MsmpOutlinedButton(
+                            text = "Organisational Hierarchy & Transfers",
+                            onClick = onOpenOrganisationHierarchy
+                        )
+
                         Text(
-                            text = "Recent / Scheduled Interviews",
+                            text = "Recent Candidate Applications",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
-                        uiState.upcomingInterviews.forEach { interview ->
+                        if (uiState.recentApplications.isEmpty()) {
                             MsmpCard {
                                 Text(
-                                    text = "Round ${interview.interviewRound} · ${interview.mode.displayName} (${interview.status.displayName})",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = NavyPrimary
-                                )
-                                Text(
-                                    text = "${formatEpochDay(interview.interviewDateEpochDay)} · ${formatTimeMinutes(interview.startTimeMinutes)}–${formatTimeMinutes(interview.endTimeMinutes)}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    text = "Panel: ${interview.panelMembersSummary}",
+                                    text = "No candidate applications received yet.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
-                                MsmpOutlinedButton(
-                                    text = "Open Candidate Review",
-                                    onClick = { onOpenApplicationReview(interview.applicationId) }
+                            }
+                        } else {
+                            uiState.recentApplications.forEach { app ->
+                                ApplicantApplicationCard(
+                                    application = app,
+                                    onClick = { onOpenApplicationReview(app.applicationId) }
                                 )
+                            }
+                        }
+
+                        if (uiState.upcomingInterviews.isNotEmpty()) {
+                            Text(
+                                text = "Recent / Scheduled Interviews",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            uiState.upcomingInterviews.forEach { interview ->
+                                MsmpCard {
+                                    Text(
+                                        text = "Round ${interview.interviewRound} · ${interview.mode.displayName} (${interview.status.displayName})",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = NavyPrimary
+                                    )
+                                    Text(
+                                        text = "${formatEpochDay(interview.interviewDateEpochDay)} · ${formatTimeMinutes(interview.startTimeMinutes)}–${formatTimeMinutes(interview.endTimeMinutes)}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Text(
+                                        text = "Panel: ${interview.panelMembersSummary} · RSVP: ${interview.candidateResponseStatus.displayName}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                    MsmpOutlinedButton(
+                                        text = "Open Candidate Review",
+                                        onClick = { onOpenApplicationReview(interview.applicationId) }
+                                    )
+                                }
                             }
                         }
                     }

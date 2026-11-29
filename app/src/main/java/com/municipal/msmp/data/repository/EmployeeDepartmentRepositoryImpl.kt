@@ -776,6 +776,12 @@ class EmployeeDepartmentRepositoryImpl(
                 "Employee number '$cleanEmpNo' is already assigned to another employee."
             )
         }
+        val duplicateEmail = database.employeeProfileDao().getByEmail(cleanEmail)
+        if (duplicateEmail != null && duplicateEmail.employeeProfileId != input.employeeProfileId) {
+            return@withContext OrganisationActionResult.Failure(
+                "Email '$cleanEmail' is already assigned to another employee (${duplicateEmail.employeeNumber})."
+            )
+        }
 
         val targetDept = input.departmentId?.let { deptId ->
             val dept = database.departmentDao().getDepartmentById(deptId)

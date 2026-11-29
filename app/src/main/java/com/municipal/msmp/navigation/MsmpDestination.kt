@@ -66,6 +66,7 @@ sealed class MsmpDestination(val route: String) {
     data object GisAssetReports : MsmpDestination("gis_asset_reports")
 
     data object CandidateDashboard : MsmpDestination("candidate_dashboard")
+    data object CandidateProfile : MsmpDestination("candidate_profile")
     data object TechnicianDashboard : MsmpDestination("technician_dashboard")
     data object TechnicianAssignedJobs : MsmpDestination("technician_assigned_jobs")
     data object TechnicianJobDetail : MsmpDestination("technician_job_detail/{requestId}")

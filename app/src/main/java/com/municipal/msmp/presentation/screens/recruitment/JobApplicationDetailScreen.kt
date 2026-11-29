@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Info
@@ -26,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -91,6 +93,8 @@ fun JobApplicationDetailScreen(
     }
 
     rsvpTarget?.let { (interview, statusChoice) ->
+        val requiresRsvpReason = statusChoice != InterviewCandidateResponseStatus.CONFIRMED
+        val isRsvpNotesValid = !requiresRsvpReason || rsvpNotes.trim().length >= 4
         AlertDialog(
             onDismissRequest = { rsvpTarget = null },
             title = { Text("${statusChoice.displayName} (Round ${interview.interviewRound})") },
@@ -109,6 +113,10 @@ fun JobApplicationDetailScreen(
                                 else "Reason / Preferred Times *"
                             )
                         },
+                        isError = requiresRsvpReason && !isRsvpNotesValid,
+                        supportingText = if (requiresRsvpReason && !isRsvpNotesValid) {
+                            { Text("Enter at least 4 characters explaining your request or reason.") }
+                        } else null,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2
                     )
@@ -124,7 +132,8 @@ fun JobApplicationDetailScreen(
                         )
                         rsvpNotes = ""
                         rsvpTarget = null
-                    }
+                    },
+                    enabled = isRsvpNotesValid
                 ) { Text("Submit Response") }
             },
             dismissButton = {
@@ -134,6 +143,8 @@ fun JobApplicationDetailScreen(
     }
 
     offerActionTarget?.let { acceptChoice ->
+        val requiresOfferDeclineReason = !acceptChoice
+        val isOfferNotesValid = !requiresOfferDeclineReason || offerResponseNotes.trim().length >= 4
         AlertDialog(
             onDismissRequest = { offerActionTarget = null },
             title = { Text(if (acceptChoice) "Accept Appointment Offer" else "Decline Appointment Offer") },
@@ -151,6 +162,10 @@ fun JobApplicationDetailScreen(
                         value = offerResponseNotes,
                         onValueChange = { offerResponseNotes = it },
                         label = { Text(if (acceptChoice) "Acceptance Notes (Optional)" else "Decline Reason *") },
+                        isError = requiresOfferDeclineReason && !isOfferNotesValid,
+                        supportingText = if (requiresOfferDeclineReason && !isOfferNotesValid) {
+                            { Text("Enter at least 4 characters explaining why you are declining.") }
+                        } else null,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 2
                     )
@@ -165,7 +180,8 @@ fun JobApplicationDetailScreen(
                         )
                         offerResponseNotes = ""
                         offerActionTarget = null
-                    }
+                    },
+                    enabled = isOfferNotesValid
                 ) {
                     Text(
                         text = if (acceptChoice) "Confirm Acceptance" else "Decline Offer",
@@ -527,23 +543,46 @@ fun JobApplicationDetailScreen(
                                 fontWeight = FontWeight.SemiBold,
                                 color = NavyPrimary
                             )
-                            app.documents.forEach { doc ->
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Outlined.AttachFile, contentDescription = null, tint = NavyPrimary)
-                                    Column {
-                                        Text(
-                                            text = doc.fileName,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                        Text(
-                                            text = "${doc.documentType.displayName} · ${doc.fileSizeBytes / 1024} KB",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary
-                                        )
+                            if (app.documents.isEmpty()) {
+                                Text(
+                                    text = "No documents uploaded yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            } else {
+                                app.documents.forEach { doc ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Outlined.AttachFile, contentDescription = null, tint = NavyPrimary)
+                                            Column {
+                                                Text(
+                                                    text = doc.fileName,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = "${doc.documentType.displayName} · ${doc.fileSizeBytes / 1024} KB",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextSecondary
+                                                )
+                                            }
+                                        }
+                                        if (app.status == JobApplicationStatus.DRAFT) {
+                                            IconButton(
+                                                onClick = { viewModel.deleteDraftDocument(doc.documentId) },
+                                                enabled = !uiState.isBusy
+                                            ) {
+                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete draft document")
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -584,21 +623,35 @@ fun JobApplicationDetailScreen(
                                 color = NavyPrimary
                             )
                             val dateFmt = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
-                            app.statusHistory.forEachIndexed { idx, history ->
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "${history.newStatus.displayName} · ${dateFmt.format(Date(history.changedAtEpochMillis))}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = NavyPrimary
-                                    )
-                                    Text(
-                                        text = history.changeReason,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary
-                                    )
+                            if (app.statusHistory.isEmpty()) {
+                                Text(
+                                    text = "No status transitions recorded yet.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            } else {
+                                app.statusHistory.forEachIndexed { idx, history ->
+                                    val actorLabel = if (history.changedByUserId == app.applicantUserId) "You" else "Municipal HR"
+                                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(
+                                            text = "${history.newStatus.displayName} · ${dateFmt.format(Date(history.changedAtEpochMillis))}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = NavyPrimary
+                                        )
+                                        Text(
+                                            text = "Recorded by: $actorLabel",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = NavyPrimary
+                                        )
+                                        Text(
+                                            text = history.changeReason,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                    if (idx < app.statusHistory.lastIndex) HorizontalDivider()
                                 }
-                                if (idx < app.statusHistory.lastIndex) HorizontalDivider()
                             }
                         }
 

@@ -147,6 +147,16 @@ fun ApplyForJobScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 when {
+                    uiState.accessDeniedMessage != null -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.ErrorOutline,
+                            title = "Access Restricted",
+                            message = uiState.accessDeniedMessage!!,
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
+                    }
+
                     uiState.isLoading -> {
                         Box(
                             modifier = Modifier
@@ -498,7 +508,46 @@ fun ApplyForJobScreen(
                                 }
                             )
 
-                            if (uiState.existingDocumentsCount > 0) {
+                            if (uiState.existingDocuments.isNotEmpty()) {
+                                Text(
+                                    text = "Saved Documents (${uiState.existingDocuments.size})",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NavyPrimary
+                                )
+                                uiState.existingDocuments.forEach { doc ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.weight(1f),
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Outlined.Description, contentDescription = null, tint = NavyPrimary)
+                                            Column {
+                                                Text(
+                                                    text = doc.fileName,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold
+                                                )
+                                                Text(
+                                                    text = "${doc.documentType.displayName} · ${doc.fileSizeBytes / 1024} KB · Saved",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = TextSecondary
+                                                )
+                                            }
+                                        }
+                                        if (!uiState.isCorrectionMode) {
+                                            IconButton(onClick = { viewModel.deleteExistingDraftDocument(doc.documentId) }) {
+                                                Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete saved document")
+                                            }
+                                        }
+                                    }
+                                }
+                            } else if (uiState.existingDocumentsCount > 0) {
                                 Text(
                                     text = "${uiState.existingDocumentsCount} document(s) already saved on draft.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -572,7 +621,10 @@ private fun AddQualificationDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Qualification") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text("Qualification Title") }, singleLine = true)
                 OutlinedTextField(value = institution, onValueChange = { institution = it }, label = { Text("Institution") }, singleLine = true)
                 OutlinedTextField(value = level, onValueChange = { level = it }, label = { Text("NQF / Level") }, singleLine = true)
@@ -619,7 +671,10 @@ private fun AddEmploymentDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Employment History") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(value = employer, onValueChange = { employer = it }, label = { Text("Employer Name") }, singleLine = true)
                 OutlinedTextField(value = jobTitle, onValueChange = { jobTitle = it }, label = { Text("Job Title") }, singleLine = true)
                 OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("Start (e.g. Jan 2021)") }, singleLine = true)
@@ -671,7 +726,10 @@ private fun AddSkillDialog(
         onDismissRequest = onDismiss,
         title = { Text("Add Skill or Licence") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Skill / Certification") }, singleLine = true)
                 OutlinedTextField(value = level, onValueChange = { level = it }, label = { Text("Proficiency (BEGINNER / INTERMEDIATE / ADVANCED)") }, singleLine = true)
                 OutlinedTextField(value = yearsText, onValueChange = { yearsText = it }, label = { Text("Years Experience") }, singleLine = true)

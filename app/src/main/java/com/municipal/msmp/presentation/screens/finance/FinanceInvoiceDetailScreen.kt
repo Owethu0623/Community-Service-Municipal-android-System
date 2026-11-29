@@ -47,6 +47,7 @@ import com.municipal.msmp.domain.model.InvoiceStatus
 import com.municipal.msmp.domain.model.PaymentDetail
 import com.municipal.msmp.domain.model.PaymentMethod
 import com.municipal.msmp.domain.model.PaymentVerificationStatus
+import com.municipal.msmp.domain.model.formatCentsAsDecimalInput
 import com.municipal.msmp.domain.model.formatCurrencyCents
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.presentation.components.MsmpCard
@@ -68,7 +69,6 @@ import com.municipal.msmp.presentation.theme.WarningAmber
 import com.municipal.msmp.presentation.theme.WarningContainer
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun FinanceInvoiceDetailScreen(
@@ -90,6 +90,10 @@ fun FinanceInvoiceDetailScreen(
 
     var showCancelDialog by remember { mutableStateOf(false) }
     var cancelReasonInput by remember { mutableStateOf("") }
+
+    var showCreditNoteDialog by remember { mutableStateOf(false) }
+    var creditNoteAmountInput by remember { mutableStateOf("") }
+    var creditNoteReasonInput by remember { mutableStateOf("") }
 
     var refundTargetPayment by remember { mutableStateOf<PaymentDetail?>(null) }
     var refundAmountInput by remember { mutableStateOf("") }
@@ -127,6 +131,52 @@ fun FinanceInvoiceDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCancelDialog = false }) { Text("Keep Invoice") }
+            }
+        )
+    }
+
+    if (showCreditNoteDialog && invoice != null) {
+        val remainingCreditableCents = (invoice.totalCents - invoice.creditedTotalCents).coerceAtLeast(0L)
+        AlertDialog(
+            onDismissRequest = { showCreditNoteDialog = false },
+            title = { Text("Issue Credit Note / Reversal") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Credit ${invoice.invoiceNumber} without deleting ledger history. Remaining creditable balance: ${formatCurrencyCents(remainingCreditableCents)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary
+                    )
+                    MsmpTextField(
+                        value = creditNoteAmountInput,
+                        onValueChange = { creditNoteAmountInput = it },
+                        label = "Credit Note Amount (ZAR) *",
+                        placeholder = "e.g. ${formatCentsAsDecimalInput(remainingCreditableCents)}",
+                        leadingIcon = null,
+                        keyboardType = KeyboardType.Decimal
+                    )
+                    FinanceMultilineField(
+                        value = creditNoteReasonInput,
+                        onValueChange = { creditNoteReasonInput = it },
+                        label = "Authorised Credit / Reversal Reason *",
+                        placeholder = "e.g. Fee waiver, partial adjustment, or full invoice reversal"
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.issueCreditNote(creditNoteAmountInput, creditNoteReasonInput)
+                        creditNoteAmountInput = ""
+                        creditNoteReasonInput = ""
+                        showCreditNoteDialog = false
+                    }
+                ) {
+                    Text("Issue Credit Note")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreditNoteDialog = false }) { Text("Cancel") }
             }
         )
     }
@@ -352,6 +402,14 @@ fun FinanceInvoiceDetailScreen(
                             FinanceDetailRow("Subtotal", formatCurrencyCents(invoice.subtotalCents))
                             FinanceDetailRow("Additional Charges", formatCurrencyCents(invoice.chargesCents))
                             FinanceDetailRow("Invoice Total", formatCurrencyCents(invoice.totalCents), valueColor = NavyPrimary)
+                            if (invoice.creditedTotalCents > 0L) {
+                                FinanceDetailRow("Credit Notes Issued", "-${formatCurrencyCents(invoice.creditedTotalCents)}", valueColor = WarningAmber)
+                                FinanceDetailRow(
+                                    "Net Collectible Total",
+                                    formatCurrencyCents((invoice.totalCents - invoice.creditedTotalCents).coerceAtLeast(0L)),
+                                    valueColor = NavyPrimary
+                                )
+                            }
                             FinanceDetailRow("Verified Payments", formatCurrencyCents(invoice.paidVerifiedCents), valueColor = SuccessGreen)
                             if (invoice.overpaymentCents > 0L) {
                                 FinanceDetailRow("Overpayment Credit", formatCurrencyCents(invoice.overpaymentCents), valueColor = NavyPrimary)
@@ -367,6 +425,21 @@ fun FinanceInvoiceDetailScreen(
                                     text = "Issue Draft Invoice",
                                     isLoading = uiState.isSubmittingAction,
                                     onClick = viewModel::issueDraftInvoice
+                                )
+                            }
+                            val remainingCreditable = (invoice.totalCents - invoice.creditedTotalCents).coerceAtLeast(0L)
+                            if (uiState.canMutateFinance &&
+                                invoice.storedStatus != InvoiceStatus.DRAFT &&
+                                invoice.storedStatus != InvoiceStatus.CANCELLED &&
+                                remainingCreditable > 0L
+                            ) {
+                                MsmpOutlinedButton(
+                                    text = "Issue Credit Note / Reversal",
+                                    enabled = !uiState.isSubmittingAction,
+                                    onClick = {
+                                        creditNoteAmountInput = formatCentsAsDecimalInput(remainingCreditable)
+                                        showCreditNoteDialog = true
+                                    }
                                 )
                             }
                             if (uiState.canMutateFinance && invoice.storedStatus != InvoiceStatus.CANCELLED && invoice.paidVerifiedCents == 0L) {
@@ -513,8 +586,55 @@ fun FinanceInvoiceDetailScreen(
                                                 text = "Request Refund on ${payment.paymentReference}",
                                                 onClick = {
                                                     refundTargetPayment = payment
-                                                    refundAmountInput = String.format(Locale.US, "%.2f", payment.amountCents / 100.0)
+                                                    refundAmountInput = formatCentsAsDecimalInput(payment.amountCents)
                                                 }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Credit Notes & Reversals
+                        if (invoice.creditNotes.isNotEmpty()) {
+                            MsmpCard {
+                                Text(
+                                    text = "Credit Notes & Reversals (${invoice.creditNotes.size})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NavyPrimary
+                                )
+                                invoice.creditNotes.forEach { cn ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = WarningContainer
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = "${cn.creditNoteNumber} · -${formatCurrencyCents(cn.amountCents)}",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = NavyPrimary
+                                                )
+                                                FinanceStatusChip(
+                                                    label = if (cn.isFullReversal) "Full Reversal" else "Partial Credit",
+                                                    containerColor = AccentBlueSurface,
+                                                    contentColor = NavyPrimary
+                                                )
+                                            }
+                                            Text("Reason: ${cn.reason}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                            Text(
+                                                text = dateFormat.format(Date(cn.createdAtEpochMillis)),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = TextMuted
                                             )
                                         }
                                     }

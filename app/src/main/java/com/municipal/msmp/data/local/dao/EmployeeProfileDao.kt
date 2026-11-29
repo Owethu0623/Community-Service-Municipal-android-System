@@ -32,6 +32,9 @@ interface EmployeeProfileDao {
     @Query("SELECT * FROM employee_profiles WHERE LOWER(employee_number) = LOWER(:employeeNumber) LIMIT 1")
     suspend fun getByEmployeeNumber(employeeNumber: String): EmployeeProfileEntity?
 
+    @Query("SELECT * FROM employee_profiles WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    suspend fun getByEmail(email: String): EmployeeProfileEntity?
+
     @Query("SELECT MAX(employeeProfileId) FROM employee_profiles")
     suspend fun getMaxProfileId(): Long?
 

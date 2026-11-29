@@ -598,6 +598,22 @@ fun formatSalaryRangeCents(minCents: Long?, maxCents: Long?): String {
     }
 }
 
+fun parseRandsAmountToCents(raw: String): Long? {
+    val clean = raw.trim().replace(",", "").replace(" ", "")
+    if (clean.isEmpty()) return null
+    val bd = clean.toBigDecimalOrNull() ?: return null
+    if (bd.scale() > 2) return null
+    return runCatching {
+        bd.movePointRight(2).longValueExact()
+    }.getOrNull()
+}
+
+fun formatCentsAsPlainRandsInput(cents: Long?): String {
+    if (cents == null) return ""
+    val bd = BigDecimal.valueOf(cents, 2)
+    return if (cents % 100L == 0L) bd.toBigInteger().toString() else bd.toPlainString()
+}
+
 fun isVacancyAcceptingApplications(
     status: VacancyStatus,
     openingDateEpochDay: Long,
@@ -616,12 +632,14 @@ fun evaluateVacancyEligibility(
     todayEpochDay: Long = LocalDate.now().toEpochDay()
 ): VacancyEligibilityResult {
     val checks = mutableListOf<VacancyEligibilityCheckItem>()
-    val accountOk = user != null && user.accountStatus == AccountStatus.ACTIVE
+    val accountOk = user != null &&
+        user.accountStatus == AccountStatus.ACTIVE &&
+        MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")
     checks += VacancyEligibilityCheckItem(
         label = "Active municipal applicant account",
         passed = accountOk,
         detail = if (accountOk) "Signed in as ${user!!.fullName} (${user.primaryRole.displayName})."
-        else "An active signed-in account is required to apply."
+        else "An active Candidate or Citizen account is required to apply."
     )
 
     val openOk = vacancy.isOpenForApplications(todayEpochDay)
@@ -657,19 +675,21 @@ fun evaluateVacancyEligibility(
 
     val reqLower = (vacancy.requiredQualifications + " " + vacancy.description).lowercase(Locale.US)
     val mentionsLicence = reqLower.contains("licence") || reqLower.contains("license")
-    val hasLicence = (profile?.licences?.any { it.isActive } == true)
+    val hasLicence = (profile?.licences?.any {
+        it.isActive && (it.expiryDateEpochDay == null || it.expiryDateEpochDay >= todayEpochDay)
+    } == true)
     if (mentionsLicence) {
         checks += VacancyEligibilityCheckItem(
             label = "Required licence noted in vacancy",
             passed = hasLicence,
-            detail = if (hasLicence) "${profile!!.licences.count { it.isActive }} active licence(s) recorded on your profile."
-            else "Vacancy mentions a licence requirement — verify you record it on your Candidate Profile."
+            detail = if (hasLicence) "${profile!!.licences.count { it.isActive && (it.expiryDateEpochDay == null || it.expiryDateEpochDay >= todayEpochDay) }} active licence(s) recorded on your profile."
+            else "Vacancy mentions a licence requirement — verify you record a valid, unexpired licence on your Candidate Profile."
         )
     }
 
     val eligible = accountOk && openOk && noDuplicateOk
     val summary = when {
-        !accountOk -> "Sign in with an active account to apply."
+        !accountOk -> "Sign in with an active Candidate or Citizen account to apply."
         !openOk -> "Applications are currently closed for ${vacancy.vacancyReference}."
         !noDuplicateOk -> "An active application (${blockingExisting!!.applicationReference}) already exists for this post."
         !contactOk -> "Eligible to apply — complete your Candidate Profile or fill address details in the form."

@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.domain.model.AddEmployeeCertificationInput
 import com.municipal.msmp.domain.model.AddEmployeeQualificationInput
 import com.municipal.msmp.domain.model.AddEmployeeSkillInput
+import com.municipal.msmp.domain.model.CertificationExpiryState
 import com.municipal.msmp.domain.model.CertificationStatus
 import com.municipal.msmp.domain.model.DepartmentDirectoryItem
 import com.municipal.msmp.domain.model.EmployeeDetailRecord
@@ -60,6 +61,7 @@ import com.municipal.msmp.domain.model.RecordTransferOrPromotionInput
 import com.municipal.msmp.domain.model.ReportingRelationshipType
 import com.municipal.msmp.domain.model.SkillProficiencyLevel
 import com.municipal.msmp.domain.model.TransferActionType
+import com.municipal.msmp.domain.model.expiryState
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.presentation.components.MsmpCard
 import com.municipal.msmp.presentation.components.MsmpNoticeBanner
@@ -75,6 +77,7 @@ import com.municipal.msmp.presentation.theme.SuccessGreen
 import com.municipal.msmp.presentation.theme.SurfaceVariantGrey
 import com.municipal.msmp.presentation.theme.TextMuted
 import com.municipal.msmp.presentation.theme.TextSecondary
+import com.municipal.msmp.presentation.theme.WarningAmber
 import java.time.LocalDate
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -552,11 +555,30 @@ fun EmployeeDetailScreen(
                                             style = MaterialTheme.typography.bodySmall,
                                             color = TextSecondary
                                         )
-                                        if (c.expiryDateEpochDay != null) {
+                                        val expState = c.expiryState()
+                                        val dateLine = listOfNotNull(
+                                            c.issuedDateEpochDay?.let { "Issued: ${formatEpochDay(it)}" },
+                                            c.expiryDateEpochDay?.let { "Expires: ${formatEpochDay(it)}" }
+                                        ).joinToString(" · ")
+                                        if (dateLine.isNotEmpty() || expState == CertificationExpiryState.EXPIRED || expState == CertificationExpiryState.EXPIRING_SOON) {
+                                            val stateLabel = when (expState) {
+                                                CertificationExpiryState.EXPIRED -> "EXPIRED"
+                                                CertificationExpiryState.EXPIRING_SOON -> "EXPIRING SOON"
+                                                else -> null
+                                            }
+                                            val expiryColor = when (expState) {
+                                                CertificationExpiryState.EXPIRED -> ErrorRed
+                                                CertificationExpiryState.EXPIRING_SOON -> WarningAmber
+                                                else -> TextMuted
+                                            }
                                             Text(
-                                                text = "Expires: ${formatEpochDay(c.expiryDateEpochDay)}",
+                                                text = listOfNotNull(
+                                                    dateLine.takeIf { it.isNotEmpty() },
+                                                    stateLabel
+                                                ).joinToString(" · "),
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = TextMuted
+                                                fontWeight = if (stateLabel != null) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = expiryColor
                                             )
                                         }
                                     }
@@ -1256,7 +1278,10 @@ private fun AddCertificationDialog(
     var name by remember { mutableStateOf("") }
     var authority by remember { mutableStateOf("") }
     var certNumber by remember { mutableStateOf("") }
+    var issuedDateIso by remember { mutableStateOf(LocalDate.now().toString()) }
+    var expiryDateIso by remember { mutableStateOf("") }
     var status by remember { mutableStateOf(CertificationStatus.ACTIVE) }
+    var localError by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1266,9 +1291,18 @@ private fun AddCertificationDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                MsmpTextField(value = name, onValueChange = { name = it }, label = "Certification Name", leadingIcon = null)
-                MsmpTextField(value = authority, onValueChange = { authority = it }, label = "Issuing Authority", leadingIcon = null)
+                MsmpTextField(value = name, onValueChange = { name = it; localError = null }, label = "Certification Name", leadingIcon = null)
+                MsmpTextField(value = authority, onValueChange = { authority = it; localError = null }, label = "Issuing Authority", leadingIcon = null)
                 MsmpTextField(value = certNumber, onValueChange = { certNumber = it }, label = "Certificate Number (Optional)", leadingIcon = null)
+                MsmpTextField(value = issuedDateIso, onValueChange = { issuedDateIso = it; localError = null }, label = "Issued Date (YYYY-MM-DD)", leadingIcon = null)
+                MsmpTextField(value = expiryDateIso, onValueChange = { expiryDateIso = it; localError = null }, label = "Expiry Date (YYYY-MM-DD, Optional)", leadingIcon = null)
+                localError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ErrorRed
+                    )
+                }
                 Text("Status", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CertificationStatus.entries.forEach { st ->
@@ -1284,13 +1318,36 @@ private fun AddCertificationDialog(
         confirmButton = {
             TextButton(
                 onClick = {
+                    val issuedDay = if (issuedDateIso.isBlank()) {
+                        null
+                    } else {
+                        runCatching { LocalDate.parse(issuedDateIso.trim()).toEpochDay() }.getOrNull()
+                            ?: run {
+                                localError = "Use YYYY-MM-DD format for issued date."
+                                return@TextButton
+                            }
+                    }
+                    val expiryDay = if (expiryDateIso.isBlank()) {
+                        null
+                    } else {
+                        runCatching { LocalDate.parse(expiryDateIso.trim()).toEpochDay() }.getOrNull()
+                            ?: run {
+                                localError = "Use YYYY-MM-DD format for expiry date."
+                                return@TextButton
+                            }
+                    }
+                    if (issuedDay != null && expiryDay != null && expiryDay < issuedDay) {
+                        localError = "Expiry date cannot be earlier than issued date."
+                        return@TextButton
+                    }
                     onConfirm(
                         AddEmployeeCertificationInput(
                             employeeProfileId = employeeProfileId,
                             certificationName = name,
                             issuingAuthority = authority,
                             certificateNumber = certNumber.takeIf { it.isNotBlank() },
-                            issuedDateEpochDay = LocalDate.now().toEpochDay(),
+                            issuedDateEpochDay = issuedDay,
+                            expiryDateEpochDay = expiryDay,
                             status = status
                         )
                     )

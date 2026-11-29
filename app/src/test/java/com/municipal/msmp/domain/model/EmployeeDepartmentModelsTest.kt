@@ -1,6 +1,7 @@
 package com.municipal.msmp.domain.model
 
 import com.municipal.msmp.core.util.ValidationUtils
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -80,5 +81,26 @@ class EmployeeDepartmentModelsTest {
 
         assertNull(ValidationUtils.validateTransferReason("Approved operational redeployment"))
         assertNotNull(ValidationUtils.validateTransferReason("Ok"))
+    }
+
+    @Test
+    fun certificationExpiryState_classifiesValidExpiringSoonExpiredAndNoExpiry() {
+        val today = LocalDate.of(2026, 6, 1).toEpochDay()
+        val base = EmployeeCertificationRecord(
+            certificationId = 1L,
+            employeeProfileId = 10L,
+            certificationName = "Wireman Licence",
+            issuingAuthority = "Department of Labour",
+            certificateNumber = "WL-100",
+            issuedDateEpochDay = today - 365L,
+            expiryDateEpochDay = null,
+            status = CertificationStatus.ACTIVE,
+            recordedAtEpochMillis = 1_700_000_000_000L
+        )
+        assertEquals(CertificationExpiryState.NO_EXPIRY, base.expiryState(today))
+        assertEquals(CertificationExpiryState.VALID, base.copy(expiryDateEpochDay = today + 60L).expiryState(today))
+        assertEquals(CertificationExpiryState.EXPIRING_SOON, base.copy(expiryDateEpochDay = today + 15L).expiryState(today))
+        assertEquals(CertificationExpiryState.EXPIRED, base.copy(expiryDateEpochDay = today - 1L).expiryState(today))
+        assertEquals(CertificationExpiryState.EXPIRED, base.copy(status = CertificationStatus.EXPIRED, expiryDateEpochDay = today + 60L).expiryState(today))
     }
 }

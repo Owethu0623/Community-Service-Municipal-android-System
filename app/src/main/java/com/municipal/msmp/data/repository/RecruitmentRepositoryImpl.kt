@@ -57,6 +57,7 @@ import com.municipal.msmp.domain.model.JobApplicationDetail
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.JobApplicationSubmissionResult
 import com.municipal.msmp.domain.model.JobVacancy
+import com.municipal.msmp.domain.model.MsmpAccessControl
 import com.municipal.msmp.domain.model.NotificationCategory
 import com.municipal.msmp.domain.model.RecordInterviewEvaluationInput
 import com.municipal.msmp.domain.model.RecruitmentActionResult
@@ -184,11 +185,8 @@ class RecruitmentRepositoryImpl(
         input: SaveCandidateProfileInput
     ): RecruitmentActionResult = withContext(Dispatchers.IO) {
         seeder.seedFoundationIfNeeded()
-        val userWithRoles = database.userDao().getUserWithRolesById(userId)
-            ?: return@withContext RecruitmentActionResult.AccessDenied("User account not found.")
-        val accountStatus = AccountStatus.fromCode(userWithRoles.user.accountStatus)
-        if (!userWithRoles.user.isActive || accountStatus != AccountStatus.ACTIVE) {
-            return@withContext RecruitmentActionResult.AccessDenied("Only active accounts may update a candidate profile.")
+        validateApplicantAccess(userId, "SAVE_CANDIDATE_PROFILE", "CAND-PROF-$userId")?.let {
+            return@withContext it
         }
 
         val cleanFirst = input.firstName.trim()
@@ -404,13 +402,12 @@ class RecruitmentRepositoryImpl(
         input: SubmitJobApplicationInput
     ): JobApplicationSubmissionResult = withContext(Dispatchers.IO) {
         seeder.seedFoundationIfNeeded()
-        val userWithRoles = database.userDao().getUserWithRolesById(applicantUserId)
-            ?: return@withContext JobApplicationSubmissionResult.AccessDenied("Authenticated user account not found.")
-        val accountStatus = AccountStatus.fromCode(userWithRoles.user.accountStatus)
-        if (!userWithRoles.user.isActive || accountStatus != AccountStatus.ACTIVE) {
-            return@withContext JobApplicationSubmissionResult.AccessDenied(
-                "Only active municipal accounts may apply for vacancies."
-            )
+        validateApplicantAccess(
+            userId = applicantUserId,
+            action = "SUBMIT_OR_SAVE_APPLICATION",
+            recordRef = "VAC-${input.vacancyId}"
+        )?.let { denied ->
+            return@withContext JobApplicationSubmissionResult.AccessDenied(denied.message)
         }
 
         val vacancyWithDetails = database.jobVacancyDao().getVacancyWithDetailsById(input.vacancyId)
@@ -732,6 +729,10 @@ class RecruitmentRepositoryImpl(
         applicantUserId: Long,
         document: StagedRecruitmentDocumentDraft
     ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        seeder.seedFoundationIfNeeded()
+        validateApplicantAccess(applicantUserId, "UPLOAD_APPLICANT_DOCUMENT", "APP-#$applicationId")?.let {
+            return@withContext it
+        }
         val application = database.jobApplicationDao().getApplicationById(applicationId)
             ?: return@withContext RecruitmentActionResult.ValidationError("Job application not found.")
         if (application.applicantUserId != applicantUserId) {
@@ -776,6 +777,10 @@ class RecruitmentRepositoryImpl(
         documentId: Long,
         applicantUserId: Long
     ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        seeder.seedFoundationIfNeeded()
+        validateApplicantAccess(applicantUserId, "DELETE_DRAFT_DOCUMENT", "DOC-#$documentId")?.let {
+            return@withContext it
+        }
         val doc = database.jobApplicationDao().getDocumentById(documentId)
             ?: return@withContext RecruitmentActionResult.ValidationError("Document record not found.")
         val application = database.jobApplicationDao().getApplicationById(doc.applicationId)
@@ -801,6 +806,10 @@ class RecruitmentRepositoryImpl(
         applicantUserId: Long,
         reason: String
     ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        seeder.seedFoundationIfNeeded()
+        validateApplicantAccess(applicantUserId, "WITHDRAW_APPLICATION", "APP-#$applicationId")?.let {
+            return@withContext it
+        }
         val application = database.jobApplicationDao().getApplicationById(applicationId)
             ?: return@withContext RecruitmentActionResult.ValidationError("Job application not found.")
         if (application.applicantUserId != applicantUserId) {
@@ -834,6 +843,17 @@ class RecruitmentRepositoryImpl(
                     changedAtEpochMillis = now
                 )
             )
+            AuditSecurityLogger.recordAuditByActorId(
+                database = database,
+                actorUserId = applicantUserId,
+                actionType = AuditActionType.RECORD_UPDATED,
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = application.applicationReference,
+                summary = "Application ${application.applicationReference} withdrawn by applicant",
+                details = cleanReason,
+                targetUserId = applicantUserId,
+                timestampEpochMillis = now
+            )
         }
         RecruitmentActionResult.Success("Application ${application.applicationReference} withdrawn.")
     }
@@ -844,6 +864,10 @@ class RecruitmentRepositoryImpl(
         responseStatus: InterviewCandidateResponseStatus,
         notes: String?
     ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        seeder.seedFoundationIfNeeded()
+        validateApplicantAccess(applicantUserId, "RESPOND_INTERVIEW_RSVP", "INT-#$interviewId")?.let {
+            return@withContext it
+        }
         val interview = database.interviewDao().getInterviewById(interviewId)
             ?: return@withContext RecruitmentActionResult.ValidationError("Interview record not found.")
         val app = database.jobApplicationDao().getApplicationById(interview.applicationId)
@@ -938,6 +962,10 @@ class RecruitmentRepositoryImpl(
         accept: Boolean,
         notes: String?
     ): RecruitmentActionResult = withContext(Dispatchers.IO) {
+        seeder.seedFoundationIfNeeded()
+        validateApplicantAccess(applicantUserId, "RESPOND_APPOINTMENT_OFFER", "APP-#$applicationId")?.let {
+            return@withContext it
+        }
         val app = database.jobApplicationDao().getApplicationById(applicationId)
             ?: return@withContext RecruitmentActionResult.ValidationError("Application not found.")
         if (app.applicantUserId != applicantUserId) {
@@ -1133,7 +1161,12 @@ class RecruitmentRepositoryImpl(
                 val existing = dao.getVacancyById(input.vacancyId)
                     ?: return@withTransaction -1L
                 val existingStatus = VacancyStatus.fromCode(existing.vacancyStatus)
-                val targetStatus = if (input.publishImmediately && existingStatus == VacancyStatus.DRAFT) {
+                if (existingStatus == VacancyStatus.ARCHIVED) {
+                    return@withTransaction -2L
+                }
+                val targetStatus = if (input.publishImmediately &&
+                    (existingStatus == VacancyStatus.DRAFT || existingStatus == VacancyStatus.CLOSED)
+                ) {
                     VacancyStatus.PUBLISHED
                 } else {
                     existingStatus
@@ -1156,6 +1189,7 @@ class RecruitmentRepositoryImpl(
                         requiredDocumentsSummary = cleanDocs,
                         vacancyStatus = targetStatus.code,
                         publishedAtEpochMillis = if (targetStatus == VacancyStatus.PUBLISHED && existing.publishedAtEpochMillis == null) now else existing.publishedAtEpochMillis,
+                        closedAtEpochMillis = if (targetStatus == VacancyStatus.PUBLISHED) null else existing.closedAtEpochMillis,
                         updatedAtEpochMillis = now
                     )
                 )
@@ -1193,6 +1227,9 @@ class RecruitmentRepositoryImpl(
             }
         }
 
+        if (savedId == -2L) {
+            return@withContext VacancyActionResult.ValidationError("Archived vacancies cannot be edited.")
+        }
         if (savedId <= 0L) {
             return@withContext VacancyActionResult.ValidationError("Vacancy record could not be located.")
         }
@@ -1856,10 +1893,20 @@ class RecruitmentRepositoryImpl(
                 "Employee number \"$cleanEmpNo\" is already assigned to another employee."
             )
         }
+        val cleanEmail = app.emailAddress.trim().lowercase(Locale.US)
+        if (cleanEmail.isNotEmpty() && empDao.getByEmail(cleanEmail) != null) {
+            return@withContext RecruitmentActionResult.ValidationError(
+                "An employee profile with email \"$cleanEmail\" already exists in the Employee Directory."
+            )
+        }
         val natId = app.nationalIdNumber?.trim()?.takeIf { it.isNotEmpty() }
         if (natId != null) {
             val matchedCand = database.candidateProfileDao().getProfileByNationalId(natId)
-            if (matchedCand != null && matchedCand.userId != app.applicantUserId && empDao.getByUserId(matchedCand.userId) != null) {
+            if (matchedCand != null && (
+                    (matchedCand.userId != app.applicantUserId && empDao.getByUserId(matchedCand.userId) != null) ||
+                        (matchedCand.email.isNotBlank() && empDao.getByEmail(matchedCand.email.trim()) != null)
+                )
+            ) {
                 return@withContext RecruitmentActionResult.ValidationError(
                     "National ID number $natId already belongs to an onboarded municipal employee."
                 )
@@ -1906,16 +1953,25 @@ class RecruitmentRepositoryImpl(
             )
 
             val orgRecordsDao = database.employeeOrgRecordsDao()
-            if (appRelation.qualifications.isNotEmpty()) {
+            val mergedQualifications = (
+                appRelation.qualifications.map {
+                    Triple(it.qualificationTitle, it.institutionName, it.completionYear) to it.nqfOrLevel
+                } + candidateProfileWithDetails?.qualifications.orEmpty().map {
+                    Triple(it.qualificationTitle, it.institutionName, it.completionYear) to it.nqfOrLevel
+                }
+            ).distinctBy { (key, _) ->
+                "${key.first.trim().lowercase(Locale.US)}|${key.second.trim().lowercase(Locale.US)}|${key.third.trim()}"
+            }
+            if (mergedQualifications.isNotEmpty()) {
                 orgRecordsDao.insertQualifications(
-                    appRelation.qualifications.map { q ->
+                    mergedQualifications.map { (triple, level) ->
                         EmployeeQualificationEntity(
                             employeeProfileId = newEmpId,
-                            qualificationTitle = q.qualificationTitle,
-                            institutionName = q.institutionName,
-                            nqfOrLevel = q.nqfOrLevel,
+                            qualificationTitle = triple.first,
+                            institutionName = triple.second,
+                            nqfOrLevel = level,
                             fieldOfStudy = app.vacancyTitleSnapshot,
-                            completionYear = q.completionYear,
+                            completionYear = triple.third,
                             isVerified = false,
                             verifiedByUserId = null,
                             recordedAtEpochMillis = now
@@ -1924,19 +1980,31 @@ class RecruitmentRepositoryImpl(
                 )
             }
 
-            if (appRelation.skills.isNotEmpty()) {
-                appRelation.skills.forEachIndexed { index, s ->
-                    val cleanCode = s.skillName.trim().uppercase(Locale.US)
+            val mergedSkills = (
+                appRelation.skills.map { it.skillName.trim() to it.proficiencyLevel } +
+                    candidateProfileWithDetails?.skills.orEmpty().map { it.skillName.trim() to it.proficiencyLevel }
+            ).filter { it.first.isNotEmpty() }
+                .distinctBy { it.first.lowercase(Locale.US) }
+            if (mergedSkills.isNotEmpty()) {
+                val seenCodes = mutableSetOf<String>()
+                mergedSkills.forEachIndexed { index, (skillName, proficiency) ->
+                    val baseCode = skillName.uppercase(Locale.US)
                         .replace(Regex("[^A-Z0-9]+"), "_")
                         .trim('_')
                         .ifBlank { "SKILL_${index + 1}" }
+                    var uniqueCode = baseCode
+                    var suffix = 2
+                    while (!seenCodes.add(uniqueCode)) {
+                        uniqueCode = "${baseCode}_$suffix"
+                        suffix++
+                    }
                     database.employeeSkillDao().insertSkill(
                         EmployeeSkillEntity(
                             employeeProfileId = newEmpId,
-                            skillCode = cleanCode,
-                            skillName = s.skillName.trim(),
+                            skillCode = uniqueCode,
+                            skillName = skillName,
                             categoryId = null,
-                            proficiencyLevel = s.proficiencyLevel,
+                            proficiencyLevel = proficiency,
                             verifiedAtEpochMillis = now
                         )
                     )
@@ -2085,6 +2153,42 @@ class RecruitmentRepositoryImpl(
             recordReference = recordRef,
             description = "Blocked unauthorized HR recruitment action: $action"
         )
+    }
+
+    private suspend fun validateApplicantAccess(
+        userId: Long,
+        action: String,
+        recordRef: String
+    ): RecruitmentActionResult.AccessDenied? {
+        val userWithRoles = database.userDao().getUserWithRolesById(userId)
+            ?: return RecruitmentActionResult.AccessDenied("Authenticated user account not found.")
+        val accountStatus = AccountStatus.fromCode(userWithRoles.user.accountStatus)
+        if (!userWithRoles.user.isActive || accountStatus != AccountStatus.ACTIVE) {
+            return RecruitmentActionResult.AccessDenied(
+                "Only active municipal accounts may perform candidate recruitment actions."
+            )
+        }
+        val roleTypes = userWithRoles.roles.mapNotNull { UserRoleType.fromCode(it.roleCode) }
+        val allowed = roleTypes
+            .flatMap { MsmpAccessControl.defaultPermissionCodesForRole(it) }
+            .contains("HR_APPLICATION_SUBMIT")
+        if (!allowed) {
+            AuditSecurityLogger.recordSecurityEvent(
+                database = database,
+                eventType = SecurityEventType.UNAUTHORIZED_ACCESS_ATTEMPT,
+                severity = SecuritySeverity.MEDIUM,
+                actorUserId = userWithRoles.user.userId,
+                actorIdentifier = userWithRoles.user.email,
+                actorRoleCode = roleTypes.firstOrNull()?.roleCode ?: "UNKNOWN",
+                moduleCode = "MOD_04_RECRUITMENT",
+                recordReference = recordRef,
+                description = "Blocked unauthorized applicant action $action for non-applicant role."
+            )
+            return RecruitmentActionResult.AccessDenied(
+                "Only active Candidate or Citizen accounts may access candidate application actions."
+            )
+        }
+        return null
     }
 
     private suspend fun hasHrOfficerRole(userId: Long): Boolean {

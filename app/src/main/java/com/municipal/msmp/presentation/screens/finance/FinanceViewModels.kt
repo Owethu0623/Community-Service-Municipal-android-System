@@ -29,6 +29,8 @@ import com.municipal.msmp.domain.model.RefundRequestDetail
 import com.municipal.msmp.domain.model.RefundStatus
 import com.municipal.msmp.domain.model.StagedPaymentProofInput
 import com.municipal.msmp.domain.model.UserRoleType
+import com.municipal.msmp.domain.model.formatCentsAsDecimalInput
+import com.municipal.msmp.domain.model.parseExactRandsToCents
 import com.municipal.msmp.domain.repository.FacilityBookingRepository
 import com.municipal.msmp.domain.repository.FinanceRepository
 import java.time.LocalDate
@@ -39,6 +41,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -355,18 +358,11 @@ class FinanceCreateInvoiceViewModel(
                     }
                     val customers = financeRepository.listCustomerOptionsForActor(user)
                     val booking = bookingId?.let {
-                        bookingRepository.observeOperationalBookingDetail(it).let { flow ->
-                            var loaded: com.municipal.msmp.domain.model.FacilityBookingDetail? = null
-                            flow.collect { detail ->
-                                loaded = detail
-                                return@collect
-                            }
-                            loaded
-                        }
+                        bookingRepository.observeOperationalBookingDetail(it).firstOrNull()
                     }
                     _uiState.update {
                         if (booking != null) {
-                            val rands = String.format(Locale.US, "%.2f", booking.estimatedFeeCents.coerceAtLeast(10_000L) / 100.0)
+                            val rands = formatCentsAsDecimalInput(booking.estimatedFeeCents.coerceAtLeast(10_000L))
                             it.copy(
                                 isLoading = false,
                                 hasAccess = true,
@@ -447,10 +443,19 @@ class FinanceCreateInvoiceViewModel(
             _uiState.update { it.copy(errorMessage = "Select a customer account.") }
             return
         }
-        val parsedItems = state.lineItems.map { draft ->
-            val qty = draft.quantityText.trim().toIntOrNull() ?: 0
-            val cents = parseRandsToCents(draft.unitPriceRandsText) ?: -1L
-            InvoiceLineItemInput(
+        val parsedItems = mutableListOf<InvoiceLineItemInput>()
+        for (draft in state.lineItems) {
+            val qty = draft.quantityText.trim().toIntOrNull()
+            if (qty == null || qty <= 0) {
+                _uiState.update { it.copy(errorMessage = "Line item quantity must be a positive whole number.") }
+                return
+            }
+            val cents = parseRandsToCents(draft.unitPriceRandsText)
+            if (cents == null || cents < 0L) {
+                _uiState.update { it.copy(errorMessage = "Enter a valid non-negative ZAR amount (max 2 decimal places) for each line item.") }
+                return
+            }
+            parsedItems += InvoiceLineItemInput(
                 description = draft.description,
                 itemType = draft.itemType,
                 quantity = qty,
@@ -459,7 +464,7 @@ class FinanceCreateInvoiceViewModel(
         }
         val chargesCents = parseRandsToCents(state.additionalChargesRandsText)
         if (chargesCents == null || chargesCents < 0L) {
-            _uiState.update { it.copy(errorMessage = "Enter a valid non-negative additional charges amount.") }
+            _uiState.update { it.copy(errorMessage = "Enter a valid non-negative additional charges amount (max 2 decimal places).") }
             return
         }
         val dueInDays = state.dueInDaysText.trim().toLongOrNull()?.coerceIn(0L, 180L) ?: 14L
@@ -557,7 +562,7 @@ class FinanceInvoiceDetailViewModel(
                                 invoice != null &&
                                 invoice.outstandingBalanceCents > 0L
                             ) {
-                                String.format(Locale.US, "%.2f", invoice.outstandingBalanceCents / 100.0)
+                                formatCentsAsDecimalInput(invoice.outstandingBalanceCents)
                             } else {
                                 current.paymentAmountRandsInput
                             }
@@ -629,6 +634,21 @@ class FinanceInvoiceDetailViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmittingAction = true, actionErrorMessage = null, actionSuccessMessage = null) }
             applyResult(financeRepository.cancelInvoice(invoiceId, officer.userId, reason))
+        }
+    }
+
+    fun issueCreditNote(amountRandsText: String, reason: String) {
+        val officer = sessionManager.currentUser.value ?: return
+        val cents = parseRandsToCents(amountRandsText)
+        if (cents == null || cents <= 0L) {
+            _uiState.update {
+                it.copy(actionErrorMessage = "Enter a valid positive credit note amount (max 2 decimal places).")
+            }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmittingAction = true, actionErrorMessage = null, actionSuccessMessage = null) }
+            applyResult(financeRepository.issueCreditNoteOrReversal(invoiceId, officer.userId, cents, reason))
         }
     }
 
@@ -928,6 +948,7 @@ data class FinanceRefundsUiState(
     val isLoading: Boolean = true,
     val hasAccess: Boolean = true,
     val canMutateFinance: Boolean = false,
+    val currentUserId: Long? = null,
     val allRefunds: List<RefundRequestDetail> = emptyList(),
     val filteredRefunds: List<RefundRequestDetail> = emptyList(),
     val selectedStatus: RefundStatus? = null,
@@ -958,6 +979,7 @@ class FinanceRefundsViewModel(
                                 isLoading = false,
                                 hasAccess = user.hasFinanceReadAccess(),
                                 canMutateFinance = user.hasFinanceWriteAccess(),
+                                currentUserId = user?.userId,
                                 allRefunds = refunds,
                                 filteredRefunds = if (current.selectedStatus == null) refunds
                                 else refunds.filter { it.status == current.selectedStatus }
@@ -1226,7 +1248,7 @@ class CitizenInvoiceDetailViewModel(
                                 invoice != null &&
                                 invoice.outstandingBalanceCents > 0L
                             ) {
-                                String.format(Locale.US, "%.2f", invoice.outstandingBalanceCents / 100.0)
+                                formatCentsAsDecimalInput(invoice.outstandingBalanceCents)
                             } else {
                                 current.paymentAmountRandsInput
                             }
@@ -1357,11 +1379,5 @@ class CitizenInvoiceDetailViewModel(
 
 internal fun parseRandsToCents(input: String): Long? {
     val clean = input.trim().replace(",", ".").replace("R", "", ignoreCase = true).trim()
-    if (clean.isEmpty()) return null
-    val parsed = clean.toBigDecimalOrNull() ?: return null
-    return try {
-        parsed.movePointRight(2).toLong()
-    } catch (_: Exception) {
-        null
-    }
+    return parseExactRandsToCents(clean)
 }

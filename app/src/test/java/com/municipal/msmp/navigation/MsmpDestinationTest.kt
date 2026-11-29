@@ -85,6 +85,8 @@ class MsmpDestinationTest {
             MsmpDestination.CandidateDashboard,
             MsmpDestination.dashboardForRole(UserRoleType.CANDIDATE)
         )
+        assertEquals("candidate_dashboard", MsmpDestination.CandidateDashboard.route)
+        assertEquals("candidate_profile", MsmpDestination.CandidateProfile.route)
         assertEquals(
             MsmpDestination.HrDashboard,
             MsmpDestination.dashboardForRole(UserRoleType.HR_OFFICER)

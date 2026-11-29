@@ -297,22 +297,32 @@ fun FinanceRefundsScreen(
                                             }
                                         }
                                         if (uiState.canMutateFinance && refund.status == RefundStatus.REQUESTED) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                MsmpPrimaryButton(
-                                                    text = "Approve",
-                                                    isLoading = uiState.isSubmittingAction,
-                                                    onClick = { reviewTarget = refund to true },
-                                                    modifier = Modifier.weight(1f)
+                                            if (refund.requestedByUserId == uiState.currentUserId) {
+                                                MsmpNoticeBanner(
+                                                    icon = Icons.Outlined.Info,
+                                                    title = "Segregation of Duties",
+                                                    message = "You submitted this refund request. Another active Finance Officer must approve or reject it.",
+                                                    containerColor = WarningContainer,
+                                                    contentColor = WarningAmber
                                                 )
-                                                MsmpOutlinedButton(
-                                                    text = "Reject",
-                                                    enabled = !uiState.isSubmittingAction,
-                                                    onClick = { reviewTarget = refund to false },
-                                                    modifier = Modifier.weight(1f)
-                                                )
+                                            } else {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                                ) {
+                                                    MsmpPrimaryButton(
+                                                        text = "Approve",
+                                                        isLoading = uiState.isSubmittingAction,
+                                                        onClick = { reviewTarget = refund to true },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    MsmpOutlinedButton(
+                                                        text = "Reject",
+                                                        enabled = !uiState.isSubmittingAction,
+                                                        onClick = { reviewTarget = refund to false },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                }
                                             }
                                         }
                                         Text(

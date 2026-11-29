@@ -47,7 +47,7 @@ import com.municipal.msmp.presentation.theme.WarningContainer
 fun VacancyDetailScreen(
     viewModel: VacancyDetailViewModel,
     onNavigateBack: () -> Unit,
-    onApplyForVacancy: (Long) -> Unit,
+    onApplyForVacancy: (vacancyId: Long, draftApplicationId: Long?) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -205,9 +205,12 @@ fun VacancyDetailScreen(
                             text = when {
                                 !isOpen -> "Applications Closed"
                                 !canApply -> "Already Applied / Ineligible"
+                                uiState.resumableDraftId != null && uiState.isCorrectionResubmission ->
+                                    "Edit & Resubmit Corrections"
+                                uiState.resumableDraftId != null -> "Continue Saved Draft"
                                 else -> "Apply for This Position"
                             },
-                            onClick = { onApplyForVacancy(vacancy.vacancyId) },
+                            onClick = { onApplyForVacancy(vacancy.vacancyId, uiState.resumableDraftId) },
                             enabled = isOpen && canApply
                         )
                     }

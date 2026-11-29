@@ -236,6 +236,9 @@ import com.municipal.msmp.presentation.screens.projects.RegisterOrEditProjectVie
 import com.municipal.msmp.presentation.screens.recruitment.ApplyForJobScreen
 import com.municipal.msmp.presentation.screens.recruitment.ApplyForJobViewModel
 import com.municipal.msmp.presentation.screens.recruitment.CandidatePortalScreen
+import com.municipal.msmp.presentation.screens.recruitment.CandidatePortalViewModel
+import com.municipal.msmp.presentation.screens.recruitment.CandidateProfileScreen
+import com.municipal.msmp.presentation.screens.recruitment.CandidateProfileViewModel
 import com.municipal.msmp.presentation.screens.recruitment.JobApplicationDetailScreen
 import com.municipal.msmp.presentation.screens.recruitment.JobApplicationDetailViewModel
 import com.municipal.msmp.presentation.screens.recruitment.MyJobApplicationsScreen
@@ -1399,10 +1402,18 @@ fun MsmpNavHost(
                     repository = appContainer.recruitmentRepository
                 )
             )
+            val candidatePortalVm: CandidatePortalViewModel = viewModel(
+                factory = CandidatePortalViewModel.provideFactory(
+                    recruitmentRepository = appContainer.recruitmentRepository,
+                    notificationRepository = appContainer.notificationRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
             CandidatePortalScreen(
                 applicantName = currentUser?.fullName ?: "Candidate",
                 myApplicationsViewModel = myAppsVm,
                 vacancyDirectoryViewModel = vacancyVm,
+                candidatePortalViewModel = candidatePortalVm,
                 onBrowseVacancies = {
                     navController.navigate(MsmpDestination.VacancyDirectory.route) {
                         launchSingleTop = true
@@ -1410,6 +1421,11 @@ fun MsmpNavHost(
                 },
                 onOpenMyApplications = {
                     navController.navigate(MsmpDestination.MyJobApplications.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenCandidateProfile = {
+                    navController.navigate(MsmpDestination.CandidateProfile.route) {
                         launchSingleTop = true
                     }
                 },
@@ -1430,7 +1446,25 @@ fun MsmpNavHost(
                 },
                 onSignOut = handleSignOut,
                 onOpenNotifications = handleOpenNotifications,
+                onOpenNotificationDetail = { notificationId ->
+                    navController.navigate(MsmpDestination.notificationDetailRoute(notificationId)) {
+                        launchSingleTop = true
+                    }
+                },
                 onOpenDocuments = handleOpenDocuments
+            )
+        }
+
+        composable(route = MsmpDestination.CandidateProfile.route) {
+            val candidateProfileVm: CandidateProfileViewModel = viewModel(
+                factory = CandidateProfileViewModel.provideFactory(
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
+                )
+            )
+            CandidateProfileScreen(
+                viewModel = candidateProfileVm,
+                onNavigateBack = { navController.popBackStack() }
             )
         }
 
@@ -1464,14 +1498,20 @@ fun MsmpNavHost(
             val detailVm: VacancyDetailViewModel = viewModel(
                 factory = VacancyDetailViewModel.provideFactory(
                     vacancyId = vacancyId,
-                    repository = appContainer.recruitmentRepository
+                    repository = appContainer.recruitmentRepository,
+                    sessionManager = appContainer.sessionManager
                 )
             )
             VacancyDetailScreen(
                 viewModel = detailVm,
                 onNavigateBack = { navController.popBackStack() },
-                onApplyForVacancy = { targetVacancyId ->
-                    navController.navigate(MsmpDestination.applyForJobRoute(vacancyId = targetVacancyId)) {
+                onApplyForVacancy = { targetVacancyId, draftApplicationId ->
+                    navController.navigate(
+                        MsmpDestination.applyForJobRoute(
+                            vacancyId = targetVacancyId,
+                            draftApplicationId = draftApplicationId
+                        )
+                    ) {
                         launchSingleTop = true
                     }
                 }
@@ -1697,12 +1737,18 @@ fun MsmpNavHost(
                 factory = HrApplicationReviewViewModel.provideFactory(
                     applicationId = applicationId,
                     repository = appContainer.recruitmentRepository,
+                    employeeDepartmentRepository = appContainer.employeeDepartmentRepository,
                     sessionManager = appContainer.sessionManager
                 )
             )
             HrApplicationReviewScreen(
                 viewModel = reviewVm,
-                onNavigateBack = { navController.popBackStack() }
+                onNavigateBack = { navController.popBackStack() },
+                onOpenEmployeeProfile = { employeeProfileId ->
+                    navController.navigate(MsmpDestination.employeeDetailRoute(employeeProfileId)) {
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 

@@ -43,6 +43,7 @@ import com.municipal.msmp.domain.model.InvoiceStatus
 import com.municipal.msmp.domain.model.PaymentDetail
 import com.municipal.msmp.domain.model.PaymentMethod
 import com.municipal.msmp.domain.model.PaymentVerificationStatus
+import com.municipal.msmp.domain.model.formatCentsAsDecimalInput
 import com.municipal.msmp.domain.model.formatCurrencyCents
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.presentation.components.MsmpCard
@@ -61,7 +62,6 @@ import com.municipal.msmp.presentation.theme.SuccessGreen
 import com.municipal.msmp.presentation.theme.TextSecondary
 import com.municipal.msmp.presentation.theme.WarningAmber
 import com.municipal.msmp.presentation.theme.WarningContainer
-import java.util.Locale
 
 @Composable
 fun CitizenInvoiceDetailScreen(
@@ -220,6 +220,9 @@ fun CitizenInvoiceDetailScreen(
                             FinanceDetailRow("Subtotal", formatCurrencyCents(invoice.subtotalCents))
                             FinanceDetailRow("Charges", formatCurrencyCents(invoice.chargesCents))
                             FinanceDetailRow("Invoice Total", formatCurrencyCents(invoice.totalCents), valueColor = NavyPrimary)
+                            if (invoice.creditedTotalCents > 0L) {
+                                FinanceDetailRow("Credit Notes", "-${formatCurrencyCents(invoice.creditedTotalCents)}", valueColor = WarningAmber)
+                            }
                             FinanceDetailRow("Verified Paid", formatCurrencyCents(invoice.paidVerifiedCents), valueColor = SuccessGreen)
                             if (invoice.overpaymentCents > 0L) {
                                 FinanceDetailRow("Overpayment Credit", formatCurrencyCents(invoice.overpaymentCents), valueColor = NavyPrimary)
@@ -431,10 +434,40 @@ fun CitizenInvoiceDetailScreen(
                                                     text = "Request Refund",
                                                     onClick = {
                                                         refundTargetPayment = payment
-                                                        refundAmountInput = String.format(Locale.US, "%.2f", payment.amountCents / 100.0)
+                                                        refundAmountInput = formatCentsAsDecimalInput(payment.amountCents)
                                                     }
                                                 )
                                             }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (invoice.creditNotes.isNotEmpty()) {
+                            MsmpCard {
+                                Text(
+                                    text = "Credit Notes (${invoice.creditNotes.size})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = NavyPrimary
+                                )
+                                invoice.creditNotes.forEach { cn ->
+                                    Surface(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = MaterialTheme.shapes.medium,
+                                        color = WarningContainer
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = "${cn.creditNoteNumber} · -${formatCurrencyCents(cn.amountCents)}",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = NavyPrimary
+                                            )
+                                            Text("Reason: ${cn.reason}", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                                         }
                                     }
                                 }

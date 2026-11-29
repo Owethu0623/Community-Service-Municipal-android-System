@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -24,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.municipal.msmp.domain.model.InterviewCandidateResponseStatus
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.domain.model.formatTimeMinutes
 import com.municipal.msmp.presentation.components.MsmpCard
@@ -33,7 +35,9 @@ import com.municipal.msmp.presentation.components.MsmpTopBar
 import com.municipal.msmp.presentation.theme.ErrorContainer
 import com.municipal.msmp.presentation.theme.ErrorRed
 import com.municipal.msmp.presentation.theme.NavyPrimary
+import com.municipal.msmp.presentation.theme.SuccessGreen
 import com.municipal.msmp.presentation.theme.TextSecondary
+import com.municipal.msmp.presentation.theme.WarningAmber
 
 @Composable
 fun HrInterviewScheduleScreen(
@@ -68,79 +72,109 @@ fun HrInterviewScheduleScreen(
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                uiState.errorMessage?.let { err ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = "Error",
-                        message = err,
-                        containerColor = ErrorContainer,
-                        contentColor = ErrorRed
-                    )
-                }
+                when {
+                    uiState.isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
 
-                if (uiState.isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                } else if (uiState.interviews.isEmpty()) {
-                    MsmpCard {
-                        Text(
-                            text = "No Interviews Scheduled Yet",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = "Shortlist candidates in the Applicant Queue and schedule interview rounds to see them listed here.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.Lock,
+                            title = "Access Denied",
+                            message = uiState.errorMessage
+                                ?: "Interview schedules are restricted to active HR_OFFICER accounts.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
                         )
                     }
-                } else {
-                    uiState.interviews.forEach { interview ->
-                        val app = uiState.applicationsById[interview.applicationId]
-                        MsmpCard {
-                            Text(
-                                text = "Round ${interview.interviewRound} · ${interview.status.displayName}",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = NavyPrimary
+
+                    else -> {
+                        uiState.errorMessage?.let { err ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.ErrorOutline,
+                                title = "Error",
+                                message = err,
+                                containerColor = ErrorContainer,
+                                contentColor = ErrorRed
                             )
-                            Text(
-                                text = app?.let { "${it.applicantFullName} (${it.applicationReference})" }
-                                    ?: "Application #${interview.applicationId}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            app?.let {
+                        }
+
+                        if (uiState.interviews.isEmpty()) {
+                            MsmpCard {
                                 Text(
-                                    text = "${it.vacancyReference} · ${it.vacancyTitle}",
+                                    text = "No Interviews Scheduled Yet",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Shortlist candidates in the Applicant Queue and schedule interview rounds to see them listed here.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = TextSecondary
                                 )
                             }
-                            Text(
-                                text = "${formatEpochDay(interview.interviewDateEpochDay)} · ${formatTimeMinutes(interview.startTimeMinutes)}–${formatTimeMinutes(interview.endTimeMinutes)} · ${interview.mode.displayName}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                text = "Location / Link: ${interview.locationOrLink}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                            Text(
-                                text = "Panel: ${interview.panelMembersSummary}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                            MsmpOutlinedButton(
-                                text = "Open Review & Record Outcome",
-                                onClick = { onOpenApplicationReview(interview.applicationId) }
-                            )
+                        } else {
+                            uiState.interviews.forEach { interview ->
+                                val app = uiState.applicationsById[interview.applicationId]
+                                MsmpCard {
+                                    Text(
+                                        text = "Round ${interview.interviewRound} · ${interview.status.displayName}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = NavyPrimary
+                                    )
+                                    Text(
+                                        text = app?.let { "${it.applicantFullName} (${it.applicationReference})" }
+                                            ?: "Application #${interview.applicationId}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    app?.let {
+                                        Text(
+                                            text = "${it.vacancyReference} · ${it.vacancyTitle}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextSecondary
+                                        )
+                                    }
+                                    Text(
+                                        text = "${formatEpochDay(interview.interviewDateEpochDay)} · ${formatTimeMinutes(interview.startTimeMinutes)}–${formatTimeMinutes(interview.endTimeMinutes)} · ${interview.mode.displayName}",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    Text(
+                                        text = "Location / Link: ${interview.locationOrLink}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                    Text(
+                                        text = "Panel: ${interview.panelMembersSummary}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = TextSecondary
+                                    )
+                                    val rsvpColor = when (interview.candidateResponseStatus) {
+                                        InterviewCandidateResponseStatus.CONFIRMED -> SuccessGreen
+                                        InterviewCandidateResponseStatus.DECLINED -> ErrorRed
+                                        InterviewCandidateResponseStatus.RESCHEDULE_REQUESTED -> WarningAmber
+                                        InterviewCandidateResponseStatus.PENDING -> TextSecondary
+                                    }
+                                    Text(
+                                        text = "Candidate RSVP: ${interview.candidateResponseStatus.displayName}" +
+                                            (interview.candidateResponseNotes?.takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = rsvpColor
+                                    )
+                                    MsmpOutlinedButton(
+                                        text = "Open Review & Record Outcome",
+                                        onClick = { onOpenApplicationReview(interview.applicationId) }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

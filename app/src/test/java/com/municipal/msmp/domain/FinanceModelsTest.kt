@@ -6,6 +6,8 @@ import com.municipal.msmp.domain.model.InvoiceLineItemType
 import com.municipal.msmp.domain.model.InvoiceStatus
 import com.municipal.msmp.domain.model.calculateInvoiceTotals
 import com.municipal.msmp.domain.model.computeEffectiveInvoiceStatus
+import com.municipal.msmp.domain.model.formatCentsAsDecimalInput
+import com.municipal.msmp.domain.model.parseExactRandsToCents
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -34,6 +36,42 @@ class FinanceModelsTest {
         val overpaid = calculateInvoiceTotals(items, additionalChargesCents = 5_000L, paidVerifiedCents = 110_000L)
         assertEquals(0L, overpaid.outstandingBalanceCents)
         assertEquals(15_000L, overpaid.overpaymentCents)
+
+        val partialCredit = calculateInvoiceTotals(
+            items,
+            additionalChargesCents = 5_000L,
+            paidVerifiedCents = 40_000L,
+            creditedCents = 20_000L
+        )
+        assertEquals(95_000L, partialCredit.totalCents)
+        assertEquals(35_000L, partialCredit.outstandingBalanceCents)
+        assertEquals(0L, partialCredit.overpaymentCents)
+
+        val fullCreditAfterPayment = calculateInvoiceTotals(
+            items,
+            additionalChargesCents = 5_000L,
+            paidVerifiedCents = 40_000L,
+            creditedCents = 95_000L
+        )
+        assertEquals(0L, fullCreditAfterPayment.outstandingBalanceCents)
+        assertEquals(40_000L, fullCreditAfterPayment.overpaymentCents)
+    }
+
+    @Test
+    fun exactMoneyHelpers_parseAndFormatWithoutFloatingPointDrift() {
+        assertEquals(12_345L, parseExactRandsToCents("123.45"))
+        assertEquals(12_340L, parseExactRandsToCents("123.4"))
+        assertEquals(12_300L, parseExactRandsToCents("123,00"))
+        assertEquals(0L, parseExactRandsToCents("0.00"))
+        assertNull(parseExactRandsToCents("12.345"))
+        assertNull(parseExactRandsToCents("-10.00"))
+        assertNull(parseExactRandsToCents("abc"))
+        assertNull(parseExactRandsToCents("  "))
+
+        assertEquals("0.00", formatCentsAsDecimalInput(0L))
+        assertEquals("0.05", formatCentsAsDecimalInput(5L))
+        assertEquals("123.45", formatCentsAsDecimalInput(12_345L))
+        assertEquals("9999999.99", formatCentsAsDecimalInput(999_999_999L))
     }
 
     @Test

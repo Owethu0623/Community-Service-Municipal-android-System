@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -31,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.domain.model.EmploymentType
+import com.municipal.msmp.domain.model.VacancyStatus
 import com.municipal.msmp.presentation.components.MsmpCard
 import com.municipal.msmp.presentation.components.MsmpNoticeBanner
 import com.municipal.msmp.presentation.components.MsmpOutlinedButton
@@ -41,6 +43,8 @@ import com.municipal.msmp.presentation.theme.ErrorRed
 import com.municipal.msmp.presentation.theme.NavyPrimary
 import com.municipal.msmp.presentation.theme.SuccessContainer
 import com.municipal.msmp.presentation.theme.SuccessGreen
+import com.municipal.msmp.presentation.theme.WarningAmber
+import com.municipal.msmp.presentation.theme.WarningContainer
 
 @Composable
 fun HrVacancyEditorScreen(
@@ -86,6 +90,17 @@ fun HrVacancyEditorScreen(
                         }
                     }
 
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.Lock,
+                            title = "Access Denied",
+                            message = uiState.errorMessage
+                                ?: "Vacancy creation and editing require an active HR_OFFICER account.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
+                        )
+                    }
+
                     uiState.savedVacancy != null -> {
                         val saved = uiState.savedVacancy!!
                         MsmpCard {
@@ -114,6 +129,18 @@ fun HrVacancyEditorScreen(
                             )
                         }
 
+                        if (uiState.currentStatus == VacancyStatus.ARCHIVED) {
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.Lock,
+                                title = "Archived Vacancy (Read-Only)",
+                                message = "Archived vacancies are retained for audit history and cannot be edited or reopened.",
+                                containerColor = WarningContainer,
+                                contentColor = WarningAmber
+                            )
+                        }
+
+                        val editable = uiState.currentStatus != VacancyStatus.ARCHIVED
+
                         MsmpCard {
                             uiState.existingReference?.let { ref ->
                                 Text(
@@ -129,7 +156,8 @@ fun HrVacancyEditorScreen(
                                 onValueChange = viewModel::updateTitle,
                                 label = { Text("Job Title") },
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
+                                singleLine = true,
+                                enabled = editable
                             )
 
                             Text(
@@ -146,8 +174,9 @@ fun HrVacancyEditorScreen(
                                 uiState.departments.forEach { dept ->
                                     FilterChip(
                                         selected = uiState.selectedDepartmentId == dept.departmentId,
-                                        onClick = { viewModel.selectDepartment(dept.departmentId) },
-                                        label = { Text(dept.name) }
+                                        onClick = { if (editable) viewModel.selectDepartment(dept.departmentId) },
+                                        label = { Text(dept.name) },
+                                        enabled = editable
                                     )
                                 }
                             }
@@ -166,8 +195,9 @@ fun HrVacancyEditorScreen(
                                 EmploymentType.entries.forEach { type ->
                                     FilterChip(
                                         selected = uiState.employmentType == type,
-                                        onClick = { viewModel.selectEmploymentType(type) },
-                                        label = { Text(type.displayName) }
+                                        onClick = { if (editable) viewModel.selectEmploymentType(type) },
+                                        label = { Text(type.displayName) },
+                                        enabled = editable
                                     )
                                 }
                             }
@@ -177,35 +207,40 @@ fun HrVacancyEditorScreen(
                                 onValueChange = viewModel::updateDescription,
                                 label = { Text("Role Description") },
                                 modifier = Modifier.fillMaxWidth(),
-                                minLines = 3
+                                minLines = 3,
+                                enabled = editable
                             )
                             OutlinedTextField(
                                 value = uiState.responsibilities,
                                 onValueChange = viewModel::updateResponsibilities,
                                 label = { Text("Key Responsibilities") },
                                 modifier = Modifier.fillMaxWidth(),
-                                minLines = 3
+                                minLines = 3,
+                                enabled = editable
                             )
                             OutlinedTextField(
                                 value = uiState.requiredQualifications,
                                 onValueChange = viewModel::updateQualifications,
                                 label = { Text("Required Qualifications") },
                                 modifier = Modifier.fillMaxWidth(),
-                                minLines = 2
+                                minLines = 2,
+                                enabled = editable
                             )
                             OutlinedTextField(
                                 value = uiState.experienceRequirements,
                                 onValueChange = viewModel::updateExperience,
                                 label = { Text("Experience Requirements") },
                                 modifier = Modifier.fillMaxWidth(),
-                                minLines = 2
+                                minLines = 2,
+                                enabled = editable
                             )
                             OutlinedTextField(
                                 value = uiState.requiredDocumentsSummary,
                                 onValueChange = viewModel::updateRequiredDocs,
                                 label = { Text("Required Supporting Documents") },
                                 modifier = Modifier.fillMaxWidth(),
-                                minLines = 2
+                                minLines = 2,
+                                enabled = editable
                             )
 
                             Row(
@@ -217,14 +252,16 @@ fun HrVacancyEditorScreen(
                                     onValueChange = viewModel::updateOpeningDate,
                                     label = { Text("Opening (YYYY-MM-DD)") },
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                    singleLine = true,
+                                    enabled = editable
                                 )
                                 OutlinedTextField(
                                     value = uiState.closingDateIso,
                                     onValueChange = viewModel::updateClosingDate,
                                     label = { Text("Closing (YYYY-MM-DD)") },
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                    singleLine = true,
+                                    enabled = editable
                                 )
                             }
 
@@ -237,21 +274,24 @@ fun HrVacancyEditorScreen(
                                     onValueChange = viewModel::updateSalaryMin,
                                     label = { Text("Min Salary (ZAR/yr)") },
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                    singleLine = true,
+                                    enabled = editable
                                 )
                                 OutlinedTextField(
                                     value = uiState.salaryMaxRands,
                                     onValueChange = viewModel::updateSalaryMax,
                                     label = { Text("Max Salary (ZAR/yr)") },
                                     modifier = Modifier.weight(1f),
-                                    singleLine = true
+                                    singleLine = true,
+                                    enabled = editable
                                 )
                             }
 
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(
                                     checked = uiState.isSalaryDisclosed,
-                                    onCheckedChange = viewModel::setSalaryDisclosed
+                                    onCheckedChange = viewModel::setSalaryDisclosed,
+                                    enabled = editable
                                 )
                                 Text(
                                     text = "Disclose salary range on public vacancy listing",
@@ -260,16 +300,43 @@ fun HrVacancyEditorScreen(
                             }
                         }
 
-                        MsmpPrimaryButton(
-                            text = if (uiState.editingVacancyId == null) "Save & Publish Vacancy" else "Save & Publish",
-                            onClick = { viewModel.saveVacancy(publishImmediately = true) },
-                            isLoading = uiState.isSaving
-                        )
-                        MsmpOutlinedButton(
-                            text = "Save Draft Only",
-                            onClick = { viewModel.saveVacancy(publishImmediately = false) },
-                            enabled = !uiState.isSaving
-                        )
+                        if (editable) {
+                            when (uiState.currentStatus) {
+                                VacancyStatus.PUBLISHED -> {
+                                    MsmpPrimaryButton(
+                                        text = "Save Published Changes",
+                                        onClick = { viewModel.saveVacancy(publishImmediately = false) },
+                                        isLoading = uiState.isSaving
+                                    )
+                                }
+
+                                VacancyStatus.CLOSED -> {
+                                    MsmpPrimaryButton(
+                                        text = "Save & Re-Publish Vacancy",
+                                        onClick = { viewModel.saveVacancy(publishImmediately = true) },
+                                        isLoading = uiState.isSaving
+                                    )
+                                    MsmpOutlinedButton(
+                                        text = "Save Changes (Keep Closed)",
+                                        onClick = { viewModel.saveVacancy(publishImmediately = false) },
+                                        enabled = !uiState.isSaving
+                                    )
+                                }
+
+                                else -> {
+                                    MsmpPrimaryButton(
+                                        text = if (uiState.editingVacancyId == null) "Save & Publish Vacancy" else "Save & Publish",
+                                        onClick = { viewModel.saveVacancy(publishImmediately = true) },
+                                        isLoading = uiState.isSaving
+                                    )
+                                    MsmpOutlinedButton(
+                                        text = "Save Draft Only",
+                                        onClick = { viewModel.saveVacancy(publishImmediately = false) },
+                                        enabled = !uiState.isSaving
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))

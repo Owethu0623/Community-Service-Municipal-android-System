@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -63,8 +64,10 @@ fun HrVacancyManagementScreen(
                 title = "HR Vacancy Management",
                 onNavigateBack = onNavigateBack,
                 actions = {
-                    IconButton(onClick = onCreateVacancy) {
-                        Icon(Icons.Outlined.Add, contentDescription = "Create Vacancy")
+                    if (uiState.hasAccess) {
+                        IconButton(onClick = onCreateVacancy) {
+                            Icon(Icons.Outlined.Add, contentDescription = "Create Vacancy")
+                        }
                     }
                 }
             )
@@ -85,120 +88,140 @@ fun HrVacancyManagementScreen(
                     .padding(horizontal = 20.dp, vertical = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                MsmpPrimaryButton(
-                    text = "Create New Job Vacancy",
-                    onClick = onCreateVacancy
-                )
+                when {
+                    uiState.isLoading -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(32.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                    }
 
-                uiState.bannerMessage?.let { msg ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.CheckCircle,
-                        title = "Vacancy Updated",
-                        message = msg,
-                        containerColor = SuccessContainer,
-                        contentColor = SuccessGreen
-                    )
-                }
-
-                uiState.errorMessage?.let { err ->
-                    MsmpNoticeBanner(
-                        icon = Icons.Outlined.ErrorOutline,
-                        title = "Action Error",
-                        message = err,
-                        containerColor = ErrorContainer,
-                        contentColor = ErrorRed
-                    )
-                }
-
-                MsmpTextField(
-                    value = uiState.searchQuery,
-                    onValueChange = viewModel::updateSearchQuery,
-                    label = "Search vacancies by title, reference, or department",
-                    leadingIcon = Icons.Outlined.Search
-                )
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = uiState.selectedStatus == null,
-                        onClick = { viewModel.selectStatus(null) },
-                        label = { Text("All (${uiState.vacancies.size})") }
-                    )
-                    VacancyStatus.entries.forEach { st ->
-                        FilterChip(
-                            selected = uiState.selectedStatus == st,
-                            onClick = { viewModel.selectStatus(st) },
-                            label = { Text(st.displayName) }
+                    !uiState.hasAccess -> {
+                        MsmpNoticeBanner(
+                            icon = Icons.Outlined.Lock,
+                            title = "Access Denied",
+                            message = uiState.errorMessage
+                                ?: "Vacancy management is restricted to active HR_OFFICER accounts.",
+                            containerColor = ErrorContainer,
+                            contentColor = ErrorRed
                         )
                     }
-                }
 
-                if (uiState.isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(32.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator()
-                    }
-                } else if (uiState.filteredVacancies.isEmpty()) {
-                    MsmpCard {
-                        Text(
-                            text = "No Vacancies Found",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
+                    else -> {
+                        MsmpPrimaryButton(
+                            text = "Create New Job Vacancy",
+                            onClick = onCreateVacancy
                         )
-                        Text(
-                            text = "Create a new vacancy or adjust your status filter.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
-                    }
-                } else {
-                    uiState.filteredVacancies.forEach { vacancy ->
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            VacancySummaryCard(
-                                vacancy = vacancy,
-                                onClick = { onEditVacancy(vacancy.vacancyId) },
-                                showHrSalaryIfUndisclosed = true
+
+                        uiState.bannerMessage?.let { msg ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.CheckCircle,
+                                title = "Vacancy Updated",
+                                message = msg,
+                                containerColor = SuccessContainer,
+                                contentColor = SuccessGreen
                             )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                TextButton(onClick = { onEditVacancy(vacancy.vacancyId) }) {
-                                    Text("Edit")
-                                }
-                                if (vacancy.status == VacancyStatus.DRAFT || vacancy.status == VacancyStatus.CLOSED) {
-                                    TextButton(
-                                        onClick = {
-                                            viewModel.transitionStatus(vacancy.vacancyId, VacancyStatus.PUBLISHED)
-                                        }
+                        }
+
+                        uiState.errorMessage?.let { err ->
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.ErrorOutline,
+                                title = "Action Error",
+                                message = err,
+                                containerColor = ErrorContainer,
+                                contentColor = ErrorRed
+                            )
+                        }
+
+                        MsmpTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = viewModel::updateSearchQuery,
+                            label = "Search vacancies by title, reference, or department",
+                            leadingIcon = Icons.Outlined.Search
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = uiState.selectedStatus == null,
+                                onClick = { viewModel.selectStatus(null) },
+                                label = { Text("All (${uiState.vacancies.size})") }
+                            )
+                            VacancyStatus.entries.forEach { st ->
+                                val count = uiState.vacancies.count { it.status == st }
+                                FilterChip(
+                                    selected = uiState.selectedStatus == st,
+                                    onClick = { viewModel.selectStatus(st) },
+                                    label = { Text("${st.displayName} ($count)") }
+                                )
+                            }
+                        }
+
+                        if (uiState.filteredVacancies.isEmpty()) {
+                            MsmpCard {
+                                Text(
+                                    text = "No Vacancies Found",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "Create a new vacancy or adjust your status filter.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        } else {
+                            uiState.filteredVacancies.forEach { vacancy ->
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    VacancySummaryCard(
+                                        vacancy = vacancy,
+                                        onClick = { onEditVacancy(vacancy.vacancyId) },
+                                        showHrSalaryIfUndisclosed = true
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
-                                        Text("Publish")
-                                    }
-                                }
-                                if (vacancy.status == VacancyStatus.PUBLISHED) {
-                                    TextButton(
-                                        onClick = {
-                                            viewModel.transitionStatus(vacancy.vacancyId, VacancyStatus.CLOSED)
+                                        if (vacancy.status != VacancyStatus.ARCHIVED) {
+                                            TextButton(onClick = { onEditVacancy(vacancy.vacancyId) }) {
+                                                Text("Edit")
+                                            }
                                         }
-                                    ) {
-                                        Text("Close")
-                                    }
-                                }
-                                if (vacancy.status != VacancyStatus.ARCHIVED) {
-                                    TextButton(
-                                        onClick = {
-                                            viewModel.transitionStatus(vacancy.vacancyId, VacancyStatus.ARCHIVED)
+                                        if (vacancy.status == VacancyStatus.DRAFT || vacancy.status == VacancyStatus.CLOSED) {
+                                            TextButton(
+                                                onClick = {
+                                                    viewModel.transitionStatus(vacancy.vacancyId, VacancyStatus.PUBLISHED)
+                                                }
+                                            ) {
+                                                Text("Publish")
+                                            }
                                         }
-                                    ) {
-                                        Text("Archive")
+                                        if (vacancy.status == VacancyStatus.PUBLISHED) {
+                                            TextButton(
+                                                onClick = {
+                                                    viewModel.transitionStatus(vacancy.vacancyId, VacancyStatus.CLOSED)
+                                                }
+                                            ) {
+                                                Text("Close")
+                                            }
+                                        }
+                                        if (vacancy.status != VacancyStatus.ARCHIVED) {
+                                            TextButton(
+                                                onClick = {
+                                                    viewModel.transitionStatus(vacancy.vacancyId, VacancyStatus.ARCHIVED)
+                                                }
+                                            ) {
+                                                Text("Archive")
+                                            }
+                                        }
                                     }
                                 }
                             }

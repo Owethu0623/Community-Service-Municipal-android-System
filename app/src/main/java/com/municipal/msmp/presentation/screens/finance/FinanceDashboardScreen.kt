@@ -183,7 +183,7 @@ fun FinanceDashboardScreen(
                     }
                     val s = uiState.stats
                     val statCards = listOf(
-                        Triple("Total Invoices", s.totalInvoices.toString(), "${s.draftInvoices} drafts · ${s.paidInvoices} paid"),
+                        Triple("Total Invoices", s.totalInvoices.toString(), "${s.draftInvoices} drafts · ${s.paidInvoices} paid · ${s.creditNotesIssuedCount} credit notes"),
                         Triple("Outstanding", s.outstandingInvoices.toString(), "${formatCurrencyCents(s.outstandingBalanceTotalCents)} due"),
                         Triple("Overdue Invoices", s.overdueInvoices.toString(), "${formatCurrencyCents(s.overdueBalanceTotalCents)} overdue"),
                         Triple("Awaiting Verification", s.paymentsAwaitingVerificationCount.toString(), formatCurrencyCents(s.paymentsAwaitingVerificationTotalCents)),
@@ -215,161 +215,160 @@ fun FinanceDashboardScreen(
                             }
                         }
                     }
-                }
 
-                // Quick Navigation Actions
-                MsmpCard {
-                    Text(
-                        text = "Finance Operations",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NavyPrimary
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        MsmpPrimaryButton(
-                            text = "Invoices (${uiState.stats.totalInvoices})",
-                            onClick = onOpenInvoices,
-                            modifier = Modifier.weight(1f)
-                        )
-                        MsmpPrimaryButton(
-                            text = "Verify Queue (${uiState.stats.paymentsAwaitingVerificationCount})",
-                            onClick = onOpenPaymentsQueue,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        if (uiState.canMutateFinance) {
-                            MsmpOutlinedButton(
-                                text = "Create Invoice",
-                                onClick = { onOpenCreateInvoice(null) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        MsmpOutlinedButton(
-                            text = "Refunds (${uiState.stats.refundRequestsPendingCount})",
-                            onClick = onOpenRefunds,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    MsmpOutlinedButton(
-                        text = "Revenue & Outstanding Reports",
-                        onClick = onOpenReports
-                    )
-                    MsmpOutlinedButton(
-                        text = "Capital Project Financials",
-                        onClick = onOpenProjectFinancials
-                    )
-                    MsmpOutlinedButton(
-                        text = "Procurement Payables Prep",
-                        onClick = onOpenProcurementPayables
-                    )
-                }
-
-                // Approved Facility Bookings Ready for Invoicing
-                MsmpCard {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Outlined.EventAvailable, contentDescription = null, tint = NavyPrimary)
+                    // Quick Navigation Actions
+                    MsmpCard {
                         Text(
-                            text = "Approved Bookings Awaiting Invoice (${uiState.approvedBookingsAwaitingInvoice.size})",
+                            text = "Finance Operations",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = NavyPrimary
                         )
-                    }
-                    if (uiState.approvedBookingsAwaitingInvoice.isEmpty()) {
-                        Text(
-                            text = "All approved facility bookings currently have an active invoice or none are queued.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary
-                        )
-                    } else if (uiState.canMutateFinance) {
-                        uiState.approvedBookingsAwaitingInvoice.take(5).forEach { (bookingId, label) ->
-                            MsmpOutlinedButton(
-                                text = "Invoice: $label",
-                                onClick = { onOpenCreateInvoice(bookingId) }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            MsmpPrimaryButton(
+                                text = "Invoices (${uiState.stats.totalInvoices})",
+                                onClick = onOpenInvoices,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MsmpPrimaryButton(
+                                text = "Verify Queue (${uiState.stats.paymentsAwaitingVerificationCount})",
+                                onClick = onOpenPaymentsQueue,
+                                modifier = Modifier.weight(1f)
                             )
                         }
-                    } else {
-                        uiState.approvedBookingsAwaitingInvoice.take(5).forEach { (_, label) ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            if (uiState.canMutateFinance) {
+                                MsmpOutlinedButton(
+                                    text = "Create Invoice",
+                                    onClick = { onOpenCreateInvoice(null) },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            MsmpOutlinedButton(
+                                text = "Refunds (${uiState.stats.refundRequestsPendingCount})",
+                                onClick = onOpenRefunds,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        MsmpOutlinedButton(
+                            text = "Revenue & Outstanding Reports",
+                            onClick = onOpenReports
+                        )
+                        MsmpOutlinedButton(
+                            text = "Capital Project Financials (${s.projectExpendituresCount} · ${formatCurrencyCents(s.projectExpendituresTotalCents)})",
+                            onClick = onOpenProjectFinancials
+                        )
+                        MsmpOutlinedButton(
+                            text = "Procurement Payables Prep (${s.preparedProcurementPayablesCount} · ${formatCurrencyCents(s.preparedProcurementPayablesTotalCents)})",
+                            onClick = onOpenProcurementPayables
+                        )
+                    }
+
+                    // Approved Facility Bookings Ready for Invoicing
+                    MsmpCard {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Outlined.EventAvailable, contentDescription = null, tint = NavyPrimary)
                             Text(
-                                text = "• $label",
+                                text = "Approved Bookings Awaiting Invoice (${uiState.approvedBookingsAwaitingInvoice.size})",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = NavyPrimary
+                            )
+                        }
+                        if (uiState.approvedBookingsAwaitingInvoice.isEmpty()) {
+                            Text(
+                                text = "All approved facility bookings currently have an active invoice or none are queued.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary
                             )
+                        } else if (uiState.canMutateFinance) {
+                            uiState.approvedBookingsAwaitingInvoice.take(5).forEach { (bookingId, label) ->
+                                MsmpOutlinedButton(
+                                    text = "Invoice: $label",
+                                    onClick = { onOpenCreateInvoice(bookingId) }
+                                )
+                            }
+                        } else {
+                            uiState.approvedBookingsAwaitingInvoice.take(5).forEach { (_, label) ->
+                                Text(
+                                    text = "• $label",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
                         }
                     }
-                }
 
-                // Payments Awaiting Finance Officer Verification
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Payments Awaiting Finance Verification",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = NavyPrimary
-                    )
-                    if (uiState.pendingVerificationPayments.isEmpty()) {
-                        MsmpCard {
-                            MsmpNoticeBanner(
-                                icon = Icons.Outlined.ReceiptLong,
-                                title = "Verification Queue Clear",
-                                message = "No payment proofs or recorded payments are awaiting verification.",
-                                containerColor = AccentBlueSurface,
-                                contentColor = NavyPrimary
-                            )
-                        }
-                    } else {
-                        uiState.pendingVerificationPayments.forEach { payment ->
-                            PaymentSummaryCard(
-                                payment = payment,
-                                onClick = { onOpenPaymentDetail(payment.paymentId) }
-                            )
-                        }
-                    }
-                }
-
-                // Overdue Invoices Alert List
-                if (uiState.overdueInvoices.isNotEmpty()) {
+                    // Payments Awaiting Finance Officer Verification
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(
-                            text = "Overdue Invoices Requiring Follow-Up",
+                            text = "Payments Awaiting Finance Verification",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
-                            color = ErrorRed
+                            color = NavyPrimary
                         )
-                        uiState.overdueInvoices.forEach { invoice ->
-                            InvoiceSummaryCard(
-                                invoice = invoice,
-                                onClick = { onOpenInvoiceDetail(invoice.invoiceId) }
+                        if (uiState.pendingVerificationPayments.isEmpty()) {
+                            MsmpCard {
+                                MsmpNoticeBanner(
+                                    icon = Icons.Outlined.ReceiptLong,
+                                    title = "Verification Queue Clear",
+                                    message = "No payment proofs or recorded payments are awaiting verification.",
+                                    containerColor = AccentBlueSurface,
+                                    contentColor = NavyPrimary
+                                )
+                            }
+                        } else {
+                            uiState.pendingVerificationPayments.forEach { payment ->
+                                PaymentSummaryCard(
+                                    payment = payment,
+                                    onClick = { onOpenPaymentDetail(payment.paymentId) }
+                                )
+                            }
+                        }
+                    }
+
+                    // Overdue Invoices Alert List
+                    if (uiState.overdueInvoices.isNotEmpty()) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text(
+                                text = "Overdue Invoices Requiring Follow-Up",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ErrorRed
+                            )
+                            uiState.overdueInvoices.forEach { invoice ->
+                                InvoiceSummaryCard(
+                                    invoice = invoice,
+                                    onClick = { onOpenInvoiceDetail(invoice.invoiceId) }
+                                )
+                            }
+                        }
+                    }
+
+                    if (uiState.pendingRefunds.isNotEmpty()) {
+                        MsmpCard {
+                            MsmpNoticeBanner(
+                                icon = Icons.Outlined.WarningAmber,
+                                title = "Refund Requests Open (${uiState.pendingRefunds.size})",
+                                message = "Review refund requests linked to verified payments before recording simulated processing references.",
+                                containerColor = WarningContainer,
+                                contentColor = WarningAmber
+                            )
+                            MsmpOutlinedButton(
+                                text = "Open Refund Queue",
+                                onClick = onOpenRefunds
                             )
                         }
                     }
-                }
-
-                if (uiState.pendingRefunds.isNotEmpty()) {
-                    MsmpCard {
-                        MsmpNoticeBanner(
-                            icon = Icons.Outlined.WarningAmber,
-                            title = "Refund Requests Open (${uiState.pendingRefunds.size})",
-                            message = "Review refund requests linked to verified payments before recording simulated processing references.",
-                            containerColor = WarningContainer,
-                            contentColor = WarningAmber
-                        )
-                        MsmpOutlinedButton(
-                            text = "Open Refund Queue",
-                            onClick = onOpenRefunds
-                        )
-                    }
-                }
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))

@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.municipal.msmp.domain.model.PaymentVerificationStatus
+import com.municipal.msmp.domain.model.formatCentsAsDecimalInput
 import com.municipal.msmp.domain.model.formatCurrencyCents
 import com.municipal.msmp.domain.model.formatEpochDay
 import com.municipal.msmp.presentation.components.MsmpCard
@@ -60,7 +61,6 @@ import com.municipal.msmp.presentation.theme.WarningAmber
 import com.municipal.msmp.presentation.theme.WarningContainer
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 
 @Composable
 fun FinancePaymentDetailScreen(
@@ -76,7 +76,7 @@ fun FinancePaymentDetailScreen(
     var showRefundDialog by remember { mutableStateOf(false) }
     var refundAmountInput by remember(payment?.paymentId) {
         mutableStateOf(
-            payment?.let { String.format(Locale.US, "%.2f", it.amountCents / 100.0) } ?: ""
+            payment?.let { formatCentsAsDecimalInput(it.amountCents) } ?: ""
         )
     }
     var refundReasonInput by remember { mutableStateOf("") }

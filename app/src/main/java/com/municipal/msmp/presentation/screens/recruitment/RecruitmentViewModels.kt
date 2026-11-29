@@ -19,7 +19,9 @@ import com.municipal.msmp.domain.model.JobApplicationDetail
 import com.municipal.msmp.domain.model.JobApplicationStatus
 import com.municipal.msmp.domain.model.JobApplicationSubmissionResult
 import com.municipal.msmp.domain.model.JobVacancy
+import com.municipal.msmp.domain.model.MsmpAccessControl
 import com.municipal.msmp.domain.model.RecruitmentActionResult
+import com.municipal.msmp.domain.model.RecruitmentDocument
 import com.municipal.msmp.domain.model.RecruitmentDocumentType
 import com.municipal.msmp.domain.model.SaveCandidateProfileInput
 import com.municipal.msmp.domain.model.StagedRecruitmentDocumentDraft
@@ -144,6 +146,8 @@ data class VacancyDetailUiState(
     val isLoading: Boolean = true,
     val vacancy: JobVacancy? = null,
     val eligibility: VacancyEligibilityResult? = null,
+    val resumableDraftId: Long? = null,
+    val isCorrectionResubmission: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -177,6 +181,11 @@ class VacancyDetailViewModel(
             )
         } else {
             val matchingApps = myApps.filter { it.vacancyId == vacancy.vacancyId }
+            val correctionApp = matchingApps.firstOrNull {
+                it.correctionRequested && it.allowResubmission && !it.status.isTerminal
+            }
+            val draftApp = matchingApps.firstOrNull { it.status == JobApplicationStatus.DRAFT }
+            val resumable = correctionApp ?: draftApp
             VacancyDetailUiState(
                 isLoading = false,
                 vacancy = vacancy,
@@ -185,7 +194,9 @@ class VacancyDetailViewModel(
                     user = user,
                     profile = profile,
                     existingApplicationsForVacancy = matchingApps
-                )
+                ),
+                resumableDraftId = resumable?.applicationId,
+                isCorrectionResubmission = correctionApp != null
             )
         }
     }
@@ -225,6 +236,7 @@ data class ApplyForJobUiState(
     val isCorrectionMode: Boolean = false,
     val correctionRequestReason: String? = null,
     val preFilledFromProfile: Boolean = false,
+    val existingDocuments: List<RecruitmentDocument> = emptyList(),
     val existingDocumentsCount: Int = 0,
     val applicantFullName: String = "",
     val emailAddress: String = "",
@@ -237,6 +249,7 @@ data class ApplyForJobUiState(
     val skills: List<ApplicantSkill> = emptyList(),
     val stagedDocuments: List<StagedRecruitmentDocumentDraft> = emptyList(),
     val selectedDocumentType: RecruitmentDocumentType = RecruitmentDocumentType.CV,
+    val accessDeniedMessage: String? = null,
     val errorMessage: String? = null,
     val duplicateReference: String? = null,
     val successApplicationId: Long? = null,
@@ -262,13 +275,22 @@ class ApplyForJobViewModel(
     private fun loadInitialState() {
         viewModelScope.launch {
             val user = sessionManager.currentUser.value
+            if (user == null || !MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
+                _uiState.update {
+                    it.copy(
+                        isLoading = false,
+                        accessDeniedMessage = "Only active Candidate or Citizen accounts can create or submit job applications."
+                    )
+                }
+                return@launch
+            }
             val vacancy = repository.observePublicVacancyById(vacancyId).first()
-            val draft = if (draftApplicationId != null && user != null) {
+            val draft = if (draftApplicationId != null) {
                 repository.observeApplicantApplicationDetail(draftApplicationId, user.userId).first()
             } else {
                 null
             }
-            val savedProfile = if (draft == null && user != null) {
+            val savedProfile = if (draft == null) {
                 repository.observeCandidateProfile(user.userId).first()
             } else {
                 null
@@ -290,6 +312,7 @@ class ApplyForJobViewModel(
                     savedProfile.employmentHistory.isNotEmpty() ||
                     savedProfile.skills.isNotEmpty()
                 )
+            val draftDocs = draft?.documents ?: emptyList()
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -298,11 +321,12 @@ class ApplyForJobViewModel(
                     isCorrectionMode = draft?.let { d -> d.correctionRequested && d.allowResubmission } ?: false,
                     correctionRequestReason = draft?.correctionRequestReason,
                     preFilledFromProfile = profilePreFilled,
-                    existingDocumentsCount = draft?.documents?.size ?: 0,
-                    applicantFullName = draft?.applicantFullName ?: savedProfile?.fullName ?: user?.fullName.orEmpty(),
-                    emailAddress = draft?.emailAddress ?: savedProfile?.email ?: user?.email.orEmpty(),
-                    phoneNumber = draft?.phoneNumber ?: savedProfile?.phoneNumber ?: user?.phoneNumber.orEmpty(),
-                    nationalIdNumber = draft?.nationalIdNumber ?: savedProfile?.nationalIdNumber ?: user?.nationalIdNumber.orEmpty(),
+                    existingDocuments = draftDocs,
+                    existingDocumentsCount = draftDocs.size,
+                    applicantFullName = draft?.applicantFullName ?: savedProfile?.fullName ?: user.fullName,
+                    emailAddress = draft?.emailAddress ?: savedProfile?.email ?: user.email,
+                    phoneNumber = draft?.phoneNumber ?: savedProfile?.phoneNumber ?: user.phoneNumber,
+                    nationalIdNumber = draft?.nationalIdNumber ?: savedProfile?.nationalIdNumber ?: user.nationalIdNumber.orEmpty(),
                     residentialAddress = draft?.residentialAddress ?: savedProfile?.residentialAddress.orEmpty(),
                     motivationSummary = draft?.motivationSummary ?: savedProfile?.professionalSummary.orEmpty(),
                     qualifications = draft?.qualifications ?: savedProfile?.qualifications ?: emptyList(),
@@ -407,12 +431,39 @@ class ApplyForJobViewModel(
         }
     }
 
-    fun submit(saveAsDraft: Boolean) {
-        val userId = sessionManager.currentUser.value?.userId
-        if (userId == null) {
-            _uiState.update { it.copy(errorMessage = "Please sign in to submit an application.") }
+    fun deleteExistingDraftDocument(documentId: Long) {
+        val user = sessionManager.currentUser.value ?: return
+        if (!MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
+            _uiState.update { it.copy(errorMessage = "Active Candidate or Citizen permission required.") }
             return
         }
+        viewModelScope.launch {
+            when (val result = repository.deleteDraftDocument(documentId, user.userId)) {
+                is RecruitmentActionResult.Success -> {
+                    _uiState.update { state ->
+                        val updated = state.existingDocuments.filterNot { it.documentId == documentId }
+                        state.copy(
+                            existingDocuments = updated,
+                            existingDocumentsCount = updated.size,
+                            errorMessage = null
+                        )
+                    }
+                }
+                is RecruitmentActionResult.ValidationError ->
+                    _uiState.update { it.copy(errorMessage = result.message) }
+                is RecruitmentActionResult.AccessDenied ->
+                    _uiState.update { it.copy(errorMessage = result.message) }
+            }
+        }
+    }
+
+    fun submit(saveAsDraft: Boolean) {
+        val user = sessionManager.currentUser.value
+        if (user == null || !MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
+            _uiState.update { it.copy(errorMessage = "Please sign in with an active Candidate or Citizen account to submit an application.") }
+            return
+        }
+        val userId = user.userId
         val state = _uiState.value
         _uiState.update { it.copy(isSubmitting = true, errorMessage = null, duplicateReference = null) }
         viewModelScope.launch {
@@ -655,13 +706,36 @@ class JobApplicationDetailViewModel(
         }
     }
 
-    fun withdrawApplication(reason: String) {
-        val userId = sessionManager.currentUser.value?.userId ?: return
+    fun deleteDraftDocument(documentId: Long) {
+        val user = sessionManager.currentUser.value ?: return
+        if (!MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
+            error.value = "Only active Candidate or Citizen owners may remove draft documents."
+            return
+        }
         busy.value = true
         error.value = null
         banner.value = null
         viewModelScope.launch {
-            when (val result = repository.withdrawApplication(applicationId, userId, reason)) {
+            when (val result = repository.deleteDraftDocument(documentId, user.userId)) {
+                is RecruitmentActionResult.Success -> banner.value = result.message
+                is RecruitmentActionResult.ValidationError -> error.value = result.message
+                is RecruitmentActionResult.AccessDenied -> error.value = result.message
+            }
+            busy.value = false
+        }
+    }
+
+    fun withdrawApplication(reason: String) {
+        val user = sessionManager.currentUser.value ?: return
+        if (!MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
+            error.value = "Only active Candidate or Citizen owners may withdraw applications."
+            return
+        }
+        busy.value = true
+        error.value = null
+        banner.value = null
+        viewModelScope.launch {
+            when (val result = repository.withdrawApplication(applicationId, user.userId, reason)) {
                 is RecruitmentActionResult.Success -> banner.value = result.message
                 is RecruitmentActionResult.ValidationError -> error.value = result.message
                 is RecruitmentActionResult.AccessDenied -> error.value = result.message
@@ -675,12 +749,16 @@ class JobApplicationDetailViewModel(
         responseStatus: InterviewCandidateResponseStatus,
         notes: String?
     ) {
-        val userId = sessionManager.currentUser.value?.userId ?: return
+        val user = sessionManager.currentUser.value ?: return
+        if (!MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
+            error.value = "Only active Candidate or Citizen owners may respond to interviews."
+            return
+        }
         busy.value = true
         error.value = null
         banner.value = null
         viewModelScope.launch {
-            when (val result = repository.respondToInterviewInvitation(interviewId, userId, responseStatus, notes)) {
+            when (val result = repository.respondToInterviewInvitation(interviewId, user.userId, responseStatus, notes)) {
                 is RecruitmentActionResult.Success -> banner.value = result.message
                 is RecruitmentActionResult.ValidationError -> error.value = result.message
                 is RecruitmentActionResult.AccessDenied -> error.value = result.message
@@ -690,12 +768,16 @@ class JobApplicationDetailViewModel(
     }
 
     fun respondToAppointmentOffer(accept: Boolean, notes: String?) {
-        val userId = sessionManager.currentUser.value?.userId ?: return
+        val user = sessionManager.currentUser.value ?: return
+        if (!MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
+            error.value = "Only active Candidate or Citizen owners may respond to appointment offers."
+            return
+        }
         busy.value = true
         error.value = null
         banner.value = null
         viewModelScope.launch {
-            when (val result = repository.respondToAppointmentOffer(applicationId, userId, accept, notes)) {
+            when (val result = repository.respondToAppointmentOffer(applicationId, user.userId, accept, notes)) {
                 is RecruitmentActionResult.Success -> banner.value = result.message
                 is RecruitmentActionResult.ValidationError -> error.value = result.message
                 is RecruitmentActionResult.AccessDenied -> error.value = result.message
@@ -727,7 +809,8 @@ class JobApplicationDetailViewModel(
 data class CandidatePortalUiState(
     val candidateProfile: CandidateProfile? = null,
     val unreadNotificationsCount: Int = 0,
-    val recentNotifications: List<UserNotificationDetail> = emptyList()
+    val recentNotifications: List<UserNotificationDetail> = emptyList(),
+    val accessDeniedMessage: String? = null
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -738,24 +821,43 @@ class CandidatePortalViewModel(
 ) : ViewModel() {
 
     private val profileFlow = sessionManager.currentUser.flatMapLatest { user ->
-        if (user == null) flowOf(null) else recruitmentRepository.observeCandidateProfile(user.userId)
+        if (user == null || !MsmpAccessControl.hasPermission(user, "DASHBOARD_CANDIDATE_VIEW")) {
+            flowOf(null)
+        } else {
+            recruitmentRepository.observeCandidateProfile(user.userId)
+        }
     }
     private val unreadFlow = sessionManager.currentUser.flatMapLatest { user ->
-        if (user == null) flowOf(0) else notificationRepository.observeUnreadCount(user.userId)
+        if (user == null || !MsmpAccessControl.hasPermission(user, "DASHBOARD_CANDIDATE_VIEW")) {
+            flowOf(0)
+        } else {
+            notificationRepository.observeUnreadCount(user.userId)
+        }
     }
     private val notificationsFlow = sessionManager.currentUser.flatMapLatest { user ->
-        if (user == null) flowOf(emptyList()) else notificationRepository.observeNotificationsForUser(user.userId)
+        if (user == null || !MsmpAccessControl.hasPermission(user, "DASHBOARD_CANDIDATE_VIEW")) {
+            flowOf(emptyList())
+        } else {
+            notificationRepository.observeNotificationsForUser(user.userId)
+        }
     }
 
     val uiState: StateFlow<CandidatePortalUiState> = combine(
+        sessionManager.currentUser,
         profileFlow,
         unreadFlow,
         notificationsFlow
-    ) { profile, unread, notifications ->
+    ) { user, profile, unread, notifications ->
+        val deniedMsg = if (user == null || !MsmpAccessControl.hasPermission(user, "DASHBOARD_CANDIDATE_VIEW")) {
+            "Candidate workspace requires an active Candidate account."
+        } else {
+            null
+        }
         CandidatePortalUiState(
             candidateProfile = profile,
             unreadNotificationsCount = unread,
-            recentNotifications = notifications.take(3)
+            recentNotifications = notifications.take(3),
+            accessDeniedMessage = deniedMsg
         )
     }.catch {
         emit(CandidatePortalUiState())
@@ -786,6 +888,7 @@ class CandidatePortalViewModel(
 data class CandidateProfileUiState(
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
+    val accessDeniedMessage: String? = null,
     val email: String = "",
     val firstName: String = "",
     val lastName: String = "",
@@ -819,9 +922,12 @@ class CandidateProfileViewModel(
     private fun loadProfile() {
         viewModelScope.launch {
             val user = sessionManager.currentUser.value
-            if (user == null) {
+            if (user == null || !MsmpAccessControl.hasPermission(user, "HR_APPLICATION_SUBMIT")) {
                 _uiState.update {
-                    it.copy(isLoading = false, errorMessage = "Please sign in to manage your candidate profile.")
+                    it.copy(
+                        isLoading = false,
+                        accessDeniedMessage = "Only active Candidate or Citizen accounts may manage a candidate profile."
+                    )
                 }
                 return@launch
             }
